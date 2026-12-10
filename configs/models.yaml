@@ -88,3 +88,5 @@ runtime:
   image_max_edge_px: 1024
   max_images_per_call: 6
   checkpoint_every_call: true
+  chars_per_token: 3            # [GĐ] ước tính token tiếng Việt (mục 11.9 bước 4); đo lại khi benchmark
+  image_tokens: 800             # [GĐ] token cho mỗi ảnh ≤ 1024 px khi ước tính ngữ cảnh

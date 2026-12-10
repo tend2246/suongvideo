@@ -16,9 +16,7 @@ from pydantic import BaseModel, Field, model_validator
 
 PipelineType = Literal["real_footage", "ai_character"]
 GenomeOperation = Literal["seed", "mutation", "crossover", "refresh", "manual"]
-RightsStatus = Literal[
-    "owned", "licensed", "shop_owned", "reference_only", "permission_pending", "restricted"
-]
+RightsStatus = Literal["owned", "licensed", "shop_owned", "reference_only", "permission_pending", "restricted"]
 
 # Hằng thêm ngoài đặc tả (tiện dùng): chỉ ba trạng thái này vào production pool (mục 5.8, 9.3).
 PRODUCTION_RIGHTS: frozenset[str] = frozenset({"owned", "licensed", "shop_owned"})
@@ -115,9 +113,7 @@ ProfileStatus = Literal["preset", "calibrated", "production", "retired"]
 GateResult = Literal["pass", "fail", "unverified"]
 
 # Hằng thêm ngoài đặc tả, nội dung đúng tập nhãn trong validator mục 19.5.
-SCRAPED_LABELS: frozenset[str] = frozenset(
-    {"MAU_HOC", "THANG_NGOAI_NOI_DUNG", "CHUA_PHAN_PHOI", "LOAI", "LOAI_CONG"}
-)
+SCRAPED_LABELS: frozenset[str] = frozenset({"MAU_HOC", "THANG_NGOAI_NOI_DUNG", "CHUA_PHAN_PHOI", "LOAI", "LOAI_CONG"})
 OWN_LABELS: frozenset[str] = frozenset({"DANG", "SUA", "HUY"})
 
 

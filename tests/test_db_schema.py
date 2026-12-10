@@ -320,9 +320,7 @@ def test_T1_check_channels_daily_post_cap_15_ok(conn: sqlite3.Connection) -> Non
         "INSERT INTO channels (channel_id, handle, main_category_id, daily_post_cap) "
         "VALUES ('CH01', '@kenh', '990728', 15)"
     )
-    conn.execute(
-        "INSERT INTO channels (channel_id, handle, main_category_id) VALUES ('CH02', '@k2', '990728')"
-    )
+    conn.execute("INSERT INTO channels (channel_id, handle, main_category_id) VALUES ('CH02', '@k2', '990728')")
     row = conn.execute("SELECT daily_post_cap FROM channels WHERE channel_id = 'CH02'").fetchone()
     assert row[0] == 10
 
@@ -394,12 +392,9 @@ def test_T1_publish_items_unique_production_run(conn: sqlite3.Connection) -> Non
     _insert_product(conn, "P1")
     _insert_genome(conn, "G1", "P1")
     conn.execute(
-        "INSERT INTO production_runs (run_id, genome_id, variant_code, product_id) "
-        "VALUES ('R1', 'G1', 'V-1', 'P1')"
+        "INSERT INTO production_runs (run_id, genome_id, variant_code, product_id) VALUES ('R1', 'G1', 'V-1', 'P1')"
     )
-    conn.execute(
-        "INSERT INTO channels (channel_id, handle, main_category_id) VALUES ('CH01', '@k', '990728')"
-    )
+    conn.execute("INSERT INTO channels (channel_id, handle, main_category_id) VALUES ('CH01', '@k', '990728')")
     sql = (
         "INSERT INTO publish_items (publish_id, production_run_id, channel_id, product_id, status) "
         "VALUES (?, 'R1', 'CH01', 'P1', 'queued')"
