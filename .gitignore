@@ -18,8 +18,8 @@ build/
 # Dữ liệu và tài sản lớn
 data/*
 !data/input/
-assets/
-models/
+/assets/
+/models/
 *.db
 *.sqlite
 *.mp4

@@ -1,0 +1,29 @@
+# CI: pytest + ruff + mypy. Không bước nào gọi mạng ngoài việc cài gói, không gọi model, không dùng khóa API.
+name: ci
+
+on:
+  push:
+    branches: [main, "task/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Cài Python và gói
+        run: |
+          uv python install 3.11
+          uv sync --locked --python 3.11
+      - name: ruff check
+        run: uv run ruff check .
+      - name: ruff format --check
+        run: uv run ruff format --check .
+      - name: mypy src
+        run: uv run mypy src
+      - name: pytest
+        run: uv run pytest -q
