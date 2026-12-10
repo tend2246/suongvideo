@@ -20,7 +20,7 @@ RightsStatus = Literal[
     "owned", "licensed", "shop_owned", "reference_only", "permission_pending", "restricted"
 ]
 
-# Chỉ ba trạng thái này vào production pool (mục 5.8, 9.3).
+# Hằng thêm ngoài đặc tả (tiện dùng): chỉ ba trạng thái này vào production pool (mục 5.8, 9.3).
 PRODUCTION_RIGHTS: frozenset[str] = frozenset({"owned", "licensed", "shop_owned"})
 
 # ---------------------------------------------------------------------------
@@ -99,6 +99,7 @@ class EditPlan(BaseModel):
 # ---------------------------------------------------------------------------
 
 TrendLabel = Literal["REPOST", "PAID_DRIVEN", "VIRAL_NO_SALE", "RISING", "WINNER", "COOLING", "WATCH", "NONE"]
+# Năm nhãn đầu cho video cào về; DANG, SUA, HUY cho video tự làm (mục 7.10).
 EvalLabel = Literal[
     "MAU_HOC",
     "THANG_NGOAI_NOI_DUNG",
@@ -113,6 +114,7 @@ ResultLabel = Literal["CHUA_DU_DU_LIEU", "KHONG_CAN", "TOT_CHUYEN_DOI", "TOT_CHU
 ProfileStatus = Literal["preset", "calibrated", "production", "retired"]
 GateResult = Literal["pass", "fail", "unverified"]
 
+# Hằng thêm ngoài đặc tả, nội dung đúng tập nhãn trong validator mục 19.5.
 SCRAPED_LABELS: frozenset[str] = frozenset(
     {"MAU_HOC", "THANG_NGOAI_NOI_DUNG", "CHUA_PHAN_PHOI", "LOAI", "LOAI_CONG"}
 )

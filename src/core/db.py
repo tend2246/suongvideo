@@ -12,6 +12,8 @@ import sqlite3
 from pathlib import Path
 
 MIGRATIONS_DIR = Path(__file__).parent / "sql"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_DB_PATH = REPO_ROOT / "data" / "factory.db"
 _MIGRATION_RE = re.compile(r"^(\d{4})_.+\.sql$")
 
 
@@ -57,13 +59,14 @@ def migrate(conn: sqlite3.Connection, directory: Path = MIGRATIONS_DIR) -> int:
             conn.rollback()
             raise
         version = number
-    # executescript có thể đặt lại trạng thái PRAGMA; bật lại khóa ngoại cho chắc.
+    # Dòng `PRAGMA foreign_keys = ON` trong file SQL (giữ nguyên để khớp đặc tả) nằm trong transaction
+    # nên SQLite bỏ qua; khóa ngoại đã bật ở connect(), bật lại ở đây cho chắc.
     conn.execute("PRAGMA foreign_keys = ON")
     return version
 
 
-def open_db(path: str | Path = "data/factory.db") -> sqlite3.Connection:
-    """Mở DB và áp migration."""
+def open_db(path: str | Path = DEFAULT_DB_PATH) -> sqlite3.Connection:
+    """Mở DB và áp migration. Mặc định `data/factory.db` tính theo gốc repo."""
     conn = connect(path)
     migrate(conn)
     return conn
