@@ -30,21 +30,32 @@ Claude Code đọc file này ở mọi phiên. Ghi quyết định mới theo m�
 | D-022 | 11/12/2026 | Pilot: video tham khảo của 6 sản phẩm khác K50/K51/K52 gán `equivalent_match`, `is_equivalent = true` (sản phẩm tương đương do người dùng chọn theo D-018, D-019, dù khác danh mục cấp 3); video của chính K50/K51/K52 là `direct_match` (Dũng) | 6.2, 5.9 J2A bước 3 |
 | D-023 | 11/12/2026 | Giữ `ad_gmv = gmv` khi `is_ad = true`, `0` khi `false`, `null` khi thiếu (S-004); điểm V3 khi nhiều contact sheet lấy mức cao nhất, confidence thấp nhất (S-008 b) (Dũng) | 5.6, D-016, 8.1 |
 | D-024 | 11/12/2026 | `trend_label` xét theo thứ tự mục 6.6: REPOST → PAID_DRIVEN → … ; video 1 lần đo không nhận RISING/WINNER/COOLING; WATCH chỉ khi có TrendScore top 20% (J6), chưa có thì `NONE`. Danh sách chế độ A pilot là danh sách sơ bộ theo sản phẩm (`xac_nhan = false`), không tính vào Top Trend (TREND-01) (Dũng) | 6.4, 6.6, 6.7, RANK-01 |
+| D-025 | 11/12/2026 | T4 dùng storyboard giả trong test (ghi rõ là dữ liệu giả, không đặt vào tests/fixtures/storyboard/); phần "so với D2" và `models qualify --task L2` chuyển sang việc chạy thật. D2: Dũng xem 5 video K50/K51/K52 (7691614911352343815, 7703587829573635334, 7705148121260756244, 7703522023783386388, 7695370379975593237), ghi mô tả vào docs/d2_notes/<video_id>.txt; Claude chuyển thành JSON theo templates/storyboard_template.json (chỉ trường có trong mô tả, thiếu → null); Dũng duyệt; khi mở với SVF_ALLOW_PROTECTED=1 thì chép bản đã duyệt vào tests/fixtures/storyboard/ và tests/golden/L2/ (Dũng chốt; Dũng là affiliate, không có Creative Center/Shop Creative Hub) | 7.3, T4 |
+| D-026 | 11/12/2026 | J4: thiếu vùng, ngôn ngữ, cờ slideshow/LIVE thì giữ video, ghi cảnh báo, không đoán; J8a và cổng G kiểm lại (Dũng chốt; trả lời S-014) | 6.3 |
+| D-027 | 11/12/2026 | `relevance.irrelevant_below: null`; chốt ngưỡng trước chế độ B (Dũng chốt; trả lời S-010) | 6.2, 6.9 |
+| D-028 | 11/12/2026 | Dữ liệu D1: dùng số món bán (`vel_U`) khi `metric_chinh = ORD`; `orders = null` (Dũng chốt; trả lời Q-001) | 5.6, 6.4 |
+| D-029 | 11/12/2026 | TTS dựng theo cấu hình, mặc định Google Chirp 3: HD; giọng chọn sau khi nghe thử (Dũng chốt; trả lời một phần Q-004) | 22.13, T7 |
+| D-030 | 11/12/2026 | Mã 7 hồ sơ mẫu: `thoi_trang`, `lam_dep`, `dien_tu`, `nha_cua`, `thuc_pham`, `tpbvsk`, `me_be` (Dũng chốt; trả lời Q-005) | 7.x, T5 |
+| D-031 | 11/12/2026 | Chưa có kênh đăng và ROI mục tiêu; giai đoạn này chưa đăng (D-020). Để trống; T10 dựng đủ chức năng và test bằng kênh giả (Dũng chốt; trả lời Q-006) | 17, T10 |
+| D-032 | 11/12/2026 | Video tài khoản shop/thương hiệu: vẫn nằm trong top 10 nhưng ưu tiên video creator khi làm blueprint (b); không dùng video dưới 10 giây làm blueprint (c) (Dũng chốt; trả lời Q-008) | 5.4, 8.5 |
+| D-033 | 11/12/2026 | Chưa có hình sản phẩm K52: build tiếp, phần sinh video thật để chờ (Dũng chốt; trả lời một phần Q-010) | Q-010 |
+| D-034 | 11/12/2026 | Phản hồi fake cho chạy thử pilot (T12) đặt ở tests/dry_run/model_responses/, có commit để CI chạy; mỗi file ghi rõ là dữ liệu giả; không đặt vào tests/fixtures/ (Dũng chốt) | T1b, T12 |
+| D-035 | 11/12/2026 | `terms_reviewed_at`, `balance_path`, golden S1 và V3: để đến lúc chạy thật (Dũng chốt) | 5.1, G27, G30 |
 
 ## Câu hỏi mở (trả lời trước task được ghi ở cột cuối)
 
 | Mã | Câu hỏi | Ai trả lời | Chặn task |
 |---|---|---|---|
-| Q-001 | FastMoss trả số món bán (`units_sold`/`sold_count`), không trả số đơn (đã thấy trong dữ liệu thử 10/12). Khi `metric_chinh = ORD`, tính `vel_O` từ số món bán hay giữ `orders = null`? Đề xuất: dùng số món bán (`vel_U`), `orders = null` cho dữ liệu D1 | Bạn | T3 |
+| Q-001 | FastMoss trả số món bán (`units_sold`/`sold_count`), không trả số đơn (đã thấy trong dữ liệu thử 10/12). Khi `metric_chinh = ORD`, tính `vel_O` từ số món bán hay giữ `orders = null`? Đề xuất: dùng số món bán (`vel_U`), `orders = null` cho dữ liệu D1. Đã trả lời: D-028 | Bạn | T3 |
 | Q-002 | `ad_share` lấy từ trường nào: `product_video_list` có tách quảng cáo/tự nhiên không, hay phải gọi `product_overview` (3 credit)? Đã trả lời: D-016 | Kết quả 3 ngày thử | T3 |
 | Q-003 | G18: GMV trong `product_video_list` tính theo kỳ nào? Tham số ngày lọc theo ngày đăng video hay kỳ bán? Đã trả lời: D-017 | Kết quả 3 ngày thử | T3 |
-| Q-004 | TTS pilot: Google Chirp 3: HD hay FPT.AI? Giọng nào? | Bạn, sau khi nghe thử | T7 |
-| Q-005 | Mã của 7 hồ sơ mẫu. Đề xuất: `thoi_trang`, `lam_dep`, `dien_tu`, `nha_cua`, `thuc_pham`, `tpbvsk`, `me_be` | Bạn | T5 |
-| Q-006 | Shop pilot, 10 sản phẩm, kênh, ROI mục tiêu của ngành. Sản phẩm đã có (D-018); còn thiếu kênh đăng, ROI mục tiêu | Chuyên gia | T3, T10 |
+| Q-004 | TTS pilot: Google Chirp 3: HD hay FPT.AI? Giọng nào?. Trả lời một phần: D-029 (giọng chọn sau khi nghe thử) | Bạn, sau khi nghe thử | T7 |
+| Q-005 | Mã của 7 hồ sơ mẫu. Đề xuất: `thoi_trang`, `lam_dep`, `dien_tu`, `nha_cua`, `thuc_pham`, `tpbvsk`, `me_be`. Đã trả lời: D-030 | Bạn | T5 |
+| Q-006 | Shop pilot, 10 sản phẩm, kênh, ROI mục tiêu của ngành. Sản phẩm đã có (D-018); còn thiếu kênh đăng, ROI mục tiêu. Đã trả lời: D-031 (để trống, kênh giả ở T10) | Chuyên gia | T3, T10 |
 | Q-007 | `qwen3.5:4b` có qua kiểm định L2, L5, L7, L8, L10, V2, V3 không; PhoWhisper có qua S1 không (G30); tác vụ nào phải gán API | Kết quả `models qualify` | T2b, T4, T9 |
-| Q-008 | Video của tài khoản shop hoặc thương hiệu (`is_brand_official`) có làm blueprint 1:1 không: (a) giữ nguyên top 10 theo GMV; (b) vẫn nằm trong top 10 nhưng ưu tiên video creator khi làm blueprint; (c) không dùng video dưới 10 giây làm blueprint. Đề xuất (b) và (c). Sản phẩm thử 10/12: > 96% GMV top 10 từ tài khoản thương hiệu | Chuyên gia | T3, T6 |
+| Q-008 | Video của tài khoản shop hoặc thương hiệu (`is_brand_official`) có làm blueprint 1:1 không: (a) giữ nguyên top 10 theo GMV; (b) vẫn nằm trong top 10 nhưng ưu tiên video creator khi làm blueprint; (c) không dùng video dưới 10 giây làm blueprint. Đề xuất (b) và (c). Sản phẩm thử 10/12: > 96% GMV top 10 từ tài khoản thương hiệu. Đã trả lời: D-032 | Chuyên gia | T3, T6 |
 | Q-009 | Gắn giỏ sản phẩm nào: cả 100 video cho 1 sản phẩm hay chia cho 7 sản phẩm? Đã trả lời: D-019 | Bạn | T3, T10 |
-| Q-010 | Ảnh và footage của K52 để sinh video thành phẩm: mua hàng mẫu tự chụp, quay (`owned`) hay shop bán đồng ý bằng văn bản (`shop_owned`)? Hiện `has_footage = no`, `shop_owned = no` nên Pipeline A và B chưa có hình sản phẩm hợp lệ. Không chặn việc build; chặn bước sinh video thật | Bạn | T7, T8 (chạy thật), T12 |
+| Q-010 | Ảnh và footage của K52 để sinh video thành phẩm: mua hàng mẫu tự chụp, quay (`owned`) hay shop bán đồng ý bằng văn bản (`shop_owned`)? Hiện `has_footage = no`, `shop_owned = no` nên Pipeline A và B chưa có hình sản phẩm hợp lệ. Không chặn việc build; chặn bước sinh video thật. Trả lời một phần: D-033 (sinh video thật chờ hình sản phẩm) | Bạn | T7, T8 (chạy thật), T12 |
 
 ## Mẫu ghi quyết định
 
