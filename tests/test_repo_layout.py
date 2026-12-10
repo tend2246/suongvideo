@@ -64,7 +64,7 @@ def test_T0_ci_workflow_runs_pytest_ruff_mypy() -> None:
     wf = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     for cmd in ("pytest", "ruff check", "ruff format --check", "mypy src"):
         assert cmd in wf
-    for forbidden in ("--live", "ollama pull", "models qualify", "SVF_"):
+    for forbidden in ("--live", "ollama pull", "models qualify", "SVF_", "ANTHROPIC_API_KEY", "secrets."):
         assert forbidden not in wf
 
 

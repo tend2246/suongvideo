@@ -3,8 +3,11 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, "task/**"]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   check:
@@ -15,7 +18,7 @@ jobs:
       - name: Cài Python và gói
         run: |
           uv python install 3.11
-          uv sync --python 3.11
+          uv sync --locked --python 3.11
       - name: ruff check
         run: uv run ruff check .
       - name: ruff format --check
