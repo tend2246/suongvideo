@@ -14,6 +14,7 @@ from typing import Any
 
 from src.core.db import DEFAULT_DB_PATH, open_db
 from src.discovery import reference_fetcher as rf
+from src.discovery.sources import REPO_ROOT
 
 
 def add_parser(sub: Any) -> None:
@@ -109,7 +110,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                     or "[]"
                 )
             ]
-        print(f"{len(ids)} video chờ phân tích: S1 cả lô → V3 cả lô → xóa file (L2 ở T4).")
+        print(f"{len(ids)} video chờ phân tích: S1 cả lô → V3 cả lô → L2 (J8a) cả lô → xóa file.")
         for vid in ids:
             print(f"  {vid}")
         if not args.live:
@@ -121,9 +122,22 @@ def cmd_analyze(args: argparse.Namespace) -> int:
             print("Dừng: `models check` không đạt; không phân tích, không xóa file.")
             return 2
         gw = ModelGateway(config, conn, live=True, allow_trial=args.allow_trial, cost_guard=block_paid_calls)
-        res: dict[str, Any] = {"analyzed": [], "deleted": [], "errors": {}}
+        from src.evaluation.eval_config import load_eval_config
+        from src.evaluation.feature_extractor import extract_features
+
+        ecfg = load_eval_config()
+        sdir = REPO_ROOT / ecfg["j8a"]["storyboard_dir"]
+
+        def j8a(vid: str) -> dict[str, Any]:
+            return extract_features(
+                conn, gw, vid, sample_role="product_lookup", product_context=None, cfg=ecfg, storyboard_dir=sdir
+            )
+
+        res: dict[str, Any] = {"analyzed": [], "deleted": [], "errors": {}, "j8a": {}}
         try:
-            res = analyze_batch(conn, gw, FfmpegMediaTools(cfg["analysis"]), ids, cache_dir=cache, cfg=cfg)
+            res = analyze_batch(
+                conn, gw, FfmpegMediaTools(cfg["analysis"]), ids, cache_dir=cache, cfg=cfg, after_analysis=j8a
+            )
         finally:
             # video đã tải nhưng phân tích lỗi → failed: đi đường storyboard người vận hành (mục 7.3), tải lại được
             for vid in res["errors"]:
@@ -136,6 +150,20 @@ def cmd_analyze(args: argparse.Namespace) -> int:
             left = purge(conn, cache)  # cuối mỗi lô (mục 5.3 quy tắc 6), kể cả khi lỗi giữa chừng
             print(f"Purge cuối lô: xóa {len(left)} thư mục còn sót.")
         print(f"Đã phân tích {len(res['analyzed'])}, đã xóa {len(res['deleted'])}.")
+        for vid, out in res["j8a"].items():
+            print(f"  J8a {vid}: {out['status']}" + (f", {len(out['flags'])} trường cần duyệt" if out["flags"] else ""))
+        # Video blocked/failed: việc cho người vận hành + L2 chỉ trên metadata (mục 7.3, PILOT-03)
+        blocked = [
+            r["video_id"]
+            for r in conn.execute(
+                "SELECT video_id, product_ids_json FROM discovered_videos "
+                "WHERE download_status IN ('blocked', 'failed')"
+            ).fetchall()
+            if not args.product or str(args.product) in json.loads(r["product_ids_json"] or "[]")
+        ]
+        for vid in blocked:
+            out = j8a(vid)
+            print(f"  J8a {vid} (không tải được): {out['status']}")
         for vid, err in res["errors"].items():
             print(f"  lỗi {vid}: {err}")
         return 0 if not res["errors"] else 1
