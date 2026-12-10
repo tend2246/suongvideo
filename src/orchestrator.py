@@ -3,15 +3,28 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
+
+from src.models import cli as models_cli
+
+# Nhóm lệnh: (hàm thêm parser, hàm chạy). Thêm nhóm mới ở các task sau.
+GROUPS: dict[str, tuple[Callable[[argparse._SubParsersAction[argparse.ArgumentParser]], None], Callable[..., int]]] = {
+    "models": (models_cli.add_parser, models_cli.run),
+}
 
 
 def build_parser() -> argparse.ArgumentParser:
-    return argparse.ArgumentParser(prog="python -m src.orchestrator", description=__doc__)
+    parser = argparse.ArgumentParser(prog="python -m src.orchestrator", description=__doc__)
+    sub = parser.add_subparsers(dest="group", required=True)
+    for add, _ in GROUPS.values():
+        add(sub)
+    return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    build_parser().parse_args(argv)
-    return 0
+    args = build_parser().parse_args(argv)
+    _, run = GROUPS[args.group]
+    return run(args)
 
 
 if __name__ == "__main__":

@@ -189,9 +189,7 @@ def test_T0_hook_secret_scan_allows_clean(tmp_path: Path) -> None:
 
 
 def test_T0_hook_lint_on_edit_ignores_non_python() -> None:
-    res = run_hook(
-        "lint_on_edit.py", {"tool_name": "Edit", "tool_input": {"file_path": str(ROOT / "README.md")}}
-    )
+    res = run_hook("lint_on_edit.py", {"tool_name": "Edit", "tool_input": {"file_path": str(ROOT / "README.md")}})
     assert res.returncode == 0
 
 

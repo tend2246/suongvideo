@@ -62,6 +62,11 @@ class ModelsConfig(BaseModel):
 
     @model_validator(mode="after")
     def check_refs(self) -> Self:
+        # MODEL-07 (mục 11.9, D-008): khóa API của pipeline chỉ đọc từ biến có tiền tố SVF_.
+        for name, prov in self.providers.items():
+            env = prov.get("api_key_env")
+            if env is not None and not str(env).startswith("SVF_"):
+                raise ValueError(f"provider '{name}': api_key_env phải có tiền tố SVF_ (mục 11.9)")
         for task_id, task in self.tasks.items():
             for key in [task.model, *task.fallback]:
                 if key not in self.models:
@@ -97,8 +102,10 @@ class ModelResult(BaseModel):
     status: Literal["ok", "repaired", "failed", "context_overflow", "timeout"]
 
 
-def load_models_config(path: str | Path = DEFAULT_MODELS_YAML) -> ModelsConfig:
-    """Đọc và kiểm `models.yaml`. Đường dẫn tương đối tính theo gốc repo."""
+def load_models_config(path: str | Path | dict[str, Any] = DEFAULT_MODELS_YAML) -> ModelsConfig:
+    """Đọc và kiểm `models.yaml` (hoặc dict cùng cấu trúc). Đường dẫn tương đối tính theo gốc repo."""
+    if isinstance(path, dict):
+        return ModelsConfig.model_validate(path)
     p = Path(path)
     if not p.is_absolute() and not p.exists():
         p = REPO_ROOT / p
