@@ -18,3 +18,4 @@ rules:
     - mode_a_only
   alert_channels: [console, report]
   require_confirm_before_live: true
+  reconcile_tolerance: 2         # TREND-05: credit ghi nhận lệch số dư nguồn tối đa 2
