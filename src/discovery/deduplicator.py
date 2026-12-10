@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Callable
 from typing import Any
 
 from src.discovery.timeutil import epoch_to_iso, utc_now_iso
@@ -106,3 +107,136 @@ def upsert_video(conn: sqlite3.Connection, record: dict[str, Any]) -> bool:
     conn.execute(f"UPDATE discovered_videos SET {sets} WHERE video_id = ?", [*updates.values(), video_id])
     conn.commit()
     return False
+
+
+# ---------------------------------------------------------------- J3: gom cụm reup (mục 5.7; TREND-02)
+
+
+def _phash_list(value: Any) -> list[str]:
+    if not value:
+        return []
+    if isinstance(value, str):
+        value = json.loads(value)
+    out: list[str] = []
+    for item in value:
+        h = item.get("phash") if isinstance(item, dict) else item
+        if h:
+            out.append(str(h))
+    return out
+
+
+def _transcript_text(value: Any) -> str | None:
+    if not value:
+        return None
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except json.JSONDecodeError:
+            return str(value)
+    if isinstance(value, list):
+        text = " ".join(str(s.get("text", "")) for s in value if isinstance(s, dict)).strip()
+        return text or None
+    return str(value)
+
+
+def _mean_phash_distance(a: list[str], b: list[str]) -> float | None:
+    """Khoảng cách trung bình: mỗi khung của a so với khung gần nhất của b."""
+    if not a or not b:
+        return None
+    total = 0
+    for ha in a:
+        total += min(bin(int(ha, 16) ^ int(hb, 16)).count("1") for hb in b)
+    return total / len(a)
+
+
+def _same_scope(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    pa, pb = {str(p) for p in a.get("product_ids") or []}, {str(p) for p in b.get("product_ids") or []}
+    if pa & pb:
+        return True
+    ca, cb = a.get("category_id"), b.get("category_id")
+    # category_id của record là danh mục cấp 3 của sản phẩm gắn trong video (mục 5.7); thiếu → không cùng phạm vi
+    return ca is not None and ca == cb
+
+
+def _conditions(
+    a: dict[str, Any], b: dict[str, Any], cfg: dict[str, Any], similarity: Callable[[str, str], float] | None
+) -> int:
+    met = 0
+    dist = _mean_phash_distance(_phash_list(a.get("frame_phashes")), _phash_list(b.get("frame_phashes")))
+    if dist is not None and dist <= float(cfg["phash_mean_hamming_max"]):
+        met += 1
+    ta, tb = _transcript_text(a.get("transcript")), _transcript_text(b.get("transcript"))
+    if similarity is not None and ta and tb and similarity(ta, tb) >= float(cfg["transcript_similarity_min"]):
+        met += 1
+    sa, sb = a.get("sound_id"), b.get("sound_id")
+    da, db = a.get("duration_sec"), b.get("duration_sec")
+    if (
+        sa
+        and sa == sb
+        and da is not None
+        and db is not None
+        and abs(float(da) - float(db)) <= float(cfg["duration_diff_max_sec"])
+    ):
+        met += 1
+    return met
+
+
+def cluster_reup(
+    records: list[dict[str, Any]],
+    cfg_trend: dict[str, Any],
+    similarity: Callable[[str, str], float] | None = None,
+) -> dict[str, Any]:
+    """Gom cụm: cùng sản phẩm (hoặc cùng danh mục cấp 3) và thỏa ≥ min_conditions điều kiện.
+
+    Thiếu dữ liệu cho điều kiện nào thì điều kiện đó không tính (không đoán). Bản đăng sớm nhất là gốc;
+    bản còn lại `REPOST`. Cụm ≥ saturation_min_copies bản trong saturation_window_days ngày → bao_hoa.
+    """
+    cfg = cfg_trend["j3_reup"]
+    ids = [str(r["video_id"]) for r in records]
+    parent = {v: v for v in ids}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for i in range(len(records)):
+        for j in range(i + 1, len(records)):
+            a, b = records[i], records[j]
+            if _same_scope(a, b) and _conditions(a, b, cfg, similarity) >= int(cfg["min_conditions"]):
+                parent[find(ids[i])] = find(ids[j])
+
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for r in records:
+        groups.setdefault(find(str(r["video_id"])), []).append(r)
+
+    clusters: list[dict[str, Any]] = []
+    by_video: dict[str, dict[str, Any]] = {}
+    window = float(cfg["saturation_window_days"]) * 86400
+    for members in groups.values():
+        members.sort(key=lambda r: (r.get("posted_at") is None, r.get("posted_at") or 0, str(r["video_id"])))
+        original = str(members[0]["video_id"])
+        cluster_id = f"C_{original}"
+        times = sorted(int(m["posted_at"]) for m in members if m.get("posted_at") is not None)
+        bao_hoa = any(
+            sum(1 for t in times if start <= t <= start + window) >= int(cfg["saturation_min_copies"])
+            for start in times
+        )
+        clusters.append(
+            {
+                "cluster_id": cluster_id,
+                "video_ids": [str(m["video_id"]) for m in members],
+                "original_id": original,
+                "bao_hoa": bao_hoa,
+            }
+        )
+        for m in members:
+            vid = str(m["video_id"])
+            by_video[vid] = {
+                "cluster_id": cluster_id,
+                "is_original": vid == original,
+                "trend_label": None if vid == original else "REPOST",
+                "bao_hoa": bao_hoa,
+            }
+    return {"clusters": clusters, "by_video": by_video}

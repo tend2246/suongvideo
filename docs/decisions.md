@@ -26,6 +26,10 @@ Claude Code đọc file này ở mọi phiên. Ghi quyết định mới theo m�
 | D-018 | 10/12/2026 | Pilot dùng nhóm sò lạnh – quạt tản nhiệt điện thoại (Dũng chọn). Đã kiểm 14 sản phẩm, 7 sản phẩm đạt luật ≥ 10 video/90 ngày nên pilot chạy 7 sản phẩm thay vì 10; 100 video tham khảo (40 của sản phẩm K50/K51/K52, 10 của mỗi sản phẩm còn lại). Hồ sơ danh mục `configs/category_profiles/990728.yaml` | `data/input/PILOT_SOLANH.md`; 5.4 |
 | D-019 | 10/12/2026 | Pilot gắn giỏ 1 sản phẩm: K50/K51/K52 của IMENSO&XOOXI (`1737346155651237176`). Giữ 100 video tham khảo trộn từ 7 sản phẩm cùng danh mục 990728; mỗi video cho 1 blueprint 1:1 áp vào sản phẩm này, thông số và claim lấy từ dữ liệu của chính sản phẩm (D5). Trả lời Q-009 | `data/input/PILOT_SOLANH.md`; 8.2, 23.1 |
 | D-020 | 10/12/2026 | Giai đoạn này là thử nghiệm, chưa đăng video. Giữ nguyên quy trình đặc tả v3.6, không thêm chế độ riêng cho thử nghiệm (Dũng, trả lời một phần Q-010) | Q-010 |
+| D-021 | 11/12/2026 | Pilot: luật tuổi của J4 dùng W = 90 ngày (bằng kỳ J2A `pilot_period_days`); `W_days = 14` của hồ sơ 990728 giữ cho chế độ B sau pilot (Dũng) | 5.4, 6.3 |
+| D-022 | 11/12/2026 | Pilot: video tham khảo của 6 sản phẩm khác K50/K51/K52 gán `equivalent_match`, `is_equivalent = true` (sản phẩm tương đương do người dùng chọn theo D-018, D-019, dù khác danh mục cấp 3); video của chính K50/K51/K52 là `direct_match` (Dũng) | 6.2, 5.9 J2A bước 3 |
+| D-023 | 11/12/2026 | Giữ `ad_gmv = gmv` khi `is_ad = true`, `0` khi `false`, `null` khi thiếu (S-004); điểm V3 khi nhiều contact sheet lấy mức cao nhất, confidence thấp nhất (S-008 b) (Dũng) | 5.6, D-016, 8.1 |
+| D-024 | 11/12/2026 | `trend_label` xét theo thứ tự mục 6.6: REPOST → PAID_DRIVEN → … ; video 1 lần đo không nhận RISING/WINNER/COOLING; WATCH chỉ khi có TrendScore top 20% (J6), chưa có thì `NONE`. Danh sách chế độ A pilot là danh sách sơ bộ theo sản phẩm (`xac_nhan = false`), không tính vào Top Trend (TREND-01) (Dũng) | 6.4, 6.6, 6.7, RANK-01 |
 
 ## Câu hỏi mở (trả lời trước task được ghi ở cột cuối)
 
