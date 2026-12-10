@@ -19,7 +19,7 @@ models:
   local_text:
     provider: ollama
     model: "qwen3.5:4b"
-    digest: null                 # ghi digest sau `ollama pull` (ollama show qwen3.5:4b); đổi digest thì kiểm định lại
+    digest: "d8b0f5e9760c"       # ghi 10/12/2026 từ `models check` (/api/tags); đổi digest thì kiểm định lại
     capabilities: {vision: true, json_schema: true, max_ctx: 32768}
     price_usd_per_mtok: {in: 0, out: 0}
   local_text_9b:
