@@ -70,10 +70,20 @@ reference_fetcher:                # D7 – mục 5.3
   cookies: false
   proxy: null
   on_block: stop_and_fallback_operator      # 403, 429, trang xác minh, CAPTCHA → dừng lô
+  max_consecutive_failures: 3     # chặn mềm (lỗi trích xuất liên tiếp) → dừng lô như bị chặn [GĐ] G29
   cache_dir: data/reference_cache/
   delete_after_analysis: true
   keep: [media_sha256, transcript_text, frame_phashes_json, storyboard, video_features]
   terms_risk_accepted: D-013
+  analysis:                       # Pass 2–3 trên file (mục 8.1, 11.9) [GĐ] chỉnh sau khi chạy thật G29, G30
+    audio_sample_rate: 16000      # wav mono cho S1
+    scene_threshold: 0.3          # ngưỡng đổi cảnh của bộ lọc scene ffmpeg (thay PySceneDetect, mục 8.1 Pass 3)
+    frames_min_cap: 12            # "tối đa 12–20 frame theo duration": trần = clamp(ceil(duration / sec_per_frame_cap), 12, 20)
+    frames_max_cap: 20
+    sec_per_frame_cap: 3
+    contact_sheet_max_images: 6   # mục 11.9: ≤ 6 ảnh mỗi lệnh
+    contact_sheet_max_side: 1024  # cạnh dài ≤ 1024 px
+    phash_hamming_max: 4          # G31: dùng ở mục 17.6 (T10)
 
 creative_center:                  # D2 – người thao tác, nhập file
   enabled: true
