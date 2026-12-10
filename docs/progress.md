@@ -33,6 +33,7 @@ Trạng thái: `chưa làm` | `đang làm` | `chờ trả lời` | `xong`.
 | 10/12/2026 | T1b, T12 | `tests/fixtures/model_responses/` là thư mục được bảo vệ. Test hiện đặt phản hồi fake trong tmp_path nên không bị chặn; nhưng chạy thử pilot không mạng (T12) cần phản hồi fake cho L2, L5, L7… Cần bạn chạy Claude Code với `SVF_ALLOW_PROTECTED=1` lúc làm T12, hoặc đồng ý cho phản hồi fake của pilot nằm ở thư mục khác (đề xuất `data/dry_run/model_responses/`) | — |
 
 | 11/12/2026 | T3 | Duyệt cách xử lý J4 khi D1 thiếu vùng/ngôn ngữ/định dạng: giữ video, ghi cảnh báo (S-014); ngưỡng `irrelevant_below` trước chế độ B (S-010) | S-010, S-014 |
+| 11/12/2026 | T4 | `tests/fixtures/storyboard/` (storyboard mẫu D2) trống và chưa có `tests/golden/L2/`: thiếu dữ liệu cho phần nghiệm thu "so với storyboard mẫu D2" và `models qualify --task L2`. Cần bạn cung cấp vài storyboard D2 (xuất từ Creative Center/Shop Creative Hub) hoặc đồng ý dùng storyboard do người vận hành điền tay làm mẫu. PILOT-03, EVAL-09, REF-06 không bị chặn | 7.3, G30 |
 
 ## Việc cần chạy thật sau khi build
 
