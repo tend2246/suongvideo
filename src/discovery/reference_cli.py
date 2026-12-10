@@ -1,0 +1,161 @@
+"""Nhóm lệnh `reference` (mục 21 nhóm 20; mục 5.3): fetch / analyze / purge video tham khảo (D7).
+
+Không có `--live`: `fetch` chỉ in video_id + URL sẽ tải; `analyze` chỉ in kế hoạch. Không kết nối mạng,
+không gọi model. `purge` chỉ xóa file cục bộ nên luôn chạy.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+from src.core.db import DEFAULT_DB_PATH, open_db
+from src.discovery import reference_fetcher as rf
+
+
+def add_parser(sub: Any) -> None:
+    p = sub.add_parser("reference", help="Video tham khảo D7: tải, phân tích Pass 2–3, xóa file (mục 5.3)")
+    ss = p.add_subparsers(dest="reference_cmd", required=True)
+
+    def common(sp: argparse.ArgumentParser) -> None:
+        sp.add_argument("--db", default=str(DEFAULT_DB_PATH))
+        sp.add_argument("--cache-dir", default=None, help="mặc định reference_fetcher.cache_dir")
+
+    f = ss.add_parser("fetch", help="tải video đã có trong discovered_videos (không --live: chỉ in danh sách)")
+    common(f)
+    f.add_argument("--product", default=None, help="product_id: video gắn sản phẩm, sắp theo GMV")
+    f.add_argument("--video-id", action="append", default=None)
+    f.add_argument("--top", type=int, default=10)
+    f.add_argument("--live", action="store_true", help="tải thật (chỉ khi người dùng yêu cầu)")
+
+    a = ss.add_parser("analyze", help="S1 → V3 cho cả lô, ghi kết quả, xóa file (không --live: in kế hoạch)")
+    common(a)
+    a.add_argument("--product", default=None, help="chỉ video gắn product_id này")
+    a.add_argument("--video-id", action="append", default=None)
+    a.add_argument("--live", action="store_true", help="chạy model local thật qua Model Gateway")
+    a.add_argument("--allow-trial", action="store_true", help="cho phép model đang ở trạng thái trial (G30)")
+
+    pg = ss.add_parser("purge", help="xóa mọi file còn sót trong data/reference_cache/")
+    common(pg)
+
+
+def _cache(args: argparse.Namespace, cfg: dict[str, Any]) -> Path:
+    return Path(args.cache_dir) if args.cache_dir else rf.cache_dir_from(cfg)
+
+
+def cmd_fetch(args: argparse.Namespace) -> int:
+    cfg = rf.fetcher_cfg()
+    conn = open_db(args.db)
+    try:
+        try:
+            videos = rf.select_videos(conn, product_id=args.product, video_ids=args.video_id, top=args.top)
+        except ValueError as exc:
+            print(f"Dừng: {exc}")
+            return 2
+        print(
+            f"{len(videos)} video sẽ tải (giãn cách {cfg['min_interval_sec']} giây, tối đa "
+            f"{cfg['max_videos_per_day']}/ngày, không đăng nhập, không cookie, không proxy):"
+        )
+        for v in videos:
+            print(f"  {v['video_id']}  {v['url']}")
+        if not args.live:
+            print("Chế độ thử: không tải. Thêm --live để tải thật.")
+            return 0
+        report = rf.fetch_batch(
+            conn,
+            videos,
+            rf.default_downloader(),
+            cfg=cfg,
+            cache_dir=_cache(args, cfg),
+            sleep=time.sleep,
+            clock=time.monotonic,
+        )
+        for key in ("fetched", "blocked", "failed", "skipped_daily_cap", "not_attempted", "operator_queue"):
+            print(f"{key}: {len(report[key])} {report[key]}")
+        if report["blocked"]:
+            print("Bị chặn: đã dừng lô; video chuyển sang storyboard của người vận hành (mục 7.3).")
+        return 0
+    finally:
+        conn.close()
+
+
+def cmd_analyze(args: argparse.Namespace) -> int:
+    from src.analysis.media_tools import FfmpegMediaTools
+    from src.analysis.reference_analyzer import analyze_batch, pending_videos, purge
+    from src.models.cli import block_paid_calls, cmd_check
+    from src.models.config import load_models_config
+    from src.models.gateway import ModelGateway
+
+    cfg = rf.fetcher_cfg()
+    cache = _cache(args, cfg)
+    conn = open_db(args.db)
+    try:
+        ids = args.video_id or pending_videos(conn, cache)
+        if args.product:
+            ids = [
+                v
+                for v in ids
+                if str(args.product)
+                in json.loads(
+                    (
+                        conn.execute(
+                            "SELECT product_ids_json FROM discovered_videos WHERE video_id = ?", (v,)
+                        ).fetchone()
+                        or {"product_ids_json": "[]"}
+                    )["product_ids_json"]
+                    or "[]"
+                )
+            ]
+        print(f"{len(ids)} video chờ phân tích: S1 cả lô → V3 cả lô → xóa file (L2 ở T4).")
+        for vid in ids:
+            print(f"  {vid}")
+        if not args.live:
+            print("Chế độ thử: không gọi model, không xóa file. Thêm --live để chạy model local.")
+            return 0
+        config = load_models_config()
+        # mục 11.9: trước mỗi lô kiểm Ollama, model đã kéo, thư mục model local; thiếu thì dừng lô
+        if cmd_check(argparse.Namespace(), config, conn) != 0:
+            print("Dừng: `models check` không đạt; không phân tích, không xóa file.")
+            return 2
+        gw = ModelGateway(config, conn, live=True, allow_trial=args.allow_trial, cost_guard=block_paid_calls)
+        res: dict[str, Any] = {"analyzed": [], "deleted": [], "errors": {}}
+        try:
+            res = analyze_batch(conn, gw, FfmpegMediaTools(cfg["analysis"]), ids, cache_dir=cache, cfg=cfg)
+        finally:
+            # video đã tải nhưng phân tích lỗi → failed: đi đường storyboard người vận hành (mục 7.3), tải lại được
+            for vid in res["errors"]:
+                conn.execute(
+                    "UPDATE discovered_videos SET download_status = 'failed' "
+                    "WHERE video_id = ? AND download_status = 'fetched'",
+                    (vid,),
+                )
+            conn.commit()
+            left = purge(conn, cache)  # cuối mỗi lô (mục 5.3 quy tắc 6), kể cả khi lỗi giữa chừng
+            print(f"Purge cuối lô: xóa {len(left)} thư mục còn sót.")
+        print(f"Đã phân tích {len(res['analyzed'])}, đã xóa {len(res['deleted'])}.")
+        for vid, err in res["errors"].items():
+            print(f"  lỗi {vid}: {err}")
+        return 0 if not res["errors"] else 1
+    finally:
+        conn.close()
+
+
+def cmd_purge(args: argparse.Namespace) -> int:
+    from src.analysis.reference_analyzer import purge
+
+    cfg = rf.fetcher_cfg()
+    conn = open_db(args.db)
+    try:
+        removed = purge(conn, _cache(args, cfg))
+        print(f"Đã xóa file của {len(removed)} video: {removed}")
+        return 0
+    finally:
+        conn.close()
+
+
+def run(args: argparse.Namespace) -> int:
+    handler = {"fetch": cmd_fetch, "analyze": cmd_analyze, "purge": cmd_purge}[args.reference_cmd]
+    return handler(args)

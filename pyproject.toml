@@ -8,9 +8,12 @@ dependencies = [
     "pydantic>=2.6",
     "pyyaml>=6.0",
     "jinja2>=3.1",
+    "pillow>=10.0",
 ]
 
 [project.optional-dependencies]
+# D7 (mục 5.3): chỉ src/discovery/reference_fetcher.py dùng; cài khi người dùng chạy `reference fetch --live`
+reference = ["yt-dlp>=2025.1"]
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",
@@ -55,3 +58,8 @@ python_version = "3.11"
 strict = true
 packages = ["src"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# thư viện tải video D7 là extra tùy chọn, không có stub; chỉ reference_fetcher.py import
+module = ["yt_dlp", "yt_dlp.*"]
+ignore_missing_imports = true

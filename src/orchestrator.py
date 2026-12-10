@@ -6,12 +6,14 @@ import argparse
 from collections.abc import Callable
 
 from src.discovery import cli as source_cli
+from src.discovery import reference_cli
 from src.models import cli as models_cli
 
 # Nhóm lệnh: (hàm thêm parser, hàm chạy). Thêm nhóm mới ở các task sau.
 GROUPS: dict[str, tuple[Callable[[argparse._SubParsersAction[argparse.ArgumentParser]], None], Callable[..., int]]] = {
     "models": (models_cli.add_parser, models_cli.run),
     "source": (source_cli.add_parser, source_cli.run),
+    "reference": (reference_cli.add_parser, reference_cli.run),
 }
 
 

@@ -1,0 +1,203 @@
+"""`reference analyze` / `reference purge` – Pass 2 (S1) và Pass 3 (V3, pHash) trên file video tham khảo
+(mục 5.3, 8.1, 11.9; D-014; REF-03).
+
+Thứ tự trên máy 6 GB VRAM (mỗi lúc một model): S1 cho cả lô → V3 cho cả lô → (L2 ở T4) → xóa file.
+Giữ nội bộ: `transcript_text` (lời thoại nguyên văn có mốc giây, JSON danh sách segment) và
+`frame_phashes_json`; hai trường này chỉ dùng cho J3 và chống chép (mục 17.6), không đưa vào prompt
+của L5, L6, L7, L9, và không đưa vào prompt V3.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sqlite3
+import uuid
+from pathlib import Path
+from typing import Any
+
+from src.analysis.media_tools import MediaTools, max_frames_for
+from src.analysis.schemas import V3Output
+from src.discovery.reference_fetcher import fetcher_cfg
+from src.discovery.timeutil import utc_now_iso
+from src.models.gateway import ModelGateway
+
+__all__ = ["V3Output", "analyze_batch", "find_video_file", "pending_videos", "purge"]
+
+_NOT_VIDEO = {".wav", ".part", ".json", ".jpg", ".jpeg", ".png", ".ytdl"}
+
+
+def find_video_file(folder: Path) -> Path | None:
+    files = [p for p in folder.iterdir() if p.is_file() and p.suffix.lower() not in _NOT_VIDEO]
+    return max(files, key=lambda p: p.stat().st_size) if files else None
+
+
+def pending_videos(conn: sqlite3.Connection, cache_dir: Path) -> list[str]:
+    """Video đã tải (fetched) còn thư mục cache – đầu vào của analyze."""
+    rows = conn.execute("SELECT video_id FROM discovered_videos WHERE download_status = 'fetched'").fetchall()
+    return [r["video_id"] for r in rows if (Path(cache_dir) / r["video_id"]).is_dir()]
+
+
+def _scene_count(frames: list[dict[str, Any]]) -> int | None:
+    """Số cảnh thật do bộ tách cảnh phát hiện (không phải số khung đã chọn)."""
+    if not frames:
+        return None
+    reported = [int(n) for n in (f.get("n_scenes") for f in frames) if n]
+    return reported[0] if reported else len({f["scene_index"] for f in frames})
+
+
+def _asl(n_scenes: int | None, duration: float | None) -> float | None:
+    """Average Shot Length `asl_giay` (mục 7.3, 8.1 Pass 3): thời lượng / số cảnh."""
+    if not duration or not n_scenes:
+        return None
+    return round(duration / n_scenes, 3)
+
+
+def remove_cache(folder: Path) -> bool:
+    """Xóa thư mục cache; True khi thư mục thật sự không còn (WSL/Windows có thể khóa file)."""
+    shutil.rmtree(folder, ignore_errors=True)
+    return not folder.exists()
+
+
+def _mark_deleted(conn: sqlite3.Connection, video_id: str) -> None:
+    conn.execute(
+        "UPDATE discovered_videos SET download_status = 'deleted', media_deleted_at = ? WHERE video_id = ?",
+        (utc_now_iso(), video_id),
+    )
+    conn.commit()
+
+
+def analyze_batch(
+    conn: sqlite3.Connection,
+    gateway: ModelGateway,
+    tools: MediaTools,
+    video_ids: list[str],
+    *,
+    cache_dir: Path,
+    cfg: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    cfg = cfg if cfg is not None else fetcher_cfg()
+    acfg = cfg["analysis"]
+    cache_dir = Path(cache_dir)
+    errors: dict[str, str] = {}
+    work: dict[str, dict[str, Any]] = {}
+
+    for vid in video_ids:
+        row = conn.execute("SELECT download_status FROM discovered_videos WHERE video_id = ?", (vid,)).fetchone()
+        folder = cache_dir / vid
+        if row is None:
+            errors[vid] = "không có trong discovered_videos"
+        elif row["download_status"] != "fetched":
+            errors[vid] = f"download_status = {row['download_status']}, không phân tích"
+        elif not folder.is_dir() or find_video_file(folder) is None:
+            errors[vid] = "không thấy file trong data/reference_cache"
+        else:
+            work[vid] = {"folder": folder, "video": find_video_file(folder)}
+
+    # Pass 2 – S1 cho cả lô
+    for vid, w in list(work.items()):
+        try:
+            wav = tools.extract_audio(w["video"], w["folder"] / f"{vid}.wav")
+            asr = gateway.transcribe(wav, subject_ref=vid)
+            segments = list(asr.get("segments") or []) if isinstance(asr, dict) else None  # thiếu → null
+            # ghi ngay sau Pass 2 để không mất lời thoại khi V3 lỗi rồi purge xóa file (mục 5.3 quy tắc 7)
+            conn.execute(
+                "UPDATE discovered_videos SET transcript_text = ? WHERE video_id = ?",
+                (None if segments is None else json.dumps(segments, ensure_ascii=False), vid),
+            )
+            conn.commit()
+        except Exception as exc:
+            errors[vid] = f"S1: {type(exc).__name__}: {exc}"
+            del work[vid]
+
+    # Pass 3 – khung hình, pHash, V3 cho cả lô
+    for vid, w in list(work.items()):
+        try:
+            duration = tools.duration(w["video"])
+            frames = tools.extract_frames(w["video"], w["folder"] / "frames", max_frames_for(duration, acfg))
+            phashes = [{"t": f["t"], "phash": tools.phash(f["path"])} for f in frames]
+            sheets = tools.contact_sheets(
+                [f["path"] for f in frames],
+                int(acfg["contact_sheet_max_images"]),
+                int(acfg["contact_sheet_max_side"]),
+            )
+            scenes = [{"index": f["scene_index"], "t": f["t"]} for f in frames]
+            variables = {"video_id": vid, "duration_sec": duration, "scenes": scenes}  # không có lời thoại
+            v3_outputs: list[dict[str, Any]] = []
+            model_ref = None
+            for sheet in sheets:
+                res = gateway.json("V3", V3Output, variables, subject_ref=vid, images=[sheet])
+                if res.status not in ("ok", "repaired") or res.output is None:
+                    raise RuntimeError(f"V3 {res.status}")
+                v3_outputs.append(res.output)
+                model_ref = res.model_ref
+            v3 = v3_outputs[0] if len(v3_outputs) == 1 else _merge_v3(v3_outputs)
+        except Exception as exc:
+            errors[vid] = f"V3: {type(exc).__name__}: {exc}"
+            del work[vid]
+            continue
+        n_scenes = _scene_count(frames)
+        analysis: dict[str, Any] = {
+            "pass": "2-3",
+            "scenes": scenes,
+            "so_canh": n_scenes,
+            "asl_giay": _asl(n_scenes, duration),
+            "do_dai_giay": duration,
+        }
+        analysis["v3"] = v3
+        conn.execute(
+            "UPDATE discovered_videos SET frame_phashes_json = ? WHERE video_id = ?",
+            (json.dumps(phashes), vid),
+        )
+        conn.execute(
+            "INSERT INTO video_analyses (analysis_id, video_id, analysis_json, model_ref, confidence) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (uuid.uuid4().hex, vid, json.dumps(analysis, ensure_ascii=False), model_ref, v3.get("confidence")),
+        )
+        conn.commit()
+
+    # Phân tích xong → xóa ngay file video, audio, khung hình (mục 5.3 quy tắc 6)
+    deleted: list[str] = []
+    for vid, w in work.items():
+        if remove_cache(w["folder"]):
+            _mark_deleted(conn, vid)
+            deleted.append(vid)
+        else:
+            errors[vid] = "không xóa được thư mục cache; chạy lại `reference purge`"
+    return {"analyzed": list(work), "errors": errors, "deleted": deleted}
+
+
+def _max_or_none(values: list[Any]) -> int | None:
+    nums = [int(v) for v in values if v is not None]
+    return max(nums) if nums else None
+
+
+def _merge_v3(outputs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Nhiều contact sheet: điểm lấy cao nhất (tiêu chí có xuất hiện ở bất kỳ đoạn nào), cảnh nối tiếp.
+    Cách gộp do T2b chọn, đặc tả chưa quy định (docs/spec_issues.md S-008)."""
+    return {
+        "a5": _max_or_none([o.get("a5") for o in outputs]),
+        "a6": _max_or_none([o.get("a6") for o in outputs]),
+        "c2": _max_or_none([o.get("c2") for o in outputs]),
+        "scenes": [s for o in outputs for s in o.get("scenes", [])],
+        "confidence": min(o["confidence"] for o in outputs),
+    }
+
+
+def purge(conn: sqlite3.Connection, cache_dir: Path) -> list[str]:
+    """Xóa mọi thư mục còn sót trong cache; video fetched → deleted + media_deleted_at."""
+    cache_dir = Path(cache_dir)
+    removed: list[str] = []
+    if not cache_dir.is_dir():
+        return removed
+    for child in list(cache_dir.iterdir()):
+        if child.is_dir():
+            if not remove_cache(child):
+                continue
+        else:
+            child.unlink(missing_ok=True)
+        row = conn.execute("SELECT download_status FROM discovered_videos WHERE video_id = ?", (child.name,)).fetchone()
+        if row is not None and row["download_status"] == "fetched":
+            _mark_deleted(conn, child.name)
+            removed.append(child.name)
+    return removed
