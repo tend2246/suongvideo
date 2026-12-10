@@ -203,6 +203,12 @@ class ModelGateway:
             raise ConfigError(f"{task_id}: thiếu file prompt {path} (tạo ở task dùng tác vụ này)")
         return render(path, variables)
 
+    def is_paid(self, model_key: str) -> bool:
+        """Model trả phí: provider dùng khóa API hoặc có đơn giá > 0 (giá 0 vẫn tính là trả phí nếu có khóa)."""
+        spec = self.spec(model_key)
+        has_key = bool(self.config.providers[spec.provider].get("api_key_env"))
+        return has_key or sum(spec.price_usd_per_mtok.values()) > 0
+
     def _cost(self, model_key: str, tokens_in: int | None, tokens_out: int | None) -> float:
         price = self.spec(model_key).price_usd_per_mtok
         return (tokens_in or 0) / 1e6 * price.get("in", 0.0) + (tokens_out or 0) / 1e6 * price.get("out", 0.0)
@@ -221,6 +227,8 @@ class ModelGateway:
     ) -> ModelResult:
         self._check_allowed(task_id)
         task = self.task(task_id)
+        if task.mode == "batch":
+            raise ConfigError(f"{task_id}: mode batch (Batch API) chưa dựng; đặt mode: sync trong models.yaml")
         images = list(images or [])
         if images:
             for key in [task.model, *task.fallback]:
@@ -268,6 +276,7 @@ class ModelGateway:
 
         total_cost = 0.0
         last_ref = primary_ref
+        statuses: list[str] = []
         for idx, key in enumerate([task.model, *task.fallback]):
             spec = self.spec(key)
             ref = self.model_ref(key)
@@ -300,7 +309,7 @@ class ModelGateway:
                     keep_alive=self.keep_alive,
                     subject_ref=subject_ref,
                 )
-                if self.cost_guard is not None and sum(spec.price_usd_per_mtok.values()) > 0:
+                if self.cost_guard is not None and self.is_paid(key):
                     est = self._cost(key, self.estimate_tokens(cur_prompt, len(images)), task.max_tokens)
                     self.cost_guard(task_id, ref, est)
                 t0 = time.monotonic()
@@ -319,6 +328,7 @@ class ModelGateway:
                 except Exception as e:  # lỗi provider: ghi lại, thử lần kế
                     error = f"{type(e).__name__}: {e}"
                 latency = int((time.monotonic() - t0) * 1000)
+                statuses.append(status)
                 cost = self._cost(key, resp.tokens_in, resp.tokens_out)
                 total_cost += cost
                 self.log.record(
@@ -337,7 +347,8 @@ class ModelGateway:
                     error=error,
                 )
                 if status in ("ok", "repaired"):
-                    self.cache.put(task_id, ref, pv, ihash, output)
+                    if status == "ok":  # bước 9: chỉ dùng lại kết quả ok
+                        self.cache.put(task_id, ref, pv, ihash, output)
                     return ModelResult(
                         task_id=task_id,
                         output=output,
@@ -362,7 +373,7 @@ class ModelGateway:
             cost_usd=total_cost,
             attempts=task.retries + 1,
             fallback_used=bool(task.fallback),
-            status="failed",
+            status="timeout" if statuses and all(x == "timeout" for x in statuses) else "failed",
         )
 
     # ------------------------------------------------------------------ API công khai
@@ -390,34 +401,40 @@ class ModelGateway:
         """Tác vụ văn bản (L3…): `output` là chuỗi."""
         return self._run(task_id, variables, schema=None, subject_ref=subject_ref, images=images, shrink=None)
 
-    def embed(self, texts: list[str], task_id: str = "E1") -> list[list[float]]:
+    def _simple_call(self, task_id: str, ihash: str, subject_ref: str | None, fn: Callable[[Any, str], Any]) -> Any:
+        """E1/S1: một dòng model_calls cho mỗi lần gọi, kể cả khi lỗi (prompt_version 'none')."""
         self._check_allowed(task_id)
         key = self.task(task_id).model
         spec = self.spec(key)
         t0 = time.monotonic()
-        vecs: list[list[float]] = self.provider(spec.provider).embed(spec.model or "", texts)
-        self.log.record(
-            task_id=task_id,
-            model_ref=self.model_ref(key),
-            input_hash=input_hash(texts),
-            status="ok",
-            latency_ms=int((time.monotonic() - t0) * 1000),
-        )
+        fields: dict[str, Any] = {
+            "task_id": task_id,
+            "model_ref": self.model_ref(key),
+            "prompt_version": "none",
+            "input_hash": ihash,
+            "subject_ref": subject_ref,
+        }
+        try:
+            result = fn(self.provider(spec.provider), spec.model or "")
+        except TimeoutError as e:
+            self.log.record(**fields, status="timeout", error=str(e), latency_ms=int((time.monotonic() - t0) * 1000))
+            raise
+        except Exception as e:
+            self.log.record(
+                **fields,
+                status="failed",
+                error=f"{type(e).__name__}: {e}",
+                latency_ms=int((time.monotonic() - t0) * 1000),
+            )
+            raise
+        self.log.record(**fields, status="ok", latency_ms=int((time.monotonic() - t0) * 1000))
+        return result
+
+    def embed(self, texts: list[str], task_id: str = "E1") -> list[list[float]]:
+        vecs: list[list[float]] = self._simple_call(task_id, input_hash(texts), None, lambda p, m: p.embed(m, texts))
         return vecs
 
     def transcribe(self, audio_path: str | Path, task_id: str = "S1", subject_ref: str | None = None) -> Any:
-        self._check_allowed(task_id)
-        key = self.task(task_id).model
-        spec = self.spec(key)
         path = Path(audio_path)
-        t0 = time.monotonic()
-        result = self.provider(spec.provider).transcribe(spec.model or "", path)
-        self.log.record(
-            task_id=task_id,
-            model_ref=self.model_ref(key),
-            input_hash=input_hash(str(path.name)),
-            subject_ref=subject_ref,
-            status="ok",
-            latency_ms=int((time.monotonic() - t0) * 1000),
-        )
-        return result
+        digest = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else path.name
+        return self._simple_call(task_id, input_hash(digest), subject_ref, lambda p, m: p.transcribe(m, path))

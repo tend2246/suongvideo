@@ -8,7 +8,7 @@ Claude Code cập nhật file này sau mỗi task (docs/BUILD_PROMPT.md, vòng l
 |---|---|---|---|---|---|
 | T0 | Khung repo, CI, kiểm hook | xong | Hook chặn sửa docs/spec (thử Edit thật), 6 hook chặn/cho qua, CI ruff+mypy+pytest xanh | [#1](https://github.com/tend2246/suongvideo/pull/1) | ruff loại trừ scripts/ có sẵn |
 | T1 | SQLite schema, Pydantic, migration | xong | 30 bảng + 22 index mục 18.1, CHECK/FK; validator VideoEval, Channel, PublishItem, ModelsConfig (96 test) | [#2](https://github.com/tend2246/suongvideo/pull/2) | |
-| T1b | Model Gateway, provider local | xong | MODEL-01…07, LLM-01 (+ kiểm định, CLI: 74 test) | [#3](https://github.com/tend2246/suongvideo/pull/3) | `models benchmark --task L2` chờ prompt L2 (T4); mode batch chưa dựng |
+| T1b | Model Gateway, provider local | xong | MODEL-01…07, LLM-01 (+ kiểm định, CLI: 74 test) | [#3](https://github.com/tend2246/suongvideo/pull/3) | `models benchmark --task L2` chờ prompt L2 (T4); mode batch chưa dựng (báo lỗi nếu khai); gateway chưa tự thu nhỏ ảnh 1024 px (bên gọi phải thu nhỏ, làm ở T2b contact sheet); max_concurrency=1 thỏa vì gateway chạy tuần tự; lệnh models --live chặn mọi API trả phí đến khi có cost guard (T2) |
 | T2 | Adapter FastMoss, credit, cache, source probe | đang làm | | | Fixture 10/12 đã có |
 | T2b | Bộ tải video tham khảo D7, Pass 2–3 | chưa làm | | | |
 | T3 | J0–J5, J2A pilot, lọc, chuẩn hóa | chưa làm | | | Q-001, Q-008; đầu vào theo D-019 |

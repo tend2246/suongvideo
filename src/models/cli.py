@@ -24,6 +24,20 @@ from src.models.secrets import get_api_key
 from src.models.task_registry import TASK_SCHEMAS
 
 CACHE_DIR = REPO_ROOT / "data" / "model_cache"
+
+
+class PaidCallBlocked(RuntimeError):
+    pass
+
+
+def block_paid_calls(task_id: str, model_ref: str, est_usd: float) -> None:
+    """Cost guard tạm cho lệnh models: chặn mọi lệnh gọi API trả phí cho tới khi cost guard (T2, mục 22.12) có."""
+    raise PaidCallBlocked(
+        f"{task_id}: {model_ref} là model trả phí (ước tính {est_usd:.6f} USD/lần); "
+        "lệnh models chưa nối cost guard (mục 22.12) nên không gọi"
+    )
+
+
 FAKE_MODEL_KEY = "fake_text"
 
 
@@ -45,7 +59,7 @@ def add_parser(sub: Any) -> None:
     b.add_argument("--task", required=True)
     b.add_argument("--n", type=int, default=10)
     b.add_argument("--input", help="file JSON; mặc định mẫu đầu tiên trong tests/golden/<task>/")
-    b.add_argument("--live", action="store_true")
+    _live_flags(b)
 
     q = ms.add_parser("qualify", help="chạy bộ dữ liệu chuẩn tests/golden/<task>/")
     q.add_argument("--task", required=True)
@@ -96,7 +110,7 @@ def run(args: argparse.Namespace) -> int:
             "approve": cmd_approve,
         }[args.models_cmd]
         return handler(args, config, conn)
-    except QualifyError as e:
+    except (QualifyError, PaidCallBlocked) as e:
         print(f"LỖI: {e}")
         return 2
     finally:
@@ -162,7 +176,9 @@ def cmd_check(args: argparse.Namespace, config: ModelsConfig, conn: sqlite3.Conn
 def _gateway(config: ModelsConfig, conn: sqlite3.Connection, task_id: str, live: bool, allow_trial: bool) -> Any:
     if not live:
         return ModelGateway(dry_run_config(config, task_id), conn, cache_dir=None)
-    return ModelGateway(config, conn, live=True, allow_trial=allow_trial, cache_dir=CACHE_DIR)
+    return ModelGateway(
+        config, conn, live=True, allow_trial=allow_trial, cache_dir=CACHE_DIR, cost_guard=block_paid_calls
+    )
 
 
 def cmd_test(args: argparse.Namespace, config: ModelsConfig, conn: sqlite3.Connection) -> int:
@@ -179,7 +195,7 @@ def cmd_benchmark(args: argparse.Namespace, config: ModelsConfig, conn: sqlite3.
         from src.models.qualify import load_cases
 
         variables = load_cases(args.task)[0]["input"]
-    gw = _gateway(config, conn, args.task, args.live, True)
+    gw = _gateway(config, conn, args.task, args.live, args.allow_trial)
     gw.cache.cache_dir = None  # đo thật, không dùng cache
     lat: list[float] = []
     tin: list[int] = []
@@ -214,7 +230,7 @@ def cmd_qualify(args: argparse.Namespace, config: ModelsConfig, conn: sqlite3.Co
     def make(cfg: ModelsConfig) -> ModelGateway:
         if not args.live:
             return ModelGateway(dry_run_config(cfg, args.task), conn)
-        return ModelGateway(cfg, conn, live=True, allow_trial=True)
+        return ModelGateway(cfg, conn, live=True, allow_trial=True, cost_guard=block_paid_calls)
 
     if args.live:
         report = run_qualification(config, args.task, args.model, conn, make)

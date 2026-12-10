@@ -212,3 +212,37 @@ def test_MODEL_05_cli_check_ollama_down(
     rc = orchestrator.main(["models", "--db", str(tmp_path / "f.db"), "check"])
     assert rc == 1
     assert "không trả lời" in capsys.readouterr().out
+
+
+def test_MODEL_05_cli_benchmark_live_needs_allow_trial(setup: dict[str, Path], tmp_path: Path) -> None:
+    """Mục 11.9 bước 1: `models benchmark --live` cũng từ chối tác vụ trial khi thiếu --allow-trial."""
+    from src.models.gateway import TrialNotAllowed
+
+    inp = tmp_path / "in.json"
+    inp.write_text(json.dumps({"text": "x"}), encoding="utf-8")
+    args = ["models", "--config", str(setup["yaml"]), "--db", str(tmp_path / "f.db")]
+    with pytest.raises(TrialNotAllowed):
+        orchestrator.main([*args, "benchmark", "--task", "L1", "--n", "1", "--input", str(inp), "--live"])
+
+
+def test_MODEL_05_cli_live_blocks_paid_api_without_cost_guard(
+    setup: dict[str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CLAUDE.md, mục 22.12: lệnh models --live không gọi API trả phí (kể cả model chưa điền giá) khi chưa có
+    cost guard; provider HTTP không bị gọi."""
+    text = (
+        setup["yaml"]
+        .read_text("utf-8")
+        .replace("model: fake_text, fallback: []", "model: api_claude_haiku, fallback: []")
+    )
+    setup["yaml"].write_text(text, encoding="utf-8")
+    monkeypatch.setenv("SVF_ANTHROPIC_API_KEY", "svf-test")
+    posts: list[str] = []
+    monkeypatch.setattr(_http, "post_json", lambda url, payload, headers=None, timeout=None: posts.append(url) or {})
+    inp = tmp_path / "in.json"
+    inp.write_text(json.dumps({"text": "x"}), encoding="utf-8")
+    args = ["models", "--config", str(setup["yaml"]), "--db", str(tmp_path / "f.db")]
+    rc = orchestrator.main([*args, "test", "--task", "L1", "--input", str(inp), "--live", "--allow-trial"])
+    assert rc == 2
+    assert posts == []
+    assert "cost guard" in capsys.readouterr().out
