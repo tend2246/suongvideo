@@ -6,9 +6,9 @@ Claude Code cập nhật file này sau mỗi task (docs/BUILD_PROMPT.md, vòng l
 
 | Task | Việc | Trạng thái | Test nghiệm thu đã pass | PR | Ghi chú |
 |---|---|---|---|---|---|
-| T0 | Khung repo, CI, kiểm hook | chưa làm | | | |
-| T1 | SQLite schema, Pydantic, migration | chưa làm | | | |
-| T1b | Model Gateway, provider local | chưa làm | | | |
+| T0 | Khung repo, CI, kiểm hook | xong | Hook chặn sửa docs/spec (thử Edit thật), 6 hook chặn/cho qua, CI ruff+mypy+pytest xanh | [#1](https://github.com/tend2246/suongvideo/pull/1) | ruff loại trừ scripts/ có sẵn |
+| T1 | SQLite schema, Pydantic, migration | xong | 30 bảng + 22 index mục 18.1, CHECK/FK; validator VideoEval, Channel, PublishItem, ModelsConfig (96 test) | [#2](https://github.com/tend2246/suongvideo/pull/2) | |
+| T1b | Model Gateway, provider local | đang làm | | | |
 | T2 | Adapter FastMoss, credit, cache, source probe | chưa làm | | | Fixture 10/12 đã có |
 | T2b | Bộ tải video tham khảo D7, Pass 2–3 | chưa làm | | | |
 | T3 | J0–J5, J2A pilot, lọc, chuẩn hóa | chưa làm | | | Q-001, Q-008; đầu vào theo D-019 |
@@ -39,3 +39,5 @@ Trạng thái: `chưa làm` | `đang làm` | `chờ trả lời` | `xong`.
 
 | Ngày | Task | Việc đã làm |
 |---|---|---|
+| 10/12/2026 | T0 | pyproject (Python 3.11, uv, ruff, mypy strict), cây src/ mục 20, stub orchestrator, CI GitHub Actions, tests/test_repo_layout.py thử 6 hook; sửa .gitignore neo /assets/, /models/. Ghi nhận: tests/fixtures/storyboard, gmvmax, creative_hub, golden_videos còn trống (chặn T4, T5, T11) |
+| 10/12/2026 | T1 | src/core/sql/0001_initial.sql (chép nguyên 18.1), db.py (FK mọi connection, migration theo user_version), schemas.py (19.1–19.5), models/config.py (19.6, load_models_config). Code viết song song với test (không có pha fail trước); test-writer kiểm đột biến 4 chỗ → 9 test fail đúng chỗ |
