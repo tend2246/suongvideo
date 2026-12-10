@@ -12,7 +12,7 @@ Claude Code cập nhật file này sau mỗi task (docs/BUILD_PROMPT.md, vòng l
 | T2 | Adapter FastMoss, credit, cache, source probe | xong | DISC-02…07, TREND-05, TREND-06, SRC-01 (67 test) | [#4](https://github.com/tend2246/suongvideo/pull/4) | `orders` = null (Q-001); `ad_gmv` theo `is_ad` chờ xác nhận (S-004); J2B phân trang tới N_RANK, hạ cấp theo ngân sách ngày, chuyển nguồn/`degraded`, quy tắc ×2 `update_interval_hours` làm ở T3; `source probe --live` cần điền `terms_reviewed_at`, `balance_path` |
 | T2b | Bộ tải video tham khảo D7, Pass 2–3 | xong | REF-01, REF-02, REF-03, REF-04 (57 test) | [#5](https://github.com/tend2246/suongvideo/pull/5) | Xóa file ngay sau Pass 2–3 (L2 ở T4, S-008); chọn video theo J8a, tách Hook/Body/CTA và voice style (Pass 2) làm ở T3/T4; rights guard chưa nối vào pre-render QA (T9), chưa kiểm `speaker_id` theo `characters` (T8); kiểm chống chép `mo_ta` V3 ở T10; thiếu golden S1/V3 cho `models qualify` |
 | T3 | J0–J5, J2A pilot, lọc, chuẩn hóa | xong | RANK-01, RANK-02, TREND-02 (+ J0–J5, 62 test) | [#6](https://github.com/tend2246/suongvideo/pull/6) | J6 TrendScore theo nhóm so sánh, VIRAL_NO_SALE/RISING/WINNER/COOLING, quota đa dạng 6.7, chế độ B/J2B–J2D ngoài phạm vi; `trend run --live` chưa nối (cần `ledger.check()` trước lệnh đầu); `share_cat` null (cần GMV danh mục); `price_band` null (7 < 10 sản phẩm); vùng/ngôn ngữ/định dạng thiếu → chỉ cảnh báo (S-014); E1 cho điều kiện lời thoại J3 chưa nối; ngưỡng `irrelevant` (S-010) |
-| T4 | J8a storyboard từ file + dự phòng | chưa làm | | | Cần storyboard D2, golden L2 |
+| T4 | J8a: storyboard từ file và đường dự phòng của người vận hành | xong | PILOT-03, EVAL-09, REF-06 (+ J8a, 64 test) | [#7](https://github.com/tend2246/suongvideo/pull/7) | So với storyboard D2 và `models qualify --task L2` chờ chạy thật (D-025); vế "điểm có mốc giây + mô tả" của EVAL-09 thuộc J8b (T5); chưa truyền ảnh bìa, product_context, trend_carriers vào L2 (S-017); ngưỡng chép 6 từ chờ duyệt (S-015); kết quả chỉ-metadata không ghi video_features (S-016) |
 | T5 | J8b chấm, hồ sơ đánh giá | chưa làm | | | Q-005 |
 | T6 | Blueprint 1:1 | chưa làm | | | Q-008 |
 | T7 | Lời, TTS, phụ đề | chưa làm | | | Q-004 |
@@ -28,13 +28,14 @@ Trạng thái: `chưa làm` | `đang làm` | `chờ trả lời` | `xong`.
 
 | Ngày | Task | Câu hỏi hoặc việc cần người dùng | Mã |
 |---|---|---|---|
-| 10/12/2026 | T2 | Trước khi chạy `source probe --live`: điền `fastmoss_mcp.terms_reviewed_at` và `balance_path` (đường dẫn khóa số dư trong `fastmoss whoami`) ở configs/discovery_sources.yaml | 5.1, G27 |
-| 11/12/2026 | T2b | `tests/golden/S1/`, `tests/golden/V3/` chưa có; cần cho `models qualify --task S1/V3` (G30) | G30 |
-| 10/12/2026 | T1b, T12 | `tests/fixtures/model_responses/` là thư mục được bảo vệ. Test hiện đặt phản hồi fake trong tmp_path nên không bị chặn; nhưng chạy thử pilot không mạng (T12) cần phản hồi fake cho L2, L5, L7… Cần bạn chạy Claude Code với `SVF_ALLOW_PROTECTED=1` lúc làm T12, hoặc đồng ý cho phản hồi fake của pilot nằm ở thư mục khác (đề xuất `data/dry_run/model_responses/`) | — |
 
-| 11/12/2026 | T3 | Duyệt cách xử lý J4 khi D1 thiếu vùng/ngôn ngữ/định dạng: giữ video, ghi cảnh báo (S-014); ngưỡng `irrelevant_below` trước chế độ B (S-010) | S-010, S-014 |
 
 ## Việc cần chạy thật sau khi build
+
+- Trước `source probe --live`: điền `fastmoss_mcp.terms_reviewed_at`, `balance_path` (D-035).
+- Golden `tests/golden/S1/`, `tests/golden/V3/` cho `models qualify --task S1/V3` (D-035, G30).
+
+- D2 (D-025): Dũng ghi mô tả 5 video vào docs/d2_notes/<video_id>.txt → chuyển thành storyboard JSON → Dũng duyệt → mở với SVF_ALLOW_PROTECTED=1 để chép vào tests/fixtures/storyboard/ và tests/golden/L2/; sau đó so storyboard L2 với D2 và chạy `models qualify --task L2`.
 
 - `uv sync --extra reference` rồi `reference fetch --product 1737346155651237176 --top 10 --live`, đo tỷ lệ lỗi (G29); `reference analyze --product 1737346155651237176 --live --allow-trial`; nghe video và đối chiếu 10 bản ghi S1 (G30).
 - `models qualify` cho L2, L5, L7, L8, L10, V2, V3, S1 (G24, G25, Q-007).
@@ -53,3 +54,4 @@ Trạng thái: `chưa làm` | `đang làm` | `chờ trả lời` | `xong`.
 | 10/12/2026 | T2b | Đang làm, chưa commit, trên nhánh task/T2b: thêm pillow và extra `reference` (thư viện tải video, chưa cài); CI cài ffmpeg; config `reference_fetcher.analysis`. Đã viết `src/analysis/media_tools.py` (ffmpeg, contact sheet, pHash) và `src/discovery/reference_fetcher.py` (REF-01, REF-02). Còn: `reference_analyzer.py` (S1 → V3 → xóa file, purge), schema V3 và `prompts/V3/v1.md`, `src/qa/rights_guard.py` (REF-04), CLI `reference`, chạy test, hai reviewer, PR. Test do test-writer viết: tests/test_reference_*.py, test_media_tools.py, test_rights_guard.py (kiểm lại khi tiếp tục) |
 | 11/12/2026 | T2b | reference_fetcher (chỉ URL trong discovered_videos, không login/cookie/proxy, giãn cách, trần ngày, chặn → dừng lô, lỗi liên tiếp → dừng), media_tools (ffmpeg tách audio/cảnh, contact sheet ≤ 6 ảnh ≤ 1024 px, pHash), reference_analyzer (S1 cả lô → V3 cả lô → xóa, purge), schema + prompt V3 (`loai_canh` enum 7.3, điểm null khi thiếu căn cứ), rights_guard (REF-04), lệnh `reference fetch/analyze/purge`. Thêm pillow, extra `reference`; CI cài ffmpeg. Ghi S-008, S-009 |
 | 11/12/2026 | T3 | J0 run_manager (manifest, configs_hash, cost_report, kiểm trước succeeded), J1 category_profiler (hồ sơ, price_band null khi mẫu < 10), J2A collector đọc pilot_videos_fastmoss.csv (D-019, D-022), J3 cluster_reup (pHash, lời thoại qua hàm truyền vào, nhạc + độ dài; bão hòa; lời thoại/pHash không ra artifact), J4 hard_filter (W = 90 pilot, D-021; thiếu dữ liệu → cảnh báo), J5 compute_metrics (single_snapshot), nhãn theo 6.6 (D-024), danh sách sơ bộ `shortlist_product_<id>.json` K = 10 `xac_nhan = false`; lệnh `trend run --pilot`. configs/trend_scoring.yaml mới. Chạy thử pilot: 100 ứng viên, 0 REPOST, 87 PAID_DRIVEN, 13 NONE. Quyết định D-021…D-024; S-010…S-014 |
+| 11/12/2026 | T4 | src/evaluation/: schemas (J8a, L2Output), anti_copy (chép ≥ 6 từ lời thoại/caption → null + cờ, không lưu đoạn trùng), feature_extractor (media / operator đã duyệt / chờ người vận hành + metadata-only ≤ 0,5; video không lời vẫn media), storyboard_draft + lệnh `storyboard draft/approve`; prompts/L2/v1.md; Model Gateway chặn lời gốc/mã băm trong prompt L5–L9 (REF-06, fail-closed khi thiếu cấu hình), log lỗi schema không chứa đầu ra model; `reference analyze` chạy S1 → V3 → L2 → xóa file và L2 metadata-only cho video blocked/failed. configs/evaluation.yaml. Quyết định D-025…D-035; S-015…S-017 |

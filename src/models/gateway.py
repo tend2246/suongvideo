@@ -44,6 +44,23 @@ class ConfigError(RuntimeError):
     """Cấu hình không cho phép lệnh gọi (thiếu vision, thiếu prompt, provider lạ…)."""
 
 
+class SourceTextLeak(RuntimeError):
+    """REF-06: prompt của tác vụ viết chứa lời thoại nguồn hoặc mã băm khung hình của video gốc."""
+
+
+DEFAULT_SOURCE_GUARD_PATH = REPO_ROOT / "configs" / "evaluation.yaml"
+
+
+def load_source_guard(path: Path = DEFAULT_SOURCE_GUARD_PATH) -> dict[str, Any] | None:
+    import yaml
+
+    if not path.is_file():
+        return None
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    guard = data.get("source_guard")
+    return guard if isinstance(guard, dict) else None
+
+
 class TrialNotAllowed(RuntimeError):
     """`--live` gọi tác vụ chưa `qualified` mà không có `--allow-trial` (mục 11.9 bước 1, MODEL-05)."""
 
@@ -107,8 +124,14 @@ class ModelGateway:
         prompts_root: Path | None = None,
         env_file: Path | None = None,
         cost_guard: CostGuard | None = None,
+        source_guard: dict[str, Any] | Literal["default"] | None = "default",
     ) -> None:
         self.config = config
+        # REF-06: mặc định đọc configs/evaluation.yaml; None = tắt (chỉ dùng trong test riêng)
+        self.source_guard = load_source_guard() if source_guard == "default" else source_guard
+        if source_guard == "default" and self.source_guard is None:
+            # fail-closed: thiếu cấu hình source_guard thì không chạy (REF-06)
+            raise ConfigError(f"thiếu khối source_guard trong {DEFAULT_SOURCE_GUARD_PATH} (REF-06)")
         self.conn = conn
         self.live = live
         self.allow_trial = allow_trial
@@ -203,6 +226,51 @@ class ModelGateway:
             raise ConfigError(f"{task_id}: thiếu file prompt {path} (tạo ở task dùng tác vụ này)")
         return render(path, variables)
 
+    def _source_leak(self, task_id: str, prompt: str) -> str | None:
+        """Trả đoạn trùng nếu prompt của tác vụ viết chứa transcript_text hoặc frame_phashes_json (REF-06)."""
+        guard = self.source_guard
+        if not guard or self.conn is None or task_id not in set(guard.get("tasks") or []):
+            return None
+        from src.evaluation.anti_copy import ngrams, source_ngrams, words
+
+        if "min_words" not in guard:
+            raise ConfigError("source_guard thiếu min_words (REF-06)")
+        n = int(guard["min_words"])
+        rows = self.conn.execute(
+            "SELECT transcript_text, frame_phashes_json FROM discovered_videos "
+            "WHERE transcript_text IS NOT NULL OR frame_phashes_json IS NOT NULL"
+        ).fetchall()
+        texts: list[str] = []
+        lowered = prompt.lower()
+        for row in rows:
+            raw = row["transcript_text"]
+            if raw:
+                try:
+                    segs = json.loads(raw)
+                    texts.append(
+                        " ".join(str(s.get("text", "")) for s in segs if isinstance(s, dict))
+                        if isinstance(segs, list)
+                        else str(segs)
+                    )
+                except json.JSONDecodeError:
+                    texts.append(str(raw))
+            if row["frame_phashes_json"]:
+                try:
+                    hashes = json.loads(row["frame_phashes_json"])
+                except json.JSONDecodeError:
+                    hashes = []
+                for h in hashes if isinstance(hashes, list) else []:
+                    value = h.get("phash") if isinstance(h, dict) else h
+                    if value and str(value).lower() in lowered:
+                        return str(value)
+        if not texts:
+            return None
+        src = source_ngrams(texts, n)
+        for g in ngrams(words(prompt), n):
+            if g in src:
+                return " ".join(g)
+        return None
+
     def is_paid(self, model_key: str) -> bool:
         """Model trả phí: provider dùng khóa API hoặc có đơn giá > 0 (giá 0 vẫn tính là trả phí nếu có khóa)."""
         spec = self.spec(model_key)
@@ -274,6 +342,19 @@ class ModelGateway:
                 status="context_overflow",
             )
 
+        leak = self._source_leak(task_id, prompt)
+        if leak is not None:
+            self.log.record(
+                task_id=task_id,
+                model_ref=primary_ref,
+                prompt_version=pv,
+                input_hash=ihash,
+                subject_ref=subject_ref,
+                status="failed",  # enum model_calls.status (mục 18.1) không có giá trị riêng
+                error="blocked_source_text: prompt chứa lời thoại nguồn hoặc mã băm khung hình (REF-06)",
+            )
+            raise SourceTextLeak(f"{task_id}: prompt chứa lời thoại nguồn hoặc mã băm khung hình (REF-06)")
+
         total_cost = 0.0
         last_ref = primary_ref
         statuses: list[str] = []
@@ -315,6 +396,7 @@ class ModelGateway:
                 t0 = time.monotonic()
                 status = "failed"
                 error: str | None = None
+                repair_error: str | None = None
                 output: Any = None
                 resp = ProviderResponse(text="")
                 try:
@@ -322,7 +404,8 @@ class ModelGateway:
                     output = parse_output(resp.text, schema) if schema is not None else resp.text
                     status = "ok" if attempt == 1 else "repaired"
                 except OutputInvalid as e:
-                    error = str(e)
+                    error = e.log_message  # ghi log: không chứa giá trị đầu ra
+                    repair_error = str(e)
                 except TimeoutError as e:
                     status, error = "timeout", f"timeout: {e}"
                 except Exception as e:  # lỗi provider: ghi lại, thử lần kế
@@ -362,8 +445,8 @@ class ModelGateway:
                         fallback_used=idx > 0,
                         status=status,
                     )
-                if schema is not None and error and status == "failed":
-                    cur_prompt = repair_prompt(prompt, error)
+                if schema is not None and repair_error and status == "failed":
+                    cur_prompt = repair_prompt(prompt, repair_error)
         return ModelResult(
             task_id=task_id,
             output=None,

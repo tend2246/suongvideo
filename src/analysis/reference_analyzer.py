@@ -1,7 +1,8 @@
 """`reference analyze` / `reference purge` – Pass 2 (S1) và Pass 3 (V3, pHash) trên file video tham khảo
 (mục 5.3, 8.1, 11.9; D-014; REF-03).
 
-Thứ tự trên máy 6 GB VRAM (mỗi lúc một model): S1 cho cả lô → V3 cho cả lô → (L2 ở T4) → xóa file.
+Thứ tự trên máy 6 GB VRAM (mỗi lúc một model): S1 cho cả lô → V3 cho cả lô → L2 (J8a, qua `after_analysis`)
+cho cả lô → xóa file.
 Giữ nội bộ: `transcript_text` (lời thoại nguyên văn có mốc giây, JSON danh sách segment) và
 `frame_phashes_json`; hai trường này chỉ dùng cho J3 và chống chép (mục 17.6), không đưa vào prompt
 của L5, L6, L7, L9, và không đưa vào prompt V3.
@@ -13,6 +14,7 @@ import json
 import shutil
 import sqlite3
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -75,7 +77,9 @@ def analyze_batch(
     *,
     cache_dir: Path,
     cfg: dict[str, Any] | None = None,
+    after_analysis: Callable[[str], Any] | None = None,
 ) -> dict[str, Any]:
+    """`after_analysis(video_id)`: J8a (L2) cho cả lô, chạy trước khi xóa file (mục 5.3 quy tắc 6, 11.9)."""
     cfg = cfg if cfg is not None else fetcher_cfg()
     acfg = cfg["analysis"]
     cache_dir = Path(cache_dir)
@@ -156,7 +160,16 @@ def analyze_batch(
         )
         conn.commit()
 
-    # Phân tích xong → xóa ngay file video, audio, khung hình (mục 5.3 quy tắc 6)
+    # L2 (J8a) cho cả lô; lỗi J8a không giữ file lại (file vẫn xóa ngay sau đây)
+    j8a: dict[str, Any] = {}
+    if after_analysis is not None:
+        for vid in list(work):
+            try:
+                j8a[vid] = after_analysis(vid)
+            except Exception as exc:
+                errors[vid] = f"L2: {type(exc).__name__}: {exc}"
+
+    # Phân tích xong (Pass 2, Pass 3, J8a) → xóa ngay file video, audio, khung hình (mục 5.3 quy tắc 6)
     deleted: list[str] = []
     for vid, w in work.items():
         if remove_cache(w["folder"]):
@@ -164,7 +177,7 @@ def analyze_batch(
             deleted.append(vid)
         else:
             errors[vid] = "không xóa được thư mục cache; chạy lại `reference purge`"
-    return {"analyzed": list(work), "errors": errors, "deleted": deleted}
+    return {"analyzed": list(work), "errors": errors, "deleted": deleted, "j8a": j8a}
 
 
 def _max_or_none(values: list[Any]) -> int | None:

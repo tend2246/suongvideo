@@ -1,0 +1,15 @@
+# Tham số J8a (mục 7.3) và chống chép trong đầu ra phân tích (mục 5.8, EVAL-09, REF-06). Có phiên bản.
+version: "2026-12-11.1"
+
+j8a:
+  schema_version: j8a-v1
+  metadata_only_confidence_max: 0.5   # mục 7.3: không tải được và chưa có storyboard → confidence ≤ 0,5
+  storyboard_dir: data/storyboards    # bản nháp/bản duyệt storyboard của người vận hành (không commit)
+
+anti_copy:
+  # [GĐ] đặc tả chỉ ghi "quá giới hạn cấu hình" (EVAL-09): chuỗi ≥ N từ liên tiếp trùng lời thoại nguồn = chép nguyên văn
+  max_verbatim_words: 6
+
+source_guard:                         # REF-06: prompt tác vụ viết không chứa lời thoại nguồn/mã băm khung hình
+  tasks: [L5, L6, L7, L9]
+  min_words: 6
