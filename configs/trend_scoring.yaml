@@ -1,0 +1,42 @@
+# Tham số J3–J7 (đặc tả mục 5.7, 6.3–6.5). Có phiên bản; chỉ J10 được đổi trọng số (mục 7.11).
+version: "2026-12-11.1"
+
+pilot:                            # biến thể pilot chế độ A (mục 5.4, 23.1)
+  category_id: "990728"          # D-018: hồ sơ danh mục dùng chung cho pilot sò lạnh
+  min_videos_90d: 10              # mục 5.4: sản phẩm pilot cần ≥ 10 video trong danh sách 90 ngày
+  product_shortlist_k: 10         # mục 6.7: chế độ A, danh sách theo sản phẩm K = 10, xac_nhan = false
+
+j1_product:                       # mục 4.6
+  price_band_min_sample: 10       # ít hơn 10 sản phẩm cùng danh mục có giá → price_band = null (không ước đoán)
+
+relevance:                        # mục 6.2, 6.9
+  irrelevant_below: null          # đặc tả chưa cho ngưỡng format_match/irrelevant; null = chưa xếp irrelevant theo điểm
+
+j3_reup:                          # mục 5.7: cùng sản phẩm (hoặc cùng danh mục cấp 3) và thỏa ≥ 2 điều kiện
+  min_conditions: 2
+  phash_mean_hamming_max: 8       # [GĐ] "ngưỡng cấu hình": khoảng cách pHash trung bình giữa hai video
+  transcript_similarity_min: 0.8
+  duration_diff_max_sec: 1.0      # đi cùng điều kiện cùng nhạc
+  saturation_min_copies: 5        # cụm ≥ 5 bản trong 7 ngày → bao_hoa
+  saturation_window_days: 7
+
+j4_filter:                        # mục 6.3
+  region: VN
+  languages: [vi, none]           # tiếng Việt hoặc không lời
+  pilot_age_days: 90              # D-021: pilot dùng W = kỳ J2A (90); chế độ B dùng W_days của hồ sơ danh mục
+  min_view_snapshots: 2           # thiếu doanh số thì cần ≥ 2 lần đo view
+
+j5_metrics:                       # mục 6.4
+  epsilon: 1.0e-9
+  reach_min_followers: 1000
+
+j7_labels:                        # mục 6.6
+  paid_ad_share_min: 0.5          # PAID_DRIVEN: ad_flag = true hoặc ad_share ≥ 0,5
+  top_pct_min: 0.8                # "top 20%": trend_pct ≥ 0,8 trong nhóm so sánh
+
+weights:                          # mục 6.5 (J6, ngoài phạm vi T3; giữ ở đây để J0 ghi scoring_version)
+  S_sales: {vel: 0.40, share_cat: 0.30, GPM: 0.30}
+  S_momentum: {vel_V: 0.50, acc_V: 0.30, eng: 0.20}
+  TrendScore: {S_sales: 0.65, S_momentum: 0.35}
+  bao_hoa_factor: 0.8
+  n_lan_do_full: 3
