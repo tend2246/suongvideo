@@ -43,6 +43,22 @@ fastmoss_mcp:
   retry_limit: 2
   save_raw: true                  # lưu phản hồi thô theo source_payload_path (mục 5.5)
   terms_reviewed_at: null         # bắt buộc điền trước khi bật
+  balance_path: null              # đường dẫn khóa số dư trong `fastmoss whoami` (vd data.credits.remaining) [GĐ] G27
+  args:                           # tham số phẳng → đường dẫn trong payload CLI; theo schema MCP đọc 10/12/2026
+    product_detail:     {product_id: filter.product_id}
+    product_video_list: {product_id: filter.product_id, time_range_days: filter.time_range_days, orderby: orderby, page: page, pagesize: pagesize}
+    product_rank:       {category_id: filter.category_id, region: filter.region, date_type: filter.date_type, date_value: filter.date_value, orderby: orderby, page: page, pagesize: pagesize}
+    video_search:       {product_category_id: filter.product_category_id, region: filter.region, create_time_range: filter.create_time_range, is_ecommerce: filter.is_ecommerce, orderby: orderby, search_after: search_after, pagesize: pagesize}   # search_after [GĐ] G28: schema chỉ ghi page
+    video_detail:       {video_id: filter.video_id}
+  gift_rules:                     # hàng quà tặng, giá ảo – mục 5.9 J2B bước 3
+    title_keywords: ["quà tặng", "không bán", "thư cảm ơn", "tri ân"]
+    category_l3_names: ["Gifts & Wrapping"]
+    zero_commission_price_suffixes: ["8888", "9999"]
+  brand_official:                 # is_brand_official (mục 5.5); chính sách dùng làm blueprint chờ Q-008
+    match_shop_id: true           # creator_uid trùng shop_id/seller_id
+    match_shop_name_tokens: true  # token tên shop (≥ 4 ký tự, bỏ dấu) nằm trong creator_handle
+    min_token_len: 4
+    stopwords: [gian, hang, chinh, store, shop, official, mall, viet, nam, vietnam, phu, kien]
 
 reference_fetcher:                # D7 – mục 5.3
   enabled: true
