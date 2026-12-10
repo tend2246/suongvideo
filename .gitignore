@@ -1,0 +1,40 @@
+# Khóa và cài đặt riêng
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Dữ liệu và tài sản lớn
+data/*
+!data/input/
+assets/
+models/
+*.db
+*.sqlite
+*.mp4
+*.mov
+*.m4a
+*.wav
+*.mp3
+
+# File video tham khảo tải tạm (D7), xóa ngay sau phân tích – không bao giờ commit (đặc tả 5.3)
+data/reference_cache/
+
+# Kết quả chạy thử FastMoss trước khi chọn làm fixture
+scripts/fastmoss_trial/out/
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db
+desktop.ini

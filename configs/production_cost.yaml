@@ -1,0 +1,50 @@
+# Đơn giá và trần chi phí – đặc tả v3.6 mục 22.8, 22.13. Đọc ngày 10/12/2026; đọc lại trước khi chốt ngân sách tháng.
+fx:
+  usd_vnd: 26280                  # Vietcombank bán ra 06/12/2026
+  card_fee_pct: 3.0               # [GĐ] G6
+  factor_vnd_per_usd: 27068       # usd_vnd × (1 + card_fee_pct/100)
+
+cost_cap_vnd_per_video: 5000      # trần kiểm trước khi render (Y4)
+degrade_order:                    # thứ tự hạ bậc khi vượt trần (mục 22.13)
+  - reduce_new_images             # dùng lại thư viện ảnh của sản phẩm
+  - drop_ai_video_hook
+  - switch_to_pipeline_a          # chỉ khi sản phẩm có footage
+  - cancel_cost_cap               # HUY, lý do cost_cap
+
+fastmoss:                         # USD/tháng; credit/tháng
+  plans:
+    basic: {annual_usd_per_month: 16,  monthly_usd: 19,  credits: 500,  topup: false, rate_limit_per_min: 40}
+    pro:   {annual_usd_per_month: 49,  monthly_usd: 59,  credits: 1800, topup: true,  rate_limit_per_min: 60}
+    max:   {annual_usd_per_month: 109, monthly_usd: 129, credits: 5000, topup: true,  rate_limit_per_min: 90}
+  topup_packs:                    # Pro/Max; không hết hạn
+    - {credits: 300,  usd: 12}
+    - {credits: 800,  usd: 29}
+    - {credits: 2000, usd: 69}
+    - {credits: 5000, usd: 159}
+  trial: {days: 3, usd: 0, credits: null}   # [GĐ] G27: xem `fastmoss whoami`
+
+tts:
+  google_chirp3_hd: {free_chars_per_month: 1000000, usd_per_million_chars: 30}
+  fpt_ai: {free_chars_per_month: 100000, packages_vnd: [{vnd: 2000000, chars: 10000000}, {vnd: 5000000, chars: 27000000}]}
+  chars_per_video_estimate: 450   # [GĐ] G22
+
+image_ai:
+  gemini_3_1_flash_image:         # không có mức miễn phí
+    batch_usd_per_image: {"0.5K": 0.022, "1K": 0.034, "2K": 0.050, "4K": 0.076}
+    standard_usd_per_image: {"0.5K": 0.045, "1K": 0.067, "2K": 0.101, "4K": 0.151}
+    default_resolution: "1K"
+    require_batch: true           # gọi thường làm B-ảnh vượt trần
+  new_images_per_video: [2, 3]
+  regen_factor: 1.3               # [GĐ] G22
+
+video_ai:                         # chỉ B-video ngắn (hook ≤ 4 giây); B-video trọn không dùng ở giai đoạn 1–2
+  seedance_2_mini_480p_usd_per_sec: 0.036
+  kling_3_omni_usd_per_sec: {"0.6_unit": 0.084, "0.8_unit": 0.112}
+  hook_max_sec: 4
+
+llm:                              # model local = 0; API theo configs/models.yaml (price_usd_per_mtok)
+  local_vnd_per_video: 0
+  api_tokens_per_video_estimate: {in: 16500, out: 3900}   # [GĐ] G22
+
+render:
+  local_machine_vnd: 0

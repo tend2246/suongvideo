@@ -1,0 +1,82 @@
+# Nguồn dữ liệu D1–D7 – đặc tả v3.6 mục 5.1, 5.2, 5.3. Giá trị gắn [GĐ] phải xác minh (mục 27).
+fastmoss_mcp:
+  enabled: true
+  access: cli                     # FastMoss CLI `fastmoss call --tool <tên> --args-file <json>`; MCP dùng chung khóa và credit [35]
+  plan: trial                     # trial | basic | pro | max
+  region_supported: [VN]          # G1 đạt (10/12/2026)
+  page_size_max: 10               # G2 đạt: tối đa 10 bản ghi/trang, 500 trang
+  update_interval_hours: 24       # [GĐ] G5; đọc `updated_at_ts` của video (mục 5.6)
+  period_days_allowed: [7, 14, 28, 90]   # kỳ lọc theo ngày đăng video (Q-003); -1 trả rỗng
+  pilot_period_days: 90
+  tools:                          # credit đo 10/12/2026: ≈ 1 credit/lệnh có dữ liệu [GĐ] G3
+    product_detail:     {tool: product_detail_info,      credit: 1}
+    category_match:     {tool: search_category_by_words, credit: 0}
+    product_search:     {tool: product_search,           credit: 1}   # chọn sản phẩm pilot
+    product_video_list: {tool: product_video_list,       credit: 1}   # J2A; G18 đạt; có `is_ad`, `window_gmv`
+    product_rank:       {tool: product_rank_top_selling, credit: 1}   # J2B; đánh dấu hàng quà tặng (mục 5.9)
+    category_rank:      {tool: market_category_ranking,  credit: 3}
+    video_search:       {tool: video_search,             credit: 1}   # J2B thay xếp hạng video (G28), J2C
+    video_detail:       {tool: video_detail_analysis,    credit: 1}   # J5, J2E; có `updated_at_ts`
+    video_trend:        {tool: video_data_trends,        credit: 2}   # J5 từ giai đoạn 2 [GĐ] G3
+    product_trend:      {tool: product_sales_trend,      credit: 2}   # J5 từ giai đoạn 2 [GĐ] G3
+    video_script:       {tool: video_script_info,        credit: 2}   # không dùng: rỗng với 6/6 video thử (G4)
+    product_overview:   {tool: product_overview,         credit: 3}   # không dùng cho pilot: `is_ad` có trong danh sách video
+  capabilities:
+    video_rank_by_category: true  # qua video_search: lọc product_category_id + region + create_time_range, sắp units_sold (G28)
+    product_rank_by_category: true
+    product_video_list: true
+    video_detail: true
+    content_analysis: false       # G4, G9, G10 không đạt; lời thoại và khung hình lấy từ D7 (mục 5.3)
+    keyword_search: true
+    trending_music_hashtag: false # lấy thủ công từ D2
+    download_video: false         # FastMoss không cấp file; file lấy qua reference_fetcher (D7)
+    comments: false
+    orders: false                 # chỉ có số món bán (Q-001)
+  price_unit:                     # chuẩn hóa ra đồng theo `price_display`; trường số khác đơn vị giữa các tool
+    product_detail_info: dong
+    product_rank_top_selling: nghin_dong
+    video_search: nghin_dong
+    video_detail_analysis: nghin_dong
+  rate_limit_per_min: 40          # Basic 40, Pro 60, Max 80–100; bản thử 40
+  zero_result_free: true          # lời thoại rỗng không trừ; danh sách rỗng có thể bị trừ [GĐ] G3
+  max_credits_per_run: 100        # bản thử: 100 credit mỗi đợt 24 giờ
+  retry_limit: 2
+  save_raw: true                  # lưu phản hồi thô theo source_payload_path (mục 5.5)
+  terms_reviewed_at: null         # bắt buộc điền trước khi bật
+
+reference_fetcher:                # D7 – mục 5.3
+  enabled: true
+  tool: yt-dlp
+  url_sources: [fastmoss_mcp, manual_urls]   # chỉ URL đã có trong discovered_videos
+  min_interval_sec: 15
+  max_videos_per_day: 200
+  login: false
+  cookies: false
+  proxy: null
+  on_block: stop_and_fallback_operator      # 403, 429, trang xác minh, CAPTCHA → dừng lô
+  cache_dir: data/reference_cache/
+  delete_after_analysis: true
+  keep: [media_sha256, transcript_text, frame_phashes_json, storyboard, video_features]
+  terms_risk_accepted: D-013
+
+creative_center:                  # D2 – người thao tác, nhập file
+  enabled: true
+  access: manual_import
+  terms_reviewed_at: null
+
+seller_center:                    # D3 – Shop Creative Hub, xuất file tay trong pilot
+  enabled: true
+  access: manual_export
+  terms_reviewed_at: null
+
+ads_manager:                      # D4 – báo cáo GMV Max, xuất file tay trong pilot
+  enabled: true
+  access: manual_export
+  terms_reviewed_at: null
+
+manual_urls:                      # D5 – URL nhập tay
+  enabled: true
+  access: manual_import
+
+model_gateway:                    # D6 – xem configs/models.yaml
+  enabled: true

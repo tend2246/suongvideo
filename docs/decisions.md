@@ -1,0 +1,47 @@
+# Nhật ký quyết định và câu hỏi mở
+
+Claude Code đọc file này ở mọi phiên. Ghi quyết định mới theo mẫu ở cuối file. Không xóa dòng cũ; quyết định bị thay thì ghi "Thay bởi D-xxx".
+
+## Quyết định đã chốt
+
+| Mã | Ngày | Quyết định | Căn cứ |
+|---|---|---|---|
+| D-001 | 10/12/2026 | Không tự viết bot cào TikTok, không xoay IP, không vượt CAPTCHA. Chỉ dùng nguồn D1–D6 (danh sách nguồn: thay bởi D-013) | Đặc tả 5.1, quy tắc 21 |
+| D-002 | 10/12/2026 | Asset nguồn `reference_only` không bao giờ vào production pool; không tải và không dùng lại hình, tiếng, footage, nguyên văn lời của video gốc (vế "không tải": thay bởi D-013) | 5.8, 9.3, quy tắc 24 |
+| D-003 | 10/12/2026 | Pilot 10 sản phẩm × 10 video; mỗi video `MAU_HOC` cho một blueprint `one_to_one` | 23.1, 8.5 |
+| D-004 | 10/12/2026 | Nhân vật Pipeline B: nữ xinh đẹp, cuốn hút, sexy vừa phải; mốc "vừa phải" là ảnh thời trang mặc ra phố; danh sách được phép / không được theo cổng G-7 | 7.5, 9.4 |
+| D-005 | 10/12/2026 | `--pipeline auto`: có footage hoặc hàng mẫu đã quay → Pipeline A; không có → B-ảnh. B-video ngắn chỉ cho hook ≤ 4 giây; B-video trọn không dùng ở giai đoạn 1–2 | 13.6, 21 |
+| D-006 | 10/12/2026 | Đăng qua P1: hệ thống xuất gói đăng, người đăng thao tác trong app và gắn giỏ | 17.4 |
+| D-007 | 10/12/2026 | Mọi model gọi qua Model Gateway; mặc định local: `qwen3.5:4b` (chữ + ảnh), `AITeamVN/Vietnamese_Embedding`, PhoWhisper; API gán theo tác vụ sau khi qua kiểm định | 11.9, 11.10 |
+| D-008 | 10/12/2026 | Khóa API của pipeline dùng tiền tố `SVF_`; không dùng biến `ANTHROPIC_API_KEY` | 11.9, test MODEL-07 |
+| D-009 | 10/12/2026 | FastMoss: dùng bản thử 3 ngày để xác minh G1–G4, G9, G10, G18, G27, G28 và lấy dữ liệu D1 của 10 sản phẩm; thiếu credit thì mua Basic trả tháng (chạy qua connector FastMoss trong claude.ai; kết quả đợt 1: D-015) | 22.8, 22.14 |
+| D-010 | 10/12/2026 | Ollama chạy trên Windows; code chạy trong WSL2 và gọi `http://localhost:11434` với `networkingMode=mirrored` | 22.4 |
+| D-011 | 10/12/2026 | Ảnh AI của Pipeline B gọi qua Batch, độ phân giải 1K | 22.13 |
+| D-012 | 10/12/2026 | Trần chi phí 5.000đ/video kiểm trước khi render; vượt thì hạ bậc, vẫn vượt thì `HUY` lý do `cost_cap` | 22.13 |
+| D-013 | 10/12/2026 | Tải video tham khảo theo URL đã có từ D1/D5 về máy để phân tích (nguồn D7): không đăng nhập, không proxy, giãn cách 15 giây, tối đa 200 video/ngày, bị chặn thì dừng. Dũng quyết định, chấp nhận rủi ro điều khoản TikTok cho pilot; xem lại trước giai đoạn 2 | 5.3, quy tắc 21, G7 |
+| D-014 | 10/12/2026 | Xóa file video tham khảo ngay sau khi phân tích. Lưu nội bộ lời thoại nguyên văn và mã băm khung hình chỉ để chống chép, không đưa vào bước viết lời. Chặn video mới khi độ giống lời với video gốc ≥ 0,85 hoặc có khung hình trùng mã băm | 5.3, 17.6, quy tắc 30 |
+| D-015 | 10/12/2026 | Kết quả thử FastMoss đợt 1: G1, G2, G18 đạt; credit của G27 đạt; G4, G9, G10 không đạt nên lời thoại và khung hình lấy từ D7; G28 thay bằng `video_search`; J2A pilot dùng kỳ 90 ngày | `scripts/fastmoss_trial/out/2026-12-10/report.md`; 5.4, 27 |
+| D-016 | 10/12/2026 | `ad_share` tính từ `is_ad` của từng video trong `product_video_list`; không gọi `product_overview` cho pilot (trả lời Q-002) | 5.2, 5.4 |
+| D-017 | 10/12/2026 | Kỳ của `product_video_list` lọc theo ngày đăng video, chỉ nhận 7/14/28/90 ngày; `window_gmv` là GMV cộng dồn của video (trả lời Q-003) | 5.9 |
+| D-018 | 10/12/2026 | Pilot dùng nhóm sò lạnh – quạt tản nhiệt điện thoại (Dũng chọn). Đã kiểm 14 sản phẩm, 7 sản phẩm đạt luật ≥ 10 video/90 ngày nên pilot chạy 7 sản phẩm thay vì 10; 100 video tham khảo (40 của sản phẩm K50/K51/K52, 10 của mỗi sản phẩm còn lại). Hồ sơ danh mục `configs/category_profiles/990728.yaml` | `data/input/PILOT_SOLANH.md`; 5.4 |
+| D-019 | 10/12/2026 | Pilot gắn giỏ 1 sản phẩm: K50/K51/K52 của IMENSO&XOOXI (`1737346155651237176`). Giữ 100 video tham khảo trộn từ 7 sản phẩm cùng danh mục 990728; mỗi video cho 1 blueprint 1:1 áp vào sản phẩm này, thông số và claim lấy từ dữ liệu của chính sản phẩm (D5). Trả lời Q-009 | `data/input/PILOT_SOLANH.md`; 8.2, 23.1 |
+| D-020 | 10/12/2026 | Giai đoạn này là thử nghiệm, chưa đăng video. Giữ nguyên quy trình đặc tả v3.6, không thêm chế độ riêng cho thử nghiệm (Dũng, trả lời một phần Q-010) | Q-010 |
+
+## Câu hỏi mở (trả lời trước task được ghi ở cột cuối)
+
+| Mã | Câu hỏi | Ai trả lời | Chặn task |
+|---|---|---|---|
+| Q-001 | FastMoss trả số món bán (`units_sold`/`sold_count`), không trả số đơn (đã thấy trong dữ liệu thử 10/12). Khi `metric_chinh = ORD`, tính `vel_O` từ số món bán hay giữ `orders = null`? Đề xuất: dùng số món bán (`vel_U`), `orders = null` cho dữ liệu D1 | Bạn | T3 |
+| Q-002 | `ad_share` lấy từ trường nào: `product_video_list` có tách quảng cáo/tự nhiên không, hay phải gọi `product_overview` (3 credit)? Đã trả lời: D-016 | Kết quả 3 ngày thử | T3 |
+| Q-003 | G18: GMV trong `product_video_list` tính theo kỳ nào? Tham số ngày lọc theo ngày đăng video hay kỳ bán? Đã trả lời: D-017 | Kết quả 3 ngày thử | T3 |
+| Q-004 | TTS pilot: Google Chirp 3: HD hay FPT.AI? Giọng nào? | Bạn, sau khi nghe thử | T7 |
+| Q-005 | Mã của 7 hồ sơ mẫu. Đề xuất: `thoi_trang`, `lam_dep`, `dien_tu`, `nha_cua`, `thuc_pham`, `tpbvsk`, `me_be` | Bạn | T5 |
+| Q-006 | Shop pilot, 10 sản phẩm, kênh, ROI mục tiêu của ngành. Sản phẩm đã có (D-018); còn thiếu kênh đăng, ROI mục tiêu | Chuyên gia | T3, T10 |
+| Q-007 | `qwen3.5:4b` có qua kiểm định L2, L5, L7, L8, L10, V2, V3 không; PhoWhisper có qua S1 không (G30); tác vụ nào phải gán API | Kết quả `models qualify` | T2b, T4, T9 |
+| Q-008 | Video của tài khoản shop hoặc thương hiệu (`is_brand_official`) có làm blueprint 1:1 không: (a) giữ nguyên top 10 theo GMV; (b) vẫn nằm trong top 10 nhưng ưu tiên video creator khi làm blueprint; (c) không dùng video dưới 10 giây làm blueprint. Đề xuất (b) và (c). Sản phẩm thử 10/12: > 96% GMV top 10 từ tài khoản thương hiệu | Chuyên gia | T3, T6 |
+| Q-009 | Gắn giỏ sản phẩm nào: cả 100 video cho 1 sản phẩm hay chia cho 7 sản phẩm? Đã trả lời: D-019 | Bạn | T3, T10 |
+| Q-010 | Ảnh và footage của K52 để sinh video thành phẩm: mua hàng mẫu tự chụp, quay (`owned`) hay shop bán đồng ý bằng văn bản (`shop_owned`)? Hiện `has_footage = no`, `shop_owned = no` nên Pipeline A và B chưa có hình sản phẩm hợp lệ. Không chặn việc build; chặn bước sinh video thật | Bạn | T7, T8 (chạy thật), T12 |
+
+## Mẫu ghi quyết định
+
+| D-xxx | dd/mm/yyyy | Quyết định một câu | Mục đặc tả hoặc nguồn |

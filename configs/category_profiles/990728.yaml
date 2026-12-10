@@ -1,0 +1,32 @@
+# Hồ sơ danh mục pilot sò lạnh – quạt tản nhiệt điện thoại (D-018). Đặc tả v3.6 mục 4.6, 7.7, 7.8.
+# 5/7 sản phẩm pilot thuộc danh mục cấp 3 990728 (USB & Mobile Fans); 1737346155651237176 thuộc 601937,
+# 1731500096110167105 thuộc 825480 – dùng chung hồ sơ này cho pilot.
+category_profile:
+  category_id: "990728"          # USB & Mobile Fans (sò lạnh, quạt tản nhiệt điện thoại)
+  category_level: 3
+  nhip: vua                      # [GĐ] chưa đo; J0 tính lại sau pilot
+  W_days: 14
+  refresh_hours: 24
+  metric_chinh: GMV              # FastMoss không có số đơn (Q-001)
+  axes:                          # hồ sơ mẫu "Điện tử, phụ kiện công nghệ" (mục 7.8)
+    T1: cao
+    T2: ly_tinh
+    T3: nhin_la_biet             # đề xuất xem lại: hiệu quả làm mát phải dùng mới thấy (phai_dung)
+    T4: thuong
+  eval_profile_id: "dien_tu"     # mã hồ sơ mẫu chờ chốt ở Q-005
+  eval_profile_status: preset
+  t_peak_days: null
+  event_window: false
+  ads:
+    roi_target: null             # B3: chuyên gia nhập
+    cpo_cut_multiplier: 1.5
+    cut_bottom_pct: 20
+    top_n_by_spend: 100
+    eval_windows_days: [1, 7]
+    khong_can_days: 7            # [GĐ] G21
+# Thông số cần claim_ref (cổng riêng nhóm điện tử, mục 7.8):
+#   - công suất (W)
+#   - nhiệt độ làm lạnh, "đóng băng", "âm độ"
+#   - mức giảm nhiệt của điện thoại, tăng FPS
+#   - tương thích (MagSafe, từ tính, kẹp; kích cỡ máy)
+#   - bảo hành, "1 đổi 1"

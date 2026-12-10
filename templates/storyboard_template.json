@@ -1,0 +1,60 @@
+{
+  "_huong_dan": "Mẫu storyboard J8a (đặc tả mục 7.3). Mặc định hệ thống tự dựng từ file tải về (storyboard_source = media). Mẫu này dùng cho đường dự phòng khi không tải được: người vận hành xem video trên TikTok, gõ hoặc nói phần mô tả theo thứ tự giây – cảnh – sản phẩm lộ lúc nào – ý chính từng đoạn – chữ trên màn hình nói ý gì – CTA; lệnh `storyboard draft` để L2 điền mẫu, người vận hành duyệt. Mọi trường mô tả viết bằng lời của mình, không chép nguyên văn lời thoại hay chữ trên màn hình. Xóa khóa _huong_dan khi lưu.",
+  "video_id": "",
+  "schema_version": "j8a-v1",
+  "sample_role": "product_lookup",
+  "storyboard_source": "operator",
+  "do_dai_giay": 0,
+  "hook_type": "cau_hoi|neu_van_de|ket_qua_truoc|so_sanh|phan_ung|gia_khuyen_mai|mo_hop|thu_test|tinh_huong_pov|khac",
+  "hook_dien_giai": "ý mở đầu, viết lại bằng lời của mình",
+  "lo_san_pham_giay": 0.0,
+  "format": "review_noi|demo_dung_thu|try_on|mo_hop|so_sanh|truoc_sau|ke_chuyen|tra_loi_binh_luan|showcase_khong_loi|khac",
+  "kieu_loi": "voiceover|noi_truoc_camera|khong_loi|chi_chu_tren_man_hinh",
+  "cta_type": "mem|truc_tiep|khuyen_mai|khong_co",
+  "cta_giay": 0.0,
+  "nhac_gia": false,
+  "nhac_khuyen_mai": false,
+  "chu_tren_man_hinh": false,
+  "nhac_mood": "",
+  "storyboard": [
+    {
+      "tu_giay": 0.0,
+      "den_giay": 2.5,
+      "loai_canh": "can|trung|toan|pov|man_hinh",
+      "hanh_dong": "mô tả diễn giải hành động",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": "diễn giải ý của chữ, không chép nguyên văn",
+      "kieu_chu": "tieu_de|phu_de|nhan_manh|khong",
+      "chuyen_canh": "cat|truot|zoom|khong",
+      "nhip_nhac": "cham|vua|nhanh|khong_nhac"
+    }
+  ],
+  "kich_ban_dien_giai": [
+    {
+      "phan": "hook",
+      "tu_giay": 0.0,
+      "den_giay": 3.0,
+      "y_chinh": "ý của đoạn, viết lại"
+    },
+    {
+      "phan": "body",
+      "tu_giay": 3.0,
+      "den_giay": 15.0,
+      "y_chinh": ""
+    },
+    {
+      "phan": "proof",
+      "tu_giay": 15.0,
+      "den_giay": 22.0,
+      "y_chinh": ""
+    },
+    {
+      "phan": "cta",
+      "tu_giay": 22.0,
+      "den_giay": 25.0,
+      "y_chinh": ""
+    }
+  ],
+  "nguoi_dien": "",
+  "ngay_dien": ""
+}

@@ -1,0 +1,24 @@
+# Hồ sơ danh mục (J1) – đặc tả v3.6 mục 4.6. Sao file này thành <category_id>.yaml cho từng danh mục pilot.
+category_profile:
+  category_id: ""
+  category_level: 3              # 2 khi không ánh xạ được cấp 3
+  nhip: vua                      # nhanh | vua | cham
+  W_days: 14                     # 7 | 14 | 30
+  refresh_hours: 24              # 12 | 24 | 48
+  metric_chinh: GMV              # ORD | GMV  (xem Q-001 trong docs/decisions.md)
+  axes:                          # mục 7.7; T5 lấy theo price_band của từng sản phẩm
+    T1: thap                     # thap | cao
+    T2: ly_tinh                  # ly_tinh | cam_tinh
+    T3: nhin_la_biet             # nhin_la_biet | phai_dung
+    T4: thuong                   # thuong | co_dieu_kien | dac_biet
+  eval_profile_id: ""
+  eval_profile_status: preset    # preset | calibrated | production
+  t_peak_days: null
+  event_window: false
+  ads:                           # theo shop × danh mục (mục 7.10)
+    roi_target: null             # B3: chuyên gia nhập ROI mục tiêu của ngành = GMV / chi phí quảng cáo
+    cpo_cut_multiplier: 1.5
+    cut_bottom_pct: 20
+    top_n_by_spend: 100
+    eval_windows_days: [1, 7]
+    khong_can_days: 7            # [GĐ] G21

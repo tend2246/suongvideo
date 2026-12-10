@@ -1,0 +1,20 @@
+# B5 – người duyệt, người vận hành, người đăng (đặc tả mục 16.6, 23.1).
+members:
+  - id: dung
+    name: "Nguyễn Mạnh Dũng"
+    roles: [reviewer, operator]
+  - id: phong
+    name: "Phong"
+    roles: []                     # điền: reviewer | operator | poster
+  - id: tuan
+    name: "Tuấn"
+    roles: []
+  - id: chuyen_gia
+    name: ""
+    roles: [expert]               # chọn sản phẩm, cấp kênh, nhập ROI, xem mẫu, chạy GMV Max
+
+approval:
+  blueprint: 100                  # % blueprint duyệt trước khi sinh video
+  first_video_per_blueprint: 100
+  random_sample_pct: 10           # [GĐ] G15
+  special_category_pct: 100       # T4 = Đặc biệt

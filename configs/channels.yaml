@@ -1,0 +1,27 @@
+# B2 – shop, kênh, tài khoản quảng cáo (đặc tả mục 17.2–17.5). Chuyên gia cấp; bạn điền.
+# Mỗi kênh: chỉ nhận video đúng ngành chính và đã gắn giỏ. daily_post_cap ≤ 15 (mặc định 10).
+shops:
+  - shop_id: SHOP01
+    name: ""                      # tên shop
+    owner: ""
+    main_category_id: ""          # mã danh mục cấp 1 theo FastMoss
+    status: active
+
+channels:
+  - channel_id: CH01
+    shop_id: SHOP01
+    handle: "@"
+    main_category_id: ""          # ngành chính cấp 1 (hoặc cấp 2 nếu category_level = 2)
+    category_level: 1
+    cart_enabled: true
+    special_category_ok: false    # true nếu kênh được dành cho ngành T4 = Đặc biệt
+    daily_post_cap: 10
+    min_gap_minutes: 30
+    post_window: ["11:00-13:00", "19:00-22:00"]
+    posting_route: P1
+    status: active
+
+ad_accounts:
+  - ad_account_id: ""
+    shop_id: SHOP01
+    report_access: manual_export  # pilot xuất file tay (D4)

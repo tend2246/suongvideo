@@ -1,0 +1,20 @@
+# Ngân sách – B6. Bạn điền các giá trị null trước khi chạy thật (đặc tả mục 22.12).
+monthly:
+  fastmoss_credits: null          # credit dự kiến dùng/tháng; pilot ≈ 230
+  model_api_usd: 0                # 0 = chỉ chạy model local; tăng khi gán API cho tác vụ
+  tts_vnd: null
+  image_ai_usd: null
+  video_ai_usd: 0                 # giai đoạn 1 không dùng video AI trọn thời lượng
+
+rules:
+  reserve_pct: 10                 # dự phòng 10% credit
+  over_budget_pct: 110            # run ước tính vượt 110% ngân sách ngày thì hạ cấp
+  degrade_order:                  # mục 22.12
+    - skip_j8a_hook_list
+    - reduce_control_sample_10_to_5
+    - skip_rank_period_w_today
+    - reduce_n_rank_50_to_30
+    - reduce_tracked_40_to_25
+    - mode_a_only
+  alert_channels: [console, report]
+  require_confirm_before_live: true
