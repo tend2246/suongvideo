@@ -523,3 +523,71 @@ def test_REF_01_cli_fetch_unknown_video_id_fails(
     err = capsys.readouterr().err
     assert "invalid choice" not in err  # lỗi phải do video_id lạ, không phải do thiếu nhóm lệnh `reference`
     assert "unrecognized arguments" not in err
+
+
+def test_csv_preview_and_live(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "test.db"
+    args = ["reference", "fetch", "--input-csv", "--top", "1", "--db", str(db), "--cache-dir", str(tmp_path)]
+    assert run_cli(args) == 0
+    assert "7691614911352343815" in capsys.readouterr().out
+    conn = open_db(db)
+    assert conn.execute("SELECT count(*) FROM discovered_videos").fetchone()[0] == 0
+    calls = []
+
+    class Fake:
+        def download(self, url: str, dest_dir: Path) -> Path:
+            calls.append(url)
+            dest_dir.mkdir()
+            path = dest_dir / "test.mp4"
+            path.write_bytes(b"video")
+            return path
+
+    monkeypatch.setattr(rf, "VideoDLDownloader", Fake)
+    monkeypatch.setattr("src.discovery.reference_cli.find_spec", lambda name: True)
+    assert run_cli([*args, "--live"]) == 0
+    assert calls == ["https://www.tiktok.com/@tonychungne/video/7691614911352343815"]
+    assert row(conn, "7691614911352343815")["download_status"] == "fetched"
+    capsys.readouterr()
+    assert run_cli(args) == 0
+    assert "7691614911352343815" not in capsys.readouterr().out
+    conn.close()
+
+
+def test_videodl_rejects_empty_or_blocked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    info = SimpleNamespace(with_valid_download_url=False, err_msg="403 Forbidden")
+    client = SimpleNamespace(parsefromurl=lambda *a, **kw: [info], download=lambda **kw: [])
+    monkeypatch.setattr(rf, "_snapwc_client", lambda *a: client)
+    downloader = rf.VideoDLDownloader()
+    url = "https://www.tiktok.com/@tonychungne/video/7691614911352343815"
+    with pytest.raises(DownloadBlocked):
+        downloader.download(url, tmp_path)
+    info.with_valid_download_url = True
+    info.err_msg = ""
+    with pytest.raises(DownloadFailed):
+        downloader.download(url, tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_snapwc_verification_stops_batch() -> None:
+    from types import SimpleNamespace
+
+    response = SimpleNamespace(status_code=422, text="需要验证码。")
+    with pytest.raises(DownloadBlocked):
+        rf._check_snapwc_response(response)
+
+
+def test_input_csv_checks_ids_and_deduplicates(tmp_path: Path) -> None:
+    path = tmp_path / "sample.csv"
+    url = "https://www.tiktok.com/@creator/video/123"
+    path.write_text(f"tiktok_url,video_id\n{url},123\n{url}?share=1,123\n", encoding="utf-8-sig")
+    conn = open_db(tmp_path / "check.db")
+    videos = rf.select_csv(conn, path, product=None, top=10, live=False)
+    assert [v["url"] for v in videos] == [url]
+    path.write_text(f"tiktok_url,video_id\n{url},999\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="video_id"):
+        rf.select_csv(conn, path, product=None, top=10, live=True)
+    conn.close()

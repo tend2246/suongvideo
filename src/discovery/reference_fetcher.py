@@ -14,6 +14,7 @@ Quy tắc:
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import re
@@ -21,8 +22,10 @@ import sqlite3
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Protocol
 
+from src.discovery.deduplicator import upsert_video
 from src.discovery.manual_import import normalize_tiktok_url
 from src.discovery.sources import REPO_ROOT, load_sources
 from src.discovery.timeutil import utc_now_iso
@@ -94,11 +97,121 @@ class YtDlpDownloader:
         return max(files, key=lambda p: p.stat().st_size)
 
 
+def _check_snapwc_response(response: Any) -> None:
+    if response.status_code >= 400 and re.search(r"验证码|captcha|verification", response.text, re.I):
+        raise DownloadBlocked("SnapWC yêu cầu CAPTCHA")
+    response.raise_for_status()
+
+
+def _snapwc_client(folder: Path) -> Any:
+    from videodl.modules.common.snapwc import SnapWCVideoClient
+
+    client = SnapWCVideoClient(work_dir=str(folder), max_retries=1, disable_print=True, auto_set_proxies=False)
+    # SnapWC thêm IP ngẫu nhiên vào các header chuyển tiếp. Không gửi chúng.
+    post = client.post
+    get = client.get
+
+    def direct_post(url: str, **kwargs: Any) -> Any:
+        for key in ("X-Forwarded-For", "X-Real-IP", "Forwarded"):
+            kwargs.get("headers", {}).pop(key, None)
+        response = post(url, **kwargs)
+        if response is not None:
+            _check_snapwc_response(response)
+        return response
+
+    def direct_get(url: str, **kwargs: Any) -> Any:
+        # Chặn lần thử lại tắt xác minh TLS của videodl.
+        if kwargs.get("verify") is False:
+            raise DownloadFailed("Không thử lại khi tải lỗi")
+        response = get(url, **kwargs)
+        if response is not None and response.status_code in (403, 429):
+            client.blocked_status = response.status_code
+        return response
+
+    client.blocked_status = None
+    client.post = direct_post
+    client.get = direct_get
+    return client
+
+
+class VideoDLDownloader:
+    """Chỉ dùng SnapWC, không tự chuyển nguồn khi bị chặn."""
+
+    def download(self, url: str, dest_dir: Path) -> Path:
+        canonical, vid = normalize_tiktok_url(url)
+        try:
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(dir=dest_dir) as tmp:
+                client = _snapwc_client(Path(tmp))
+                options = {"timeout": 45, "proxies": {"http": "", "https": "", "all": ""}}
+                items = client.parsefromurl(canonical, request_overrides=options)
+                if not items or not items[0].with_valid_download_url:
+                    raise ValueError(items[0].err_msg if items else "Không lấy được URL tải")
+                info = items[0]
+                path = Path(tmp) / f"{vid}.mp4"
+                info.save_path = str(path)
+                info.audio_save_path = str(path.with_suffix(".audio.m4a"))
+                result = client.download(video_infos=[info], num_threadings=1, request_overrides=options)
+                if getattr(client, "blocked_status", None):
+                    raise DownloadBlocked(str(client.blocked_status))
+                if not result or not path.is_file():
+                    raise ValueError(info.err_msg or "Không tải được video")
+                with path.open("rb") as stream:
+                    if stream.read(12)[4:8] != b"ftyp":
+                        raise ValueError("File tải về không phải MP4")
+                return path.replace(dest_dir / path.name)
+        except Exception as exc:
+            error = DownloadBlocked if _BLOCK_PATTERN.search(str(exc)) else DownloadFailed
+            raise error(str(exc)[-300:]) from exc
+
+
 def default_downloader() -> Downloader:
     return YtDlpDownloader()
 
 
 # ---------------------------------------------------------------- chọn video
+
+
+def select_csv(
+    conn: sqlite3.Connection, path: Path, *, product: str | None, top: int, live: bool
+) -> list[dict[str, Any]]:
+    """Đọc theo thứ tự CSV. Chỉ ghi các video được chọn khi chạy thật."""
+    if top < 1:
+        raise ValueError("--top phải lớn hơn 0")
+    selected: dict[str, dict[str, Any]] = {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if "tiktok_url" not in (reader.fieldnames or []):
+            raise ValueError("CSV thiếu cột tiktok_url")
+        for row in reader:
+            pid = (row.get("product_id") or "").strip()
+            if product and product != pid:
+                continue
+            url, vid = normalize_tiktok_url(row["tiktok_url"] or "")
+            if (row.get("video_id") or "").strip() not in ("", vid):
+                raise ValueError(f"Dòng {reader.line_num}: video_id không khớp tiktok_url")
+            state = conn.execute("SELECT download_status FROM discovered_videos WHERE video_id=?", (vid,)).fetchone()
+            if state and state[0] not in (None, "none", "failed"):
+                continue
+            item = selected.setdefault(vid, {"video_id": vid, "url": url, "product_ids": []})
+            if pid and pid not in item["product_ids"]:
+                item["product_ids"].append(pid)
+            if len(selected) == top:
+                break
+    if live:
+        for item in selected.values():
+            upsert_video(
+                conn,
+                {
+                    "video_id": item["video_id"],
+                    "canonical_url": item["url"],
+                    "product_ids": item["product_ids"],
+                    "provider_name": "manual_urls",
+                    "source_paths": ["manual"],
+                    "download_status": "none",
+                },
+            )
+    return list(selected.values())
 
 
 def _latest_gmv(conn: sqlite3.Connection, video_id: str) -> float | None:

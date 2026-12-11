@@ -2,6 +2,34 @@
 
 Thư mục này là repo khởi đầu: đặc tả, cấu hình, quy tắc, skill, hook, subagent, task và script chuẩn bị. Claude Code xây phần code trong `src/` theo các task ở `docs/tasks/`.
 
+## Tải video tham khảo từ data/input
+
+Chạy ở thư mục gốc với [uv](https://docs.astral.sh/uv/). Lệnh đầu xem trước tối đa 20 URL trong
+`data/input/pilot_videos_fastmoss.csv`. Lệnh sau tải thật cùng danh sách nếu trạng thái trong DB chưa đổi.
+
+```powershell
+uv run --extra videodl python -X utf8 -m src.orchestrator reference fetch --input-csv --top 20
+uv run --extra videodl python -X utf8 -m src.orchestrator reference fetch --input-csv --top 20 --live
+```
+
+- Có thể chỉ định `--input-csv data/input/videos.csv`. Dùng CSV UTF-8 với cột `tiktok_url` chứa URL đầy đủ
+  dạng `https://www.tiktok.com/@tacgia/video/123`. Cột `video_id` nếu có phải khớp URL.
+  Thêm `--product 1737346155651237176` để lọc theo cột `product_id`.
+- Mỗi ID chỉ tải một lần trong lô, theo thứ tự CSV. `--top` đếm các video chưa tải hoặc tải lỗi,
+  bỏ qua các video đã tải và các video bị chặn. Trạng thái và SHA-256 lưu trong SQLite.
+  File ở `data/reference_cache/<video_id>/<video_id>.mp4`, chỉ dùng tham khảo và xóa sau phân tích.
+  Lô dừng khi gặp CAPTCHA, HTTP 403 hoặc 429. Xem danh sách `operator_queue` trong kết quả.
+- Chế độ CSV dùng [videodl](https://github.com/CharlesPikachu/videodl) (gói `videofetch`),
+  gửi URL công khai tới SnapWC và sử dụng phiên khách tạm thời của SnapWC. Không cần tài khoản TikTok.
+  Kiểm tra [giấy phép PolyForm Noncommercial](https://github.com/CharlesPikachu/videodl/blob/master/LICENSE)
+  trước khi dùng cho mục đích thương mại.
+- Lệnh lấy video từ DB vẫn mặc định dùng yt-dlp. Thêm `--downloader videodl` để chọn SnapWC.
+  Muốn dùng yt-dlp với CSV, thay `--extra videodl` bằng `--extra reference` và thêm `--downloader yt-dlp`.
+
+**Kết quả thử ngày 12/12/2026.** Trong 20 URL đầu của CSV mẫu, SnapWC tải được 19 MP4.
+FFprobe xác nhận cả 19 file có hình và tiếng. Dòng dữ liệu thứ 4 (ID `7703587829573635334`)
+báo lỗi tải. Kết quả có thể thay đổi theo tình trạng video và dịch vụ SnapWC.
+
 ## Có gì trong thư mục
 
 | Đường dẫn | Nội dung |

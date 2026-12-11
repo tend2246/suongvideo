@@ -7,8 +7,10 @@ không gọi model. `purge` chỉ xóa file cục bộ nên luôn chạy.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import time
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +29,14 @@ def add_parser(sub: Any) -> None:
 
     f = ss.add_parser("fetch", help="tải video đã có trong discovered_videos (không --live: chỉ in danh sách)")
     common(f)
+    f.add_argument(
+        "--input-csv",
+        nargs="?",
+        type=Path,
+        const=REPO_ROOT / "data/input/pilot_videos_fastmoss.csv",
+        help="Đọc cột tiktok_url theo thứ tự CSV, mặc định dùng videodl",
+    )
+    f.add_argument("--downloader", choices=["videodl", "yt-dlp"], help="Chọn công cụ tải video")
     f.add_argument("--product", default=None, help="product_id: video gắn sản phẩm, sắp theo GMV")
     f.add_argument("--video-id", action="append", default=None)
     f.add_argument("--top", type=int, default=10)
@@ -52,13 +62,23 @@ def cmd_fetch(args: argparse.Namespace) -> int:
     conn = open_db(args.db)
     try:
         try:
-            videos = rf.select_videos(conn, product_id=args.product, video_ids=args.video_id, top=args.top)
-        except ValueError as exc:
+            backend = args.downloader or ("videodl" if args.input_csv else cfg["tool"])
+            if args.live and backend == "videodl" and find_spec("videodl") is None:
+                raise ValueError("Cần cài videodl bằng uv sync --extra videodl")
+            if args.input_csv:
+                if args.video_id:
+                    raise ValueError("Không dùng --video-id cùng --input-csv")
+                videos = rf.select_csv(conn, args.input_csv, product=args.product, top=args.top, live=args.live)
+            else:
+                videos = rf.select_videos(conn, product_id=args.product, video_ids=args.video_id, top=args.top)
+        except (ValueError, OSError, csv.Error) as exc:
             print(f"Dừng: {exc}")
             return 2
+        if backend == "videodl":
+            print("videodl: khi tải thật, gửi URL tới SnapWC và dùng phiên khách tạm thời của dịch vụ này.")
         print(
             f"{len(videos)} video sẽ tải (giãn cách {cfg['min_interval_sec']} giây, tối đa "
-            f"{cfg['max_videos_per_day']}/ngày, không đăng nhập, không cookie, không proxy):"
+            f"{cfg['max_videos_per_day']}/ngày, không đăng nhập, không dùng cookie TikTok, không proxy):"
         )
         for v in videos:
             print(f"  {v['video_id']}  {v['url']}")
@@ -68,7 +88,7 @@ def cmd_fetch(args: argparse.Namespace) -> int:
         report = rf.fetch_batch(
             conn,
             videos,
-            rf.default_downloader(),
+            rf.VideoDLDownloader() if backend == "videodl" else rf.default_downloader(),
             cfg=cfg,
             cache_dir=_cache(args, cfg),
             sleep=time.sleep,
@@ -78,7 +98,7 @@ def cmd_fetch(args: argparse.Namespace) -> int:
             print(f"{key}: {len(report[key])} {report[key]}")
         if report["blocked"]:
             print("Bị chặn: đã dừng lô; video chuyển sang storyboard của người vận hành (mục 7.3).")
-        return 0
+        return 1 if report["blocked"] or report["failed"] else 0
     finally:
         conn.close()
 

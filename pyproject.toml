@@ -20,6 +20,9 @@ dev = [
     "mypy>=1.10",
     "types-PyYAML>=6.0",
 ]
+videodl = [
+    "videofetch==0.9.1",
+]
 
 [dependency-groups]
 dev = [
@@ -61,5 +64,5 @@ plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
 # thư viện tải video D7 là extra tùy chọn, không có stub; chỉ reference_fetcher.py import
-module = ["yt_dlp", "yt_dlp.*"]
+module = ["yt_dlp", "yt_dlp.*", "videodl.*"]
 ignore_missing_imports = true
