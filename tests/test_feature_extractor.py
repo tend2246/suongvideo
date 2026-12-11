@@ -50,7 +50,7 @@ from tests.j8a_fake_data import (
 from tests.test_reference_analyzer import make_gateway, write_responses
 
 SOURCES = [s["text"] for s in SEGMENTS]
-MIN_WORDS = 6  # configs/evaluation.yaml anti_copy.max_verbatim_words
+MIN_WORDS = 8  # configs/evaluation.yaml anti_copy.max_verbatim_words (D-036)
 
 
 @pytest.fixture
@@ -124,13 +124,13 @@ def run_media(
 
 def test_J8a_eval_config_values() -> None:
     """Mục 7.3, EVAL-09, REF-06: configs/evaluation.yaml có schema_version j8a-v1, trần confidence 0,5,
-    ngưỡng chép 6 từ, source_guard cho L5/L6/L7/L9."""
+    ngưỡng chép 8 âm tiết (D-036), source_guard cho L5/L6/L7/L9."""
     cfg = load_eval_config()
     assert cfg["j8a"]["schema_version"] == "j8a-v1"
     assert cfg["j8a"]["metadata_only_confidence_max"] == 0.5
-    assert cfg["anti_copy"]["max_verbatim_words"] == 6
+    assert cfg["anti_copy"]["max_verbatim_words"] == 8
     assert cfg["source_guard"]["tasks"] == ["L5", "L6", "L7", "L9"]
-    assert cfg["source_guard"]["min_words"] == 6
+    assert cfg["source_guard"]["min_words"] == 8
 
 
 def test_J8a_schema_accepts_spec_example_and_registers_L2() -> None:
@@ -356,24 +356,24 @@ def test_J8a_real_prompt_L2_renders_transcript_and_scenes(
 
 
 def test_EVAL_09_verbatim_overlaps_threshold() -> None:
-    """EVAL-09, configs anti_copy.max_verbatim_words = 6: chuỗi ≥ 6 từ liên tiếp trùng lời thoại → bị bắt;
-    5 từ → không. So sau khi hạ chữ thường, bỏ dấu câu; giữ dấu tiếng Việt."""
-    # 6 từ liên tiếp của SEGMENTS[0]: "điện thoại nóng ran cả tay"
-    six = verbatim_overlaps("Video nói điện thoại nóng ran cả tay nhé", SOURCES, MIN_WORDS)
-    assert six
-    assert all(len(g.split()) >= MIN_WORDS for g in six)
-    assert any("điện thoại nóng ran cả tay" in g for g in six)
-    # 5 từ: "điện thoại nóng ran cả" (từ kế tiếp khác) → không tính
-    assert verbatim_overlaps("Video nói điện thoại nóng ran cả người", SOURCES, MIN_WORDS) == []
+    """EVAL-09, configs anti_copy.max_verbatim_words = 8 (D-036): chuỗi ≥ 8 âm tiết liên tiếp trùng lời thoại
+    → bị bắt; 7 → không. So sau khi hạ chữ thường, bỏ dấu câu; giữ dấu tiếng Việt."""
+    # 8 âm tiết liên tiếp của SEGMENTS[2]: "bấm vào giỏ hàng bên dưới để mua"
+    eight = verbatim_overlaps("Video nói bấm vào giỏ hàng bên dưới để mua nhé", SOURCES, MIN_WORDS)
+    assert eight
+    assert all(len(g.split()) >= MIN_WORDS for g in eight)
+    assert any("bấm vào giỏ hàng bên dưới để mua" in g for g in eight)
+    # 7 âm tiết: "bấm vào giỏ hàng bên dưới để" (âm tiết kế tiếp khác) → không tính
+    assert verbatim_overlaps("Video nói bấm vào giỏ hàng bên dưới để xem", SOURCES, MIN_WORDS) == []
     # khác hoa/thường và dấu câu vẫn là chép
-    assert verbatim_overlaps("TRỜI NÓNG, chơi game... điện thoại!", SOURCES, MIN_WORDS)
+    assert verbatim_overlaps("TRỜI NÓNG, chơi game... điện thoại nóng ran!", SOURCES, MIN_WORDS)
     # bỏ dấu tiếng Việt thì không còn là cùng chữ (giữ dấu khi so)
-    assert verbatim_overlaps("troi nong choi game dien thoai nong ran", SOURCES, MIN_WORDS) == []
+    assert verbatim_overlaps("troi nong choi game dien thoai nong ran ca", SOURCES, MIN_WORDS) == []
 
 
 def test_EVAL_09_scrub_features_nulls_copied_fields() -> None:
-    """EVAL-09, mục 5.8: trường mô tả chép ≥ 6 từ lời thoại nguồn → None + flag {field, ngram};
-    diễn giải trùng < 6 từ giữ nguyên."""
+    """EVAL-09, mục 5.8: trường mô tả chép ≥ 8 âm tiết lời thoại nguồn → None + flag {field, ngram};
+    diễn giải trùng < 8 âm tiết giữ nguyên."""
     feats = copy.deepcopy(L2_MEDIA_FEATURES)
     clean, flags = scrub_features(feats, SOURCES, MIN_WORDS)
 
@@ -419,7 +419,7 @@ def test_EVAL_09_scrub_covers_all_descriptive_fields(path: tuple[Any, ...]) -> N
 def test_EVAL_09_media_features_no_copied_text_and_timestamps(
     conn: sqlite3.Connection, l2_cfg: dict[str, Any], eval_cfg: dict[str, Any], sb_dir: Path
 ) -> None:
-    """EVAL-09: sau J8a, features_json không chứa chuỗi ≥ 6 từ của lời thoại nguồn; trường chép → null + flag;
+    """EVAL-09: sau J8a, features_json không chứa chuỗi ≥ 8 âm tiết của lời thoại nguồn; trường chép → null + flag;
     mọi cảnh storyboard và đoạn kịch bản có mốc giây (tu_giay ≤ den_giay)."""
     res, _, _ = run_media(conn, l2_cfg, eval_cfg, sb_dir)
     f = res["features"]

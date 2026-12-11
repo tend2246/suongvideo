@@ -19,9 +19,8 @@ import pytest
 from pydantic import BaseModel
 
 from src.core.db import open_db
-from src.evaluation.eval_config import load_eval_config
 from src.models.config import load_models_config
-from src.models.gateway import ModelGateway, SourceTextLeak
+from src.models.gateway import ModelGateway, SourceTextLeak, load_source_guard
 from src.models.providers.fake import FakeProvider
 from tests.j8a_fake_data import PHASHES, SEGMENTS, VID, VID2, seed_video
 from tests.test_reference_analyzer import write_responses
@@ -41,8 +40,9 @@ def conn() -> sqlite3.Connection:
 
 @pytest.fixture
 def guard() -> dict[str, Any]:
-    g = load_eval_config()["source_guard"]
-    assert g["tasks"] == ["L5", "L6", "L7", "L9"] and g["min_words"] == 6
+    g = load_source_guard()
+    assert g is not None
+    assert g["tasks"] == ["L5", "L6", "L7", "L9"] and g["min_words"] == 8  # D-036
     return dict(g)
 
 
@@ -58,7 +58,8 @@ def make_guarded(
 def test_REF_06_writing_task_with_source_transcript_blocked(
     fake_cfg: dict[str, Any], conn: sqlite3.Connection, guard: dict[str, Any], task_id: str
 ) -> None:
-    """REF-06: biến của tác vụ viết chứa đoạn lời thoại nguồn (≥ 6 từ) → SourceTextLeak; fake không nhận request;
+    """REF-06: biến của tác vụ viết chứa đoạn lời thoại nguồn (≥ 8 âm tiết, D-036)
+    → SourceTextLeak; fake không nhận request;
     calls_log ghi blocked_source_text."""
     write_responses(fake_cfg, task_id, "default", [{"ok": True}])
     gw, fake = make_guarded(fake_cfg, conn, guard)
@@ -75,20 +76,20 @@ def test_REF_06_writing_task_with_source_transcript_blocked(
     assert str(gw.calls_log[-1]["error"]).startswith("blocked_source_text")
 
 
-def test_REF_06_six_word_fragment_blocked_five_words_allowed(
+def test_REF_06_eight_syllable_fragment_blocked_seven_allowed(
     fake_cfg: dict[str, Any], conn: sqlite3.Connection, guard: dict[str, Any]
 ) -> None:
-    """REF-06, min_words = 6: đúng 6 từ liên tiếp của lời thoại → chặn; 5 từ → cho gọi."""
+    """REF-06, min_words = 8 (D-036): đúng 8 âm tiết liên tiếp của lời thoại → chặn; 7 → cho gọi."""
     write_responses(fake_cfg, "L5", "default", [{"ok": True}])
     gw, fake = make_guarded(fake_cfg, conn, guard)
 
-    # 6 từ liên tiếp của SEGMENTS[2]: "bấm vào giỏ hàng bên dưới"
+    # 8 âm tiết liên tiếp của SEGMENTS[2]: "bấm vào giỏ hàng bên dưới để mua"
     with pytest.raises(SourceTextLeak):
-        gw.json("L5", _Out, {"text": "CTA kiểu bấm vào giỏ hàng bên dưới nhé"})
+        gw.json("L5", _Out, {"text": "CTA kiểu bấm vào giỏ hàng bên dưới để mua nhé"})
     assert fake.calls == []
 
-    # 5 từ: "bấm vào giỏ hàng bên" + từ khác → không chặn
-    res = gw.json("L5", _Out, {"text": "CTA kiểu bấm vào giỏ hàng bên phải"})
+    # 7 âm tiết: "bấm vào giỏ hàng bên dưới để" + âm tiết khác → không chặn
+    res = gw.json("L5", _Out, {"text": "CTA kiểu bấm vào giỏ hàng bên dưới để xem"})
     assert res.status == "ok"
     assert len(fake.calls) == 1
 

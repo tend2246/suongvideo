@@ -58,7 +58,16 @@ def load_source_guard(path: Path = DEFAULT_SOURCE_GUARD_PATH) -> dict[str, Any] 
         return None
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     guard = data.get("source_guard")
-    return guard if isinstance(guard, dict) else None
+    if not isinstance(guard, dict):
+        return None
+    out = dict(guard)
+    # D-036: cùng danh sách cụm được phép với anti_copy (tên sản phẩm/danh mục trong DB thêm lúc kiểm)
+    anti = data.get("anti_copy")
+    anti = anti if isinstance(anti, dict) else {}
+    if "allow_phrases" in out:
+        raise ConfigError("source_guard không khai allow_phrases riêng; dùng anti_copy.allow_phrases (D-036)")
+    out["allow_phrases"] = list(anti.get("allow_phrases") or [])
+    return out
 
 
 class TrialNotAllowed(RuntimeError):
@@ -231,7 +240,7 @@ class ModelGateway:
         guard = self.source_guard
         if not guard or self.conn is None or task_id not in set(guard.get("tasks") or []):
             return None
-        from src.evaluation.anti_copy import ngrams, source_ngrams, words
+        from src.evaluation.anti_copy import allowed_phrases, compile_allow, first_overlap, source_ngrams
 
         if "min_words" not in guard:
             raise ConfigError("source_guard thiếu min_words (REF-06)")
@@ -265,11 +274,8 @@ class ModelGateway:
                         return str(value)
         if not texts:
             return None
-        src = source_ngrams(texts, n)
-        for g in ngrams(words(prompt), n):
-            if g in src:
-                return " ".join(g)
-        return None
+        allow = compile_allow(allowed_phrases(self.conn, guard.get("allow_phrases") or []))
+        return first_overlap(prompt, source_ngrams(texts, n, allow), n, allow)
 
     def is_paid(self, model_key: str) -> bool:
         """Model trả phí: provider dùng khóa API hoặc có đơn giá > 0 (giá 0 vẫn tính là trả phí nếu có khóa)."""

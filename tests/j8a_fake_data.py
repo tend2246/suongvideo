@@ -118,7 +118,7 @@ def _storyboard_media() -> list[dict[str, Any]]:
             "tu_giay": 3.2,
             "den_giay": 9.0,
             "loai_canh": "can",
-            # chép 9 từ liên tiếp của SEGMENTS[1] → EVAL-09 phải xóa (≥ 6 từ)
+            # chép 9 âm tiết của SEGMENTS[1]; thay "sò lạnh" bằng ký hiệu còn 8 → EVAL-09 phải xóa (D-036)
             "hanh_dong": "gắn con sò lạnh này vào là mát lạnh",
             "san_pham_hien": True,
             "chu_tren_man_hinh": None,
@@ -140,9 +140,10 @@ def _storyboard_media() -> list[dict[str, Any]]:
     ]
 
 
-# Đoạn chép ≥ 6 từ trong hook_dien_giai: "trời nóng chơi game điện thoại nóng ran cả tay" = 10 từ của SEGMENTS[0]
+# Đoạn chép trong hook_dien_giai: "trời nóng chơi game điện thoại nóng ran cả tay" = 10 âm tiết của SEGMENTS[0];
+# sau khi thay "chơi game" bằng ký hiệu còn 9 ≥ 8 (D-036)
 HOOK_COPIED = "Mở đầu: trời nóng chơi game điện thoại nóng ran cả tay"
-# Diễn giải ngắn trùng < 6 từ: dài nhất "điện thoại nóng ran" = 4 từ liên tiếp → giữ nguyên
+# Diễn giải ngắn trùng < 8 âm tiết: dài nhất "điện thoại nóng ran" = 4 từ liên tiếp → giữ nguyên
 Y_CHINH_SHORT_OVERLAP = "Than điện thoại nóng ran khi chơi game"
 
 L2_MEDIA_FEATURES: dict[str, Any] = {
