@@ -30,7 +30,7 @@ PLAN_KEYS = ("genome_id", "variant_code", "product_id", "blueprint_ids", "title_
 
 
 def normalize_plan_file(plan: dict[str, Any]) -> dict[str, Any]:
-    """Nhận plan_input lẫn `edit_plan.json` đã sinh: bỏ khóa thừa (vd `pipeline_type`), `clip_ids[0]` thành `clip_id`."""
+    """Nhận plan_input lẫn `edit_plan.json`: bỏ khóa thừa (vd `pipeline_type`), `clip_ids[0]` thành `clip_id`."""
     out = {k: plan[k] for k in PLAN_KEYS if k in plan}
     slots = []
     for s in out.get("slots", []):
