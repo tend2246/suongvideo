@@ -27,11 +27,11 @@ clips:                          # mục 9.1 bước 2: khoảng khuyến nghị,
 
 quality:                        # profile camera/asset; null → quyết định `review` (S-023)
   default:
-    blur_reject_below: null
-    blur_review_below: null
-    brightness_min: null
-    brightness_max: null
-    black_ratio_reject_above: null
+    blur_reject_below: 20          # D-045 (duyệt cho pilot): phương sai Laplacian, ảnh xám cạnh dài ≤ 512 px
+    blur_review_below: 60
+    brightness_min: 40             # thang 0–255
+    brightness_max: 235
+    black_ratio_reject_above: 0.2
 
 validator:                      # mục 12.3, 16.4: claim nào cần hình chứng minh
   proof_claim_types: [thong_so, cong_dung, ket_qua]
@@ -59,7 +59,7 @@ alignment:                      # mục 14.5
   timestamp_tolerance_sec: 0.05 # sai số cho phép khi kiểm thứ tự/chồng lấn
 
 campaign:                       # mục 16.4: khoảng thời lượng video (giây); null → không chặn, ghi cảnh báo
-  duration_sec: {min: null, max: null}
+  duration_sec: {min: 15, max: 60}   # D-045 (duyệt cho pilot)
 
 preflight:                      # mục 16.4
   max_voice_peak_db: -0.1       # peak vượt ngưỡng này là chặn

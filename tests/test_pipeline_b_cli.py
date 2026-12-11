@@ -143,7 +143,16 @@ def test_COST_01_cli_plan_exit_2_when_cancelled(tmp_path: Path, capsys: pytest.C
 # ---------------------------------------------------------------- pipeline-b run
 
 
-def test_PIPE_B_01_cli_run_default_uses_fakes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_PIPE_B_01_cli_run_default_uses_fakes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # video giả rất ngắn: bỏ ràng buộc thời lượng campaign 15–60 giây của D-045 để kiểm đường chạy
+    from src.production import pipeline_b_cli
+    from src.production.config import load_production_config
+
+    cfg = load_production_config()
+    cfg["campaign"]["duration_sec"] = {"min": None, "max": None}
+    monkeypatch.setattr(pipeline_b_cli, "load_production_config", lambda *a, **k: cfg)
     db, _ = make_db(tmp_path)
     plan = write_json(tmp_path / "plan.json", plan_dict())
     shots = write_json(tmp_path / "shots.json", make_shots(3))

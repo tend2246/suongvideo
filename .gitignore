@@ -38,3 +38,4 @@ scripts/fastmoss_trial/out/
 .DS_Store
 Thumbs.db
 desktop.ini
+.pytest_tmp/

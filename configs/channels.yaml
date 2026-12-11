@@ -18,6 +18,7 @@ channels:
     daily_post_cap: 10
     min_gap_minutes: 30
     post_window: ["11:00-13:00", "19:00-22:00"]
+    category_names: []            # D-056: tên danh mục (khớp products.category_path_json) kênh nhận
     posting_route: P1
     status: active
 
