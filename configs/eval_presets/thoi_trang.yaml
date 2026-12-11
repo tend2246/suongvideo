@@ -1,0 +1,15 @@
+# Hồ sơ mẫu "Thời trang, phụ kiện" (mục 7.8). Mã theo D-030. Tiêu chí bổ sung là giả thuyết, giữ/bỏ ở bước 5–7 (mục 7.9).
+preset: thoi_trang
+name: "Thời trang, phụ kiện"
+version: "1.0.0"
+status: preset
+axes: {T1: thap, T2: cam_tinh, T3: nhin_la_biet, T4: thuong}
+cqi_threshold: 0.55
+alpha_table: 0.5          # α trong bảng mục 7.8 (đối chiếu; α thật tính từ trục theo mục 7.7)
+gates:
+  - {id: TT-MAU-CHAT-LIEU-KHOP-LISTING, ref: "7.8", mo_ta: "Màu, chất liệu, họa tiết trong video khớp ảnh listing (G-2 áp dụng chặt)"}
+extra_criteria:
+  - {id: F-1, group: C, weight: 2, name: "Mặc trên người", anchors: {"2": "Thấy form khi đi, xoay, ngồi"}}
+  - {id: F-2, group: C, weight: 2, name: "Thông tin size", anchors: {"2": "Nêu chiều cao, cân nặng người mặc và size đang mặc"}}
+  - {id: F-3, group: C, weight: 2, name: "Phối đồ", anchors: {"2": "Từ 2 cách phối hoặc 2 hoàn cảnh mặc"}}
+  - {id: F-4, group: C, weight: 2, name: "Chất liệu cận cảnh", anchors: {"2": "Cận vải dưới ánh sáng thật, thấy độ dày hoặc co giãn"}}

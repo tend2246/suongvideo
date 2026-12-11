@@ -1,0 +1,13 @@
+# Hồ sơ mẫu "Nhà cửa, đời sống" (mục 7.8). Mã theo D-030. Tiêu chí bổ sung là giả thuyết, giữ/bỏ ở bước 5–7 (mục 7.9).
+preset: nha_cua
+name: "Nhà cửa, đời sống"
+version: "1.0.0"
+status: preset
+axes: {T1: thap, T2: ly_tinh, T3: nhin_la_biet, T4: thuong}
+cqi_threshold: 0.55
+alpha_table: 0.4          # α trong bảng mục 7.8 (đối chiếu; α thật tính từ trục theo mục 7.7)
+gates: []
+extra_criteria:
+  - {id: H-1, group: C, weight: 2, name: "Vấn đề trong nhà thật", anchors: {"2": "Vấn đề và cách giải quyết quay trong bối cảnh nhà ở thật"}}
+  - {id: H-2, group: C, weight: 2, name: "Kích thước, lắp đặt", anchors: {"2": "Nêu kích thước và cách lắp hoặc cất gọn"}}
+  - {id: H-3, group: C, weight: 2, name: "Kết quả vật lý", anchors: {"2": "Kết quả trước–sau quay liền một cảnh, không dựng bằng AI"}}

@@ -1,0 +1,14 @@
+# Hồ sơ mẫu "Điện tử, phụ kiện công nghệ" (mục 7.8). Mã theo D-030. Tiêu chí bổ sung là giả thuyết, giữ/bỏ ở bước 5–7 (mục 7.9).
+preset: dien_tu
+name: "Điện tử, phụ kiện công nghệ"
+version: "1.0.0"
+status: preset
+axes: {T1: cao, T2: ly_tinh, T3: nhin_la_biet, T4: thuong}
+cqi_threshold: 0.60
+alpha_table: 0.3          # α trong bảng mục 7.8 (đối chiếu; α thật tính từ trục theo mục 7.7)
+gates:
+  - {id: DT-THONG-SO-CO-CLAIM-REF, ref: "7.8", mo_ta: "Mọi thông số (công suất, dung lượng, chuẩn kết nối) có claim_ref; so sánh với thương hiệu khác phải có căn cứ"}
+extra_criteria:
+  - {id: E-1, group: C, weight: 3, name: "Demo có số đo", anchors: {"2": "Chức năng chính kèm kết quả đo được"}}
+  - {id: E-2, group: C, weight: 2, name: "Tương thích", anchors: {"2": "Nêu thiết bị hoặc cổng dùng được và không dùng được"}}
+  - {id: E-3, group: C, weight: 2, name: "Kích thước thật", anchors: {"2": "Cầm tay hoặc đặt cạnh vật quen thuộc"}}

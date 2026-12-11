@@ -1,0 +1,15 @@
+# Hồ sơ mẫu "Thực phẩm, đồ uống" (mục 7.8). Mã theo D-030. Tiêu chí bổ sung là giả thuyết, giữ/bỏ ở bước 5–7 (mục 7.9).
+preset: thuc_pham
+name: "Thực phẩm, đồ uống"
+version: "1.0.0"
+status: preset
+axes: {T1: thap, T2: cam_tinh, T3: phai_dung, T4: co_dieu_kien}
+cqi_threshold: 0.55
+alpha_table: 0.5          # α trong bảng mục 7.8 (đối chiếu; α thật tính từ trục theo mục 7.7)
+gates:
+  - {id: TP-TEN-VA-TO-CHUC-CHIU-TRACH-NHIEM, ref: "[20]", mo_ta: "Có tên thực phẩm và tên, địa chỉ tổ chức chịu trách nhiệm (NĐ 342/2025/NĐ-CP)"}
+  - {id: TP-KHONG-CONG-DUNG-CHUA-BENH, ref: "[20]", mo_ta: "Không nói công dụng chữa bệnh"}
+extra_criteria:
+  - {id: D-1, group: A, weight: 2, name: "Phản ứng khi ăn uống thật", anchors: {"2": "Cận cảnh ăn/uống và phản ứng tự nhiên"}}
+  - {id: D-2, group: C, weight: 2, name: "Thành phần, hạn dùng, quy cách", anchors: {"2": "Nêu đủ ba thông tin"}}
+  - {id: D-3, group: A, weight: 1, name: "Kết cấu cận cảnh", anchors: {"2": "Thấy rõ độ giòn, sệt, nước"}}
