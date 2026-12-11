@@ -4,6 +4,7 @@ duplicate:                      # mục 17.6
   phash_hamming_max: 4          # [GĐ] G31: khung hình trùng mã băm với video gốc nếu Hamming ≤ mức này (D-014)
   own_text_similarity_max: 0.85 # so video đã đăng của mình cùng sản phẩm: lời giống ≥ mức này
   own_avg_hash_hamming_max: 8   # và khoảng cách pHash trung bình ≤ mức này → cả hai vượt thì chặn
+  frames_for_check: 12          # số khung hình tối đa lấy từ video thành phẩm để băm
   same_source_per_channel: {max: 2, days: 7}   # trên một kênh, > max video từ cùng video gốc trong `days` ngày thì chặn
 
 queue:                          # mục 17.5
