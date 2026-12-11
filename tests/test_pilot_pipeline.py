@@ -199,23 +199,25 @@ def test_PILOT_01_dry_run_never_touches_real_db(happy: Run) -> None:
     assert not any(Path(f).resolve() == REAL_DB.resolve() for f in dbs)
 
 
-# ---------------------------------------------------------------- D-054: mặc định chưa có phán quyết cổng
+# ---------------------------------------------------------------- S-032: G-1, G-2, G-4 có nguồn phán quyết
 
 
-def test_D054_default_gates_everything_is_HUY_and_nothing_queued(tmp_path_factory: pytest.TempPathFactory) -> None:
-    """D-044, D-054: không thu gọn cổng → cổng chưa kiểm chứng coi là trượt → HUY; 0 video vào hàng chờ,
-    không lỗi, báo cáo ghi rõ."""
-    run = _do_run(tmp_path_factory.mktemp("d054"), n=2)  # own_gates = None (mặc định)
+def test_S032_default_gates_g1_g2_g4_pass_from_sources_and_videos_are_queued(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Không thu gọn cổng: G-1 (kiểm trùng lặp), G-2 (quyền asset), G-4 (nhãn AI) đều `pass` từ nguồn đầy đủ → DANG,
+    vào hàng chờ; phiếu chấm ghi đủ phán quyết."""
+    run = _do_run(tmp_path_factory.mktemp("s032"), n=2)  # own_gates = None (mặc định)
     try:
         assert run.res.videos
-        assert all(v.status == "HUY" and v.reason == "gate_failed" for v in run.res.videos)
-        assert run.rows("SELECT * FROM publish_items") == []
-        labels = {r["pre_publish_label"] for r in run.rows("SELECT pre_publish_label FROM production_runs")}
-        assert labels == {"HUY"}
+        assert all(v.status == "queued" for v in run.res.videos)
+        gates = [
+            json.loads(r["gates_json"])
+            for r in run.rows("SELECT gates_json FROM video_evals WHERE subject_type = 'own'")
+        ]
+        assert gates and all(g["G-1"] == g["G-2"] == g["G-4"] == "pass" for g in gates)
         report = run.report()
-        assert report["queued"] == 0
-        assert {r["status"] for r in report["videos"]} == {"HUY"}
-        assert {r["reason"] for r in report["videos"]} == {"gate_failed"}
+        assert report["queued"] == len(run.res.videos)
         assert report["checks"]["queued_with_failed_gate"] == 0
     finally:
         run.env.conn.close()

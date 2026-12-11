@@ -42,10 +42,12 @@ FAKE_CLIPS: list[tuple[str, list[str], float]] = [
 ]
 
 
-def lavfi_video(path: Path, seconds: float = 12.0, *, size: str = "480x854", audio: bool = True) -> Path:
+def lavfi_video(
+    path: Path, seconds: float = 12.0, *, size: str = "480x854", audio: bool = True, source: str = "testsrc2"
+) -> Path:
     """Video thử: nền đổi màu mỗi 3 giây (để bộ tách cảnh có mốc) kèm tiếng sin."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    cmd = ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=size={size}:rate=25:duration={seconds}"]
+    cmd = ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"{source}=size={size}:rate=25:duration={seconds}"]
     if audio:
         cmd += ["-f", "lavfi", "-i", f"sine=frequency=330:duration={seconds}:sample_rate=16000"]
     cmd += ["-vf", "hue=h=t*60", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast"]
@@ -69,7 +71,8 @@ class FakeDownloader:
         vid = m.group(1) if m else "fake"
         if vid in self.blocked_ids:
             raise rf.DownloadBlocked(f"HTTP 403 (giả) cho {vid}")
-        return lavfi_video(Path(dest_dir) / f"{vid}.mp4", self.seconds)
+        # nền khác với clip footage giả (testsrc2) để mã băm khung hình của video "gốc" không trùng video thành phẩm
+        return lavfi_video(Path(dest_dir) / f"{vid}.mp4", self.seconds, source="rgbtestsrc")
 
 
 def fake_gateway(conn: Any, responses_dir: Path) -> ModelGateway:

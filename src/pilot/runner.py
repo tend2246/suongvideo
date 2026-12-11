@@ -27,6 +27,7 @@ from src.evaluation.eval_config import load_eval_config
 from src.evaluation.feature_extractor import extract_features
 from src.pilot.env import PipelineEnv
 from src.pilot.grading import GradeOutcome, grade_videos, pilot_profile
+from src.pilot.own_gates import make_own_verdicts
 from src.production.approval import ApprovalError, approve_blueprint, approve_run
 from src.production.config import REPO_ROOT, load_cost_config, load_persona, load_production_config
 from src.production.make_video import make_video
@@ -271,7 +272,11 @@ def _run_pipeline(
             conn, blueprint_id=v.blueprint_id, pipeline="A", gateway=env.gateway, tts=env.tts,
             voice_id=env.voice_id, out_root=env.work_dir / "runs", cfg=prod_cfg, cfg_b=None, styles=styles,
             cost_cfg=cost_cfg, eval_cfg=load_eval_config(), team_cfg=env.team_cfg, profile=prof, persona=persona,
-            genome_id=genome_id, variant_code=variant, now=env.now(),
+            genome_id=genome_id, variant_code=variant, now=env.now(), media=env.media,
+            extra_verdicts=None if channel_id is None else make_own_verdicts(
+                conn, variant_code=variant, channel_id=channel_id, embedder=embed or (lambda t: env.gateway.embed(t)),
+                media=env.media, pub_cfg=load_publishing_config(),
+            ),
         )  # fmt: skip
         v.variant_code = variant
         v.status = made.status
