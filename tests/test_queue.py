@@ -11,13 +11,16 @@ from __future__ import annotations
 import itertools
 import json
 import re
+import shutil
 import sqlite3
+from collections.abc import Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from src.core.db import connect
 from src.production.approval import approve_run, reject_run
 from src.publishing.queue import EnqueueResult, enqueue, schedule
 from tests.t10_helpers import (
@@ -48,16 +51,36 @@ from tests.t10_helpers import (
 TS_FORMAT = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
 
 
-@pytest.fixture
-def conn(tmp_path: Path) -> sqlite3.Connection:
-    return seed_t10(
-        tmp_path,
+@pytest.fixture(scope="module")
+def template_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Dựng DB mẫu (sản phẩm, clip owned, blueprint, kênh) MỘT lần cho cả module; chỉ đọc sau khi dựng.
+
+    Mỗi test lấy bản sao riêng của file DB (fixture `conn`): không dùng chung trạng thái, không phụ thuộc thứ tự.
+    Clip mẫu nằm cạnh DB mẫu và chỉ được đọc; file test tự tạo (video chạy, clip tham chiếu) nằm ở `tmp_path`."""
+    base = tmp_path_factory.mktemp("t10_template")
+    db_file = base / "template.db"
+    seeded = seed_t10(
+        base,
+        db_path=db_file,
         channels=[
             channel_dict("CH01"),
             channel_dict("CH_OTHER", category_names=["Thời trang nữ"]),
             channel_dict("CH_SPECIAL", special_category_ok=True),
         ],
     )
+    seeded.commit()
+    seeded.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    seeded.close()
+    return db_file
+
+
+@pytest.fixture
+def conn(tmp_path: Path, template_db: Path) -> Iterator[sqlite3.Connection]:
+    db_file = tmp_path / "test.db"
+    shutil.copyfile(template_db, db_file)
+    connection = connect(db_file)
+    yield connection
+    connection.close()
 
 
 def do_enqueue(
