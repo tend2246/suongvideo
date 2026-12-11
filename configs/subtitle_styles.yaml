@@ -1,0 +1,18 @@
+# Preset phụ đề ASS – đặc tả mục 15.3. Safe zone theo preset, kiểm bằng post-render QA.
+presets:
+  default:
+    font_name: "Be Vietnam Pro"     # D-042; file: assets/fonts/BeVietnamPro-Bold.ttf
+    font_size: 64
+    primary_colour: "&H00FFFFFF"
+    highlight_colour: "&H0000E5FF"
+    outline_colour: "&H00000000"
+    outline: 4
+    shadow: 0
+    alignment: 2                    # giữa-dưới
+    margin_l: 90
+    margin_r: 90
+    margin_v: 420                   # tránh vùng giao diện TikTok phía dưới
+    max_words_per_cue: 5            # gợi ý; ngắt theo cụm nghĩa
+    max_chars_per_line: 22
+    safe_zone: {left: 60, right: 60, top: 220, bottom: 380}
+default_preset: default

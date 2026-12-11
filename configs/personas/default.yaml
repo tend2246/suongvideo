@@ -1,0 +1,7 @@
+# Persona giọng đọc – đặc tả mục 14.2. voice_id để null đến khi Dũng nghe thử (D-029, Q-004).
+persona_id: default
+tts_backend: google_chirp3_hd       # D-029
+voice_id: null
+language_code: vi-VN
+model_version: chirp3-hd
+style: null

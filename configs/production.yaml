@@ -1,0 +1,78 @@
+# Cấu hình sản xuất Pipeline A – đặc tả v3.6 mục 9.1, 11.5, 12.4, 14.4, 15.1, 16.4, 16.5.
+# Số nào đặc tả không cho thì để null (S-023); không tự nghĩ ra ngưỡng.
+render:                         # mục 15.1
+  width: 1080
+  height: 1920
+  fps: 30
+  pix_fmt: yuv420p
+  video_codec: libx264
+  audio_codec: aac
+  audio_bitrate: 192k
+  crf: 20
+  preset: veryfast
+  faststart: true
+  encoder: cpu                  # cpu | nvenc; chỉ nvenc khi không chạy lô model (mục 22.4)
+  nvenc_preset: p4              # chỉ dùng khi encoder = nvenc
+
+clips:                          # mục 9.1 bước 2: khoảng khuyến nghị, không phải luật cứng
+  target_min_sec: 2.5
+  target_max_sec: 7.0
+  min_keep_sec: 1.8             # dưới mức này chỉ loại khi là nhiễu/cắt hỏng
+  frames_for_quality: 5         # số khung đo blur/độ sáng cho mỗi clip
+  v1_frames: 4                  # fast mode: 4 khung tại tỷ lệ tương đối của clip (mục 9.1 bước 4)
+  v1_frame_ratios: [0.1, 0.35, 0.65, 0.9]
+  default_audio_policy: mute_original
+  black_frame_mean: 16.0        # [GĐ] khung có độ sáng trung bình (0–255) dưới mức này tính là khung đen khi đo clip
+  contact_sheet_max_side: 1024  # cạnh dài contact sheet V1 (mục 11.9)
+
+quality:                        # profile camera/asset; null → quyết định `review` (S-023)
+  default:
+    blur_reject_below: null
+    blur_review_below: null
+    brightness_min: null
+    brightness_max: null
+    black_ratio_reject_above: null
+
+validator:                      # mục 12.3, 16.4: claim nào cần hình chứng minh
+  proof_claim_types: [thong_so, cong_dung, ket_qua]
+  proof_roles: [proof_visual, demo_action, how_to_use, comparison, closeup_detail]
+
+fitting:                        # mục 12.4
+  min_ratio: 0.85               # L >= 0.85D mới được đổi tốc độ
+  max_speed: 1.15
+
+speech:                         # mục 11.5: khởi điểm, phải benchmark theo giọng thật
+  syllables_per_sec: {min: 3.5, max: 5.2}
+  per_voice: {}                 # {<voice_id>: {min: .., max: ..}} sau khi nghe thử (Q-004)
+
+audio:                          # mục 14.4
+  voice_sample_rate: 24000
+  loudness: {target_lufs: -14.0, true_peak_db: -1.5, lra: 11.0}
+  silence: {threshold_db: -50.0, keep_edge_sec: 0.12}   # cắt lặng đầu/cuối, giữ nghỉ tự nhiên
+  gap_between_slots_sec: 0.15
+  bgm_volume: 0.18
+  limiter: 0.95                 # alimiter sau khi trộn voice + nhạc
+  ducking: {threshold: 0.05, ratio: 8, attack_ms: 20, release_ms: 300}
+
+alignment:                      # mục 14.5
+  min_match_ratio: 0.6          # tỉ lệ từ khớp tối thiểu giữa lời gốc và ASR
+  timestamp_tolerance_sec: 0.05 # sai số cho phép khi kiểm thứ tự/chồng lấn
+
+campaign:                       # mục 16.4: khoảng thời lượng video (giây); null → không chặn, ghi cảnh báo
+  duration_sec: {min: null, max: null}
+
+preflight:                      # mục 16.4
+  max_voice_peak_db: -0.1       # peak vượt ngưỡng này là chặn
+  min_voice_peak_db: -60.0      # peak thấp hơn mức này coi là câm
+  duplicate_slot_allowed_roles: []
+
+post_render:                    # mục 16.5
+  black: {min_duration_sec: 0.5, pix_th: 0.10, severity: fail}
+  silence: {noise_db: -50.0, min_duration_sec: 1.5, severity: fail}
+  clipping: {max_volume_db: -0.1, severity: fail}
+  freeze: {noise_db: -60.0, min_duration_sec: 2.0, severity: warn}
+  required_manifest_keys: [genome_id, variant_code, product_id, pipeline_type, clip_ids, source_resolutions, tts, render, created_at]
+
+fonts:
+  dir: assets/fonts
+  default_font_file: BeVietnamPro-Bold.ttf   # D-042

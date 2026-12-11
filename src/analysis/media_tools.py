@@ -134,6 +134,10 @@ class FfmpegMediaTools:
             raise MediaToolError(f"ffmpeg scene mã {proc.returncode}: {proc.stderr[-500:]}")
         return [float(m) for m in re.findall(r"pts_time:([0-9.]+)", proc.stderr)]
 
+    def scene_times(self, video: Path) -> list[float]:
+        """Mốc đổi cảnh (giây) theo bộ lọc scene của ffmpeg; Pipeline A dùng lại cho footage có quyền (D-041)."""
+        return self._scene_times(video)
+
     def extract_frames(self, video: Path, out_dir: Path, max_frames: int) -> list[dict[str, Any]]:
         """Khung đầu mỗi cảnh (cảnh 0 bắt đầu ở 0 s); nhiều cảnh hơn `max_frames` thì lấy đều."""
         out_dir.mkdir(parents=True, exist_ok=True)

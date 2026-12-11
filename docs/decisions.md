@@ -46,6 +46,9 @@ Claude Code đọc file này ở mọi phiên. Ghi quyết định mới theo m�
 | D-038 | 11/12/2026 | Pilot: chưa tính p(reach) (G21); nguyên nhân ngoài nội dung số 2 không xét, ghi cảnh báo trong phiếu chấm; chốt công thức trước chế độ B (Dũng chốt) | 7.10, G21 |
 | D-039 | 11/12/2026 | S-021: claim của video nguồn mà sản phẩm không có `claim_type` cùng loại đã `verified` trong `product_claims` coi là chưa xác minh ở G-3 (vào `claims_excluded`); `review_status` của blueprint lưu trong `blueprint_json` (Dũng chốt) | 8.2, 16.6, S-021 |
 | D-040 | 11/12/2026 | D2 đã duyệt: 5 storyboard (`docs/d2_notes/<video_id>.json`) chép vào `tests/fixtures/storyboard/` và `tests/golden/L2/<video_id>/expected.json`; cảnh chỉ có một mốc giây để `den_giay = null`; `input.json` của golden L2 (lời thoại S1, cảnh V3) làm khi chạy thật (Dũng chốt, thực hiện D-025) | 7.3, 11.10, T4 |
+| D-041 | 11/12/2026 | T7: tách cảnh footage Pipeline A bằng bộ lọc scene của ffmpeg (dùng lại `FfmpegMediaTools`, ngưỡng trong config), không thêm PySceneDetect/opencv (Dũng chốt; ghi S-022) | 9.1 bước 2 |
+| D-042 | 11/12/2026 | T7: font phụ đề ASS mặc định Be Vietnam Pro (OFL), file do Dũng đặt vào `assets/fonts/`; thiếu file thì render thật dừng và báo (Dũng chốt) | 15.3, D9 |
+| D-043 | 11/12/2026 | T7: khóa TTS Google Chirp 3: HD là `SVF_GOOGLE_TTS_API_KEY`; adapter gọi REST, không dùng SDK; chỉ gọi khi có `--live` và qua cost guard; giọng (`voice_id`) để null đến khi Dũng nghe thử (Q-004) (Dũng chốt) | 14.1, 22.13, C3 |
 
 ## Câu hỏi mở (trả lời trước task được ghi ở cột cuối)
 
