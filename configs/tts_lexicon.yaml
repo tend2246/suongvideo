@@ -1,0 +1,21 @@
+# Từ điển đọc riêng (mục 14.3): ký hiệu → cách đọc; không đổi ý nghĩa claim hay đơn vị.
+brands:
+  K50: "ca năm mươi"
+  K51: "ca năm mốt"
+  K52: "ca năm hai"
+  RGB: "a gờ bê"
+  LED: "đèn led"
+  USB: "u ét bê"
+  MOBA: "mô ba"
+units:
+  "°C": "độ xê"
+  "℃": "độ xê"
+  "%": "phần trăm"
+  "W": "oát"
+  "mAh": "mi li am pe giờ"
+  "V": "vôn"
+  "mm": "mi li mét"
+  "cm": "xen ti mét"
+  "kg": "ki lô gam"
+  "g": "gam"
+  "giây": "giây"

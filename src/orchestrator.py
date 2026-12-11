@@ -6,10 +6,12 @@ import argparse
 from collections.abc import Callable
 
 from src.analysis import blueprint_cli
+from src.assets import cli as assets_cli
 from src.discovery import cli as source_cli
 from src.discovery import reference_cli, trend_cli
 from src.evaluation import storyboard_cli
 from src.models import cli as models_cli
+from src.production import cli as production_cli
 
 # Nhóm lệnh: (hàm thêm parser, hàm chạy). Thêm nhóm mới ở các task sau.
 GROUPS: dict[str, tuple[Callable[[argparse._SubParsersAction[argparse.ArgumentParser]], None], Callable[..., int]]] = {
@@ -19,6 +21,8 @@ GROUPS: dict[str, tuple[Callable[[argparse._SubParsersAction[argparse.ArgumentPa
     "trend": (trend_cli.add_parser, trend_cli.run),
     "storyboard": (storyboard_cli.add_parser, storyboard_cli.run),
     "blueprint": (blueprint_cli.add_parser, blueprint_cli.run),
+    "assets": (assets_cli.add_parser, assets_cli.run),
+    "production": (production_cli.add_parser, production_cli.run),
 }
 
 
