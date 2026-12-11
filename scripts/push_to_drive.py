@@ -101,17 +101,18 @@ def has_rclone_remote(remote: str) -> bool:
 def push_bundle(
     zip_path: Path,
     *,
-    drive_dir: str = "suongvideo",
+    drive_dir: str = "suongvideo/batches",
     remote: str = "gdrive",
     mount: Path | None = None,
 ) -> tuple[str, str]:
     """Đẩy `zip_path` lên Google Drive; trả về `(phương_thức, đích)` hoặc nâng `RuntimeError` nếu chưa cấu hình."""
+    clean_dir = drive_dir.replace("\\", "/").strip("/")
     if has_rclone_remote(remote):
-        dest = f"{remote}:{drive_dir}/"
+        dest = f"{remote}:{clean_dir}/"
         subprocess.run(["rclone", "copy", str(zip_path), dest, "--progress"], check=True)
         return "rclone", f"{dest}{zip_path.name}"
 
-    drive_folder = find_wsl_drive_folder(drive_dir, explicit_mount=mount)
+    drive_folder = find_wsl_drive_folder(clean_dir, explicit_mount=mount)
     if drive_folder is not None:
         drive_folder.mkdir(parents=True, exist_ok=True)
         out = drive_folder / zip_path.name
@@ -122,7 +123,7 @@ def push_bundle(
         "Chưa cấu hình tự đẩy lên Google Drive.\n"
         f"Chọn 1 trong 2 cách (1 lần duy nhất):\n"
         f"  1) Cài rclone, chạy `rclone config` tạo remote tên `{remote}` (Google Drive).\n"
-        f"  2) Cài & đăng nhập Google Drive for Desktop (tạo thư mục `My Drive/{drive_dir}`)."
+        f"  2) Cài & đăng nhập Google Drive for Desktop (tạo thư mục `My Drive/{clean_dir}`)."
     )
 
 
@@ -131,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--zip", dest="zip_path", type=Path, default=None)
     parser.add_argument("--bundles-dir", type=Path, default=DEFAULT_BUNDLES_DIR)
     parser.add_argument("--date", default=None)
-    parser.add_argument("--drive-dir", default="suongvideo")
+    parser.add_argument("--drive-dir", default="suongvideo/batches")
     parser.add_argument("--remote", default="gdrive")
     parser.add_argument("--mount", type=Path, default=None)
     parser.add_argument("--optional", action="store_true", help="Không trả mã lỗi nếu chưa cấu hình Drive")

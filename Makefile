@@ -3,6 +3,7 @@ SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
 export PATH := $(HOME)/.local/bin:$(PATH)
+export PYTHONUNBUFFERED := 1
 
 N ?= 10
 DATE ?=
@@ -14,7 +15,7 @@ DB ?= data/factory.db
 VIDEO_ID ?=
 LIMIT ?= 20
 DRIVE_REMOTE ?= gdrive
-DRIVE_DIR ?= suongvideo
+DRIVE_DIR ?= suongvideo/batches
 DRIVE_MOUNT ?=
 MODELS_CONFIG ?=
 

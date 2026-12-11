@@ -102,6 +102,31 @@ def test_prepare_bundle_handles_uploaded_folder_without_db(tmp_path: Path) -> No
         conn.close()
 
 
+def test_prepare_bundle_prefers_batches_and_skips_empty_zip(tmp_path: Path) -> None:
+    import zipfile
+    from prepare_colab_bundle import prepare_bundle
+
+    drive = tmp_path / "drive" / "suongvideo"
+    drive.mkdir(parents=True)
+    # Zip cũ rỗng ở thư mục gốc -> bỏ qua
+    with zipfile.ZipFile(drive / "colab_2026-12-12.zip", "w") as zf:
+        zf.writestr("cache/", "")
+
+    batches = drive / "batches"
+    batches.mkdir()
+    with zipfile.ZipFile(batches / "colab_2026-12-12.zip", "w") as zf:
+        zf.writestr("cache/", "")  # zip rỗng trong batches cũng bỏ qua
+
+    with zipfile.ZipFile(batches / "colab_2026-12-11.zip", "w") as zf:
+        zf.writestr("7710975887725825300.mp4", b"video-bytes")
+
+    info = prepare_bundle(drive, tmp_path / "work")
+    assert info["date"] == "2026-12-11"
+    assert info["source_kind"] == "zip"
+    assert info["video_count"] == 1
+    assert (Path(str(info["cache_dir"])) / "7710975887725825300" / "7710975887725825300.mp4").is_file()
+
+
 def test_windows_ps1_has_utf8_bom() -> None:
     raw = (ROOT / "scripts" / "colab_windows.ps1").read_bytes()
     assert raw.startswith(b"\xef\xbb\xbf"), "PowerShell 5.1 cần UTF-8 BOM cho tiếng Việt"

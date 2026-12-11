@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import shutil
 import sqlite3
+import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -100,7 +101,10 @@ def analyze_batch(
             work[vid] = {"folder": folder, "video": find_video_file(folder)}
 
     # Pass 2 – S1 cho cả lô
-    for vid, w in list(work.items()):
+    s1_total = len(work)
+    for idx, (vid, w) in enumerate(list(work.items()), start=1):
+        t0 = time.monotonic()
+        print(f"[S1 {idx}/{s1_total}] {vid}: tách audio & nhận dạng lời thoại...", flush=True)
         try:
             wav = tools.extract_audio(w["video"], w["folder"] / f"{vid}.wav")
             asr = gateway.transcribe(wav, subject_ref=vid)
@@ -111,12 +115,18 @@ def analyze_batch(
                 (None if segments is None else json.dumps(segments, ensure_ascii=False), vid),
             )
             conn.commit()
+            n_segs = len(segments) if segments is not None else 0
+            print(f"[S1 {idx}/{s1_total}] {vid}: OK ({n_segs} đoạn, {time.monotonic() - t0:.1f}s)", flush=True)
         except Exception as exc:
+            print(f"[S1 {idx}/{s1_total}] {vid}: LỖI ({type(exc).__name__}: {exc})", flush=True)
             errors[vid] = f"S1: {type(exc).__name__}: {exc}"
             del work[vid]
 
     # Pass 3 – khung hình, pHash, V3 cho cả lô
-    for vid, w in list(work.items()):
+    v3_total = len(work)
+    for idx, (vid, w) in enumerate(list(work.items()), start=1):
+        t0 = time.monotonic()
+        print(f"[V3 {idx}/{v3_total}] {vid}: trích khung hình & chấm cảnh...", flush=True)
         try:
             duration = tools.duration(w["video"])
             frames = tools.extract_frames(w["video"], w["folder"] / "frames", max_frames_for(duration, acfg))
@@ -138,6 +148,7 @@ def analyze_batch(
                 model_ref = res.model_ref
             v3 = v3_outputs[0] if len(v3_outputs) == 1 else _merge_v3(v3_outputs)
         except Exception as exc:
+            print(f"[V3 {idx}/{v3_total}] {vid}: LỖI ({type(exc).__name__}: {exc})", flush=True)
             errors[vid] = f"V3: {type(exc).__name__}: {exc}"
             del work[vid]
             continue
@@ -160,14 +171,25 @@ def analyze_batch(
             (uuid.uuid4().hex, vid, json.dumps(analysis, ensure_ascii=False), model_ref, v3.get("confidence")),
         )
         conn.commit()
+        print(
+            f"[V3 {idx}/{v3_total}] {vid}: OK ({n_scenes} cảnh, a5={v3.get('a5')}, a6={v3.get('a6')}, c2={v3.get('c2')}, {time.monotonic() - t0:.1f}s)",
+            flush=True,
+        )
 
     # L2 (J8a) cho cả lô; lỗi J8a không giữ file lại (file vẫn xóa ngay sau đây)
     j8a: dict[str, Any] = {}
     if after_analysis is not None:
-        for vid in list(work):
+        l2_total = len(work)
+        for idx, vid in enumerate(list(work), start=1):
+            t0 = time.monotonic()
+            print(f"[L2 {idx}/{l2_total}] {vid}: tổng hợp storyboard J8a...", flush=True)
             try:
-                j8a[vid] = after_analysis(vid)
+                out = after_analysis(vid)
+                j8a[vid] = out
+                status = out.get("status") if isinstance(out, dict) else "ok"
+                print(f"[L2 {idx}/{l2_total}] {vid}: {status} ({time.monotonic() - t0:.1f}s)", flush=True)
             except Exception as exc:
+                print(f"[L2 {idx}/{l2_total}] {vid}: LỖI ({type(exc).__name__}: {exc})", flush=True)
                 errors[vid] = f"L2: {type(exc).__name__}: {exc}"
 
     # Phân tích xong (Pass 2, Pass 3, J8a) → xóa file nếu không bật keep_files (mục 5.3 quy tắc 6)

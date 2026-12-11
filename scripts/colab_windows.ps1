@@ -2,7 +2,7 @@
     [int]$Top = 100,
     [string]$Csv = "",
     [string]$Date = "",
-    [string]$DriveDir = "suongvideo",
+    [string]$DriveDir = "suongvideo/batches",
     [string]$DriveRemote = "gdrive"
 )
 

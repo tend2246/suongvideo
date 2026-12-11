@@ -315,6 +315,7 @@ def fetch_batch(
     last_at: float | None = None
     max_fail = int(cfg["max_consecutive_failures"])
     consecutive_fail = 0
+    total = len(videos)
     for i, item in enumerate(videos):
         vid = str(item["video_id"])
         row = conn.execute("SELECT canonical_url FROM discovered_videos WHERE video_id = ?", (vid,)).fetchone()
@@ -331,16 +332,19 @@ def fetch_batch(
                 sleep(wait)
         last_at = clock()
         dest = Path(cache_dir) / vid
+        print(f"[fetch {i + 1}/{total}] {vid}: đang tải...", flush=True)
         try:
             path = downloader.download(url, dest)
-        except DownloadBlocked:
+        except DownloadBlocked as exc:
+            print(f"[fetch {i + 1}/{total}] {vid}: BLOCKED ({exc})", flush=True)
             _set(conn, vid, download_status="blocked")  # mục 7.3: blocked|failed → storyboard người vận hành
             report["blocked"].append(vid)
             report["operator_queue"].append(vid)
             report["not_attempted"] += [str(v["video_id"]) for v in videos[i + 1 :]]
             report["stopped"] = True
             break
-        except DownloadFailed:
+        except DownloadFailed as exc:
+            print(f"[fetch {i + 1}/{total}] {vid}: FAILED ({exc})", flush=True)
             _set(conn, vid, download_status="failed")
             report["failed"].append(vid)
             report["operator_queue"].append(vid)
@@ -351,6 +355,8 @@ def fetch_batch(
                 report["stopped"] = True
                 break
             continue
+        size_kb = path.stat().st_size // 1024 if path.exists() else 0
+        print(f"[fetch {i + 1}/{total}] {vid}: OK ({size_kb} KB)", flush=True)
         _set(
             conn,
             vid,

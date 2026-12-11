@@ -91,14 +91,20 @@ def _sync_db_for_videos(db_path: Path, video_ids: list[str]) -> None:
         conn.close()
 
 
-def find_latest_drive_source(drive_dir: Path) -> tuple[str, str, Path]:
-    """Trả về `(ngày, loại ['folder'|'zip'|'fallback'], đường_dẫn)` trong `drive_dir`."""
-    if not drive_dir.is_dir():
-        raise FileNotFoundError(f"Không tìm thấy thư mục Google Drive: {drive_dir}")
+def _zip_has_videos(zip_path: Path) -> bool:
+    try:
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            return any(not name.endswith("/") and Path(name).suffix.lower() in VIDEO_EXTS for name in zf.namelist())
+    except (zipfile.BadZipFile, OSError):
+        return False
 
+
+def _scan_drive_dir(scan_dir: Path) -> tuple[str, str, Path] | None:
+    if not scan_dir.is_dir():
+        return None
     dated: list[tuple[str, str, Path]] = []
-    for p in drive_dir.iterdir():
-        if p.name == "inspected":
+    for p in scan_dir.iterdir():
+        if p.name in ("inspected", "batches"):
             continue
         if p.is_dir() and DATE_RE.match(p.name) and _valid_date(p.name):
             dated.append((p.name, "folder", p))
@@ -106,22 +112,38 @@ def find_latest_drive_source(drive_dir: Path) -> tuple[str, str, Path]:
             dated.append((m.group(1), "zip", p))
 
     if dated:
-        # Ưu tiên ngày mới nhất; cùng ngày ưu tiên folder nếu có file bên trong, rồi tới zip
+        # Ưu tiên ngày mới nhất; cùng ngày ưu tiên folder nếu có file bên trong, rồi tới zip có video
         dated.sort(key=lambda item: (item[0], 1 if item[1] == "folder" else 0), reverse=True)
         for day, kind, path in dated:
-            if kind == "zip" or any(path.iterdir()):
+            if kind == "folder" and any(path.iterdir()):
                 return day, kind, path
+            if kind == "zip":
+                if _zip_has_videos(path):
+                    return day, kind, path
+                print(f"[colab-bundle] Bỏ qua zip không có file video: {path}", file=sys.stderr)
 
     for name in ("reference_cache", "cache"):
-        sub = drive_dir / name
+        sub = scan_dir / name
         if sub.is_dir() and any(sub.iterdir()):
             return date.today().isoformat(), "fallback", sub
 
-    if any(p.is_file() and p.suffix.lower() in VIDEO_EXTS for p in drive_dir.iterdir()):
-        return date.today().isoformat(), "fallback", drive_dir
+    if any(p.is_file() and p.suffix.lower() in VIDEO_EXTS for p in scan_dir.iterdir()):
+        return date.today().isoformat(), "fallback", scan_dir
+    return None
+
+
+def find_latest_drive_source(drive_dir: Path) -> tuple[str, str, Path]:
+    """Ưu tiên quét `drive_dir/batches`, sau đó quét trực tiếp `drive_dir`."""
+    if not drive_dir.is_dir():
+        raise FileNotFoundError(f"Không tìm thấy thư mục Google Drive: {drive_dir}")
+
+    for candidate in (drive_dir / "batches", drive_dir):
+        found = _scan_drive_dir(candidate)
+        if found is not None:
+            return found
 
     raise FileNotFoundError(
-        f"Không tìm thấy thư mục ngày (YYYY-MM-DD), file colab_YYYY-MM-DD.zip hay file .mp4 trong {drive_dir}."
+        f"Không tìm thấy thư mục ngày (YYYY-MM-DD), file colab_YYYY-MM-DD.zip hay file .mp4 có video trong {drive_dir} hoặc {drive_dir / 'batches'}."
     )
 
 
