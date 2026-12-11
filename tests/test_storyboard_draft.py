@@ -129,10 +129,12 @@ def test_storyboard_draft_from_audio_via_S1(
 def test_storyboard_draft_scrubs_copy_of_source_transcript(
     conn: sqlite3.Connection, l2_cfg: dict[str, Any], eval_cfg: dict[str, Any], sb_dir: Path
 ) -> None:
-    """EVAL-09, mục 5.8: DB có lời thoại nguồn (không mốc giây) → bản nháp chép ≥ 6 từ bị đặt null."""
+    """EVAL-09, mục 5.8: DB có lời thoại nguồn (không mốc giây) → bản nháp chép ≥ 8 âm tiết (D-036) bị đặt null."""
     seed_video(conn, VID, download_status="deleted", segments=SEGMENTS_NO_TS)
     copied = copy.deepcopy(L2_OPERATOR_FEATURES)
-    copied["hook_dien_giai"] = "gắn con sò lạnh này vào là mát lạnh"  # 9 từ của lời thoại nguồn, dữ liệu giả
+    copied["hook_dien_giai"] = (
+        "gắn con sò lạnh này vào là mát lạnh"  # 9 âm tiết nguồn, còn 8 sau khi thay "sò lạnh"; giả
+    )
     write_responses(l2_cfg, "L2", VID, [l2_response(copied)])
     gw, _ = make_gateway(l2_cfg, conn)
 

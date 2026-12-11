@@ -41,6 +41,7 @@ Claude Code đọc file này ở mọi phiên. Ghi quyết định mới theo m�
 | D-033 | 11/12/2026 | Chưa có hình sản phẩm K52: build tiếp, phần sinh video thật để chờ (Dũng chốt; trả lời một phần Q-010) | Q-010 |
 | D-034 | 11/12/2026 | Phản hồi fake cho chạy thử pilot (T12) đặt ở tests/dry_run/model_responses/, có commit để CI chạy; mỗi file ghi rõ là dữ liệu giả; không đặt vào tests/fixtures/ (Dũng chốt) | T1b, T12 |
 | D-035 | 11/12/2026 | `terms_reviewed_at`, `balance_path`, golden S1 và V3: để đến lúc chạy thật (Dũng chốt) | 5.1, G27, G30 |
+| D-036 | 11/12/2026 | Chống chép (anti_copy, EVAL-09) và source_guard (REF-06): ngưỡng 8 âm tiết liên tiếp; trước khi so, thay cụm được phép bằng một ký hiệu ở cả văn bản nguồn lẫn văn bản cần kiểm; cụm được phép = tên sản phẩm, tên danh mục trong DB + `anti_copy.allow_phrases` trong configs/evaluation.yaml (ban đầu: "quạt tản nhiệt điện thoại", "tản nhiệt điện thoại", "sò lạnh", "chơi game"). Lý do: ngưỡng 6 quá chặt, tên sản phẩm đã 7 âm tiết nên xóa oan mô tả, chặn oan prompt L5–L9 (Dũng chốt; trả lời S-015) | 7.3, 5.8, 11.9; EVAL-09, REF-06 |
 
 ## Câu hỏi mở (trả lời trước task được ghi ở cột cuối)
 

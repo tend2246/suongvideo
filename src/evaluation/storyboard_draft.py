@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from src.evaluation.anti_copy import scrub_features
+from src.evaluation.anti_copy import allow_from_config, scrub_features
 from src.evaluation.feature_extractor import OK_STATUSES, storyboard_inputs, transcript_texts
 from src.evaluation.schemas import L2Output
 from src.models.gateway import ModelGateway
@@ -58,7 +58,10 @@ def draft_storyboard(
         sample_role=features.get("sample_role") or "product_lookup",
     )
     features, flags = scrub_features(
-        features, transcript_texts(conn, video_id), int(cfg["anti_copy"]["max_verbatim_words"])
+        features,
+        transcript_texts(conn, video_id),
+        int(cfg["anti_copy"]["max_verbatim_words"]),
+        allow_from_config(conn, cfg),
     )
     review = [{"field": f["field"], "reason": "verbatim_source"} for f in flags]  # không lưu đoạn trùng
     draft = {**features, "review_flags": review, "trang_thai": "draft", "model_ref": res.model_ref}

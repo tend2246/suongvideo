@@ -16,7 +16,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from src.evaluation.anti_copy import scrub_features
+from src.evaluation.anti_copy import AllowList, allow_from_config, scrub_features
 from src.evaluation.schemas import J8aFeatures, L2Output
 from src.models.gateway import ModelGateway
 
@@ -148,6 +148,7 @@ def _finalize(
     sample_role: str,
     cfg: dict[str, Any],
     sources_text: list[str],
+    allow: AllowList = (),
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Ghi đè trường tất định (không để model tự điền), rồi lọc câu chép nguyên văn (EVAL-09)."""
     j8a = cfg["j8a"]
@@ -162,7 +163,7 @@ def _finalize(
     if source == "media":
         out["so_canh"] = inputs["so_canh"]
         out["asl_giay"] = inputs["asl_giay"]
-    out, flags = scrub_features(out, sources_text, int(cfg["anti_copy"]["max_verbatim_words"]))
+    out, flags = scrub_features(out, sources_text, int(cfg["anti_copy"]["max_verbatim_words"]), allow)
     # lưu chỉ tên trường bị xóa; không lưu đoạn trùng (chính là lời thoại nguồn)
     out["review_flags"] = [{"field": f["field"], "reason": "verbatim_source"} for f in flags]
     return out, flags
@@ -200,13 +201,14 @@ def extract_features(
 
     inputs = storyboard_inputs(conn, video_id)
     sources_text = transcript_texts(conn, video_id)
+    allow = allow_from_config(conn, cfg)
 
     approved = Path(storyboard_dir) / f"{video_id}.approved.json"
     if approved.is_file():
         data = json.loads(approved.read_text(encoding="utf-8"))
         base = J8aFeatures.model_validate({k: v for k, v in data.items() if k in J8aFeatures.model_fields}).model_dump()
         features, _ = _finalize(
-            base, inputs, source="operator", sample_role=sample_role, cfg=cfg, sources_text=sources_text
+            base, inputs, source="operator", sample_role=sample_role, cfg=cfg, sources_text=sources_text, allow=allow
         )
         if features.get("so_canh") is None and features.get("storyboard"):
             features["so_canh"] = len(features["storyboard"])
@@ -243,6 +245,7 @@ def extract_features(
         sample_role=sample_role,
         cfg=cfg,
         sources_text=sources_text,
+        allow=allow,
     )
     if not media:
         cap = float(cfg["j8a"]["metadata_only_confidence_max"])
