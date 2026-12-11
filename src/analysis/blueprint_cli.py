@@ -17,7 +17,7 @@ def add_parser(sub: Any) -> None:
     b.add_argument("--db", default=str(DEFAULT_DB_PATH))
     b.add_argument("--live", action="store_true", help="gọi L5 và E1 thật qua Model Gateway")
     b.add_argument("--allow-trial", action="store_true")
-    a = ss.add_parser("approve", help="Duyệt blueprint (100%, mục 16.6)")
+    a = ss.add_parser("approve", help="Duyệt blueprint (100%%, mục 16.6)")
     a.add_argument("--blueprint-id", required=True)
     a.add_argument("--by", required=True, help="id hoặc tên người duyệt (vai reviewer trong configs/team.yaml)")
     a.add_argument("--db", default=str(DEFAULT_DB_PATH))

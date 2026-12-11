@@ -153,3 +153,34 @@ def test_production_render_default_never_uses_paid_backend(tmp_path: Path, capsy
     assert code != 0
     assert_no_traceback(capsys)
     assert counts(db)["model_calls"] == 0
+
+
+def test_normalize_plan_file_accepts_edit_plan_json() -> None:
+    """`edit_plan.json` đã sinh dùng lại được làm --plan-file: bỏ `pipeline_type`..., `clip_ids[0]` thành `clip_id`."""
+    from src.production.cli import normalize_plan_file
+
+    edit_plan = {
+        "genome_id": "g1", "variant_code": "V1", "product_id": "p", "blueprint_ids": ["b"], "title_internal": "t",
+        "music_mood": "m", "pipeline_type": "real_footage", "aigc_status": "x", "slot_details": [],
+        "slots": [{"slot_id": 1, "role": "hook_visual", "clip_ids": ["c1", "c2"]}, {"slot_id": 2, "clip_id": "c9"}],
+    }  # fmt: skip
+    out = normalize_plan_file(edit_plan)
+    assert set(out) == {
+        "genome_id",
+        "variant_code",
+        "product_id",
+        "blueprint_ids",
+        "title_internal",
+        "music_mood",
+        "slots",
+    }
+    assert [s["clip_id"] for s in out["slots"]] == ["c1", "c9"]
+
+
+def test_blueprint_help_does_not_crash(capsys: pytest.CaptureFixture[str]) -> None:
+    from src.orchestrator import build_parser
+
+    with pytest.raises(SystemExit) as exc:
+        build_parser().parse_args(["blueprint", "--help"])
+    assert exc.value.code == 0
+    assert "100%" in capsys.readouterr().out
