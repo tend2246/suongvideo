@@ -16,7 +16,7 @@ from typing import Any
 
 from src.adapters.tts_backend import TTSBackend
 from src.assets.clip_retriever import retrieve_clips
-from src.core.schemas import EditPlan, EditSlot
+from src.core.schemas import EditPlan, EditSlot, PipelineType
 from src.models.gateway import ModelGateway
 from src.production.alignment import align_slot
 from src.production.audio_engine import VoiceResult, build_voice
@@ -121,6 +121,8 @@ def plan_pipeline_a(
     cfg: dict[str, Any],
     include_review: bool = False,
     now: datetime | None = None,
+    pipeline_type: PipelineType = "real_footage",
+    aigc: bool = False,
 ) -> dict[str, Any]:
     problems: list[str] = []
     chosen: dict[int, dict[str, Any]] = {}
@@ -187,11 +189,13 @@ def plan_pipeline_a(
         genome_id=genome_id,
         variant_code=variant_code,
         product_id=product_id,
-        pipeline_type="real_footage",
+        pipeline_type=pipeline_type,
         blueprint_ids=blueprint_ids,
         title_internal=title_internal,
         music_mood=music_mood,
         slots=edit_slots,
+        aigc_status="substantial" if aigc else "none",
+        disclosure_required=aigc,
     )
     return {"edit_plan": plan.model_dump(mode="json"), "slot_details": details}
 
@@ -282,6 +286,8 @@ def run_pipeline_a(
     cost_cap_vnd: float | None = None,
     label: str | None = None,
     music_path: Path | None = None,
+    pipeline_type: PipelineType = "real_footage",
+    aigc: bool = False,
 ) -> dict[str, Any]:
     run_dir = Path(out_root) / str(plan_input["genome_id"])
     (run_dir / "logs").mkdir(parents=True, exist_ok=True)
@@ -297,7 +303,9 @@ def run_pipeline_a(
         return {"status": "blocked", "run_dir": run_dir, "preflight": pre, "qa": None}
 
     try:
-        plan = plan_pipeline_a(conn, **plan_input, cfg=cfg, include_review=include_review, now=now)
+        plan = plan_pipeline_a(
+            conn, **plan_input, cfg=cfg, include_review=include_review, now=now, pipeline_type=pipeline_type, aigc=aigc
+        )
     except PlanError as exc:
         return blocked(exc.problems)
     log("đã chọn clip cho các slot")
@@ -395,6 +403,7 @@ def run_pipeline_a(
             "chars": voice.chars,
         },
         render={k: r[k] for k in ("width", "height", "fps", "pix_fmt", "video_codec", "audio_codec", "crf", "preset")},
+        extra={"aigc_label_required": True} if aigc else None,  # G-4, mục 13.5
     )
     qa = run_post_render(
         final, cfg, manifest=manifest, ass_text=ass_text, style=styles, out_path=run_dir / "qa_report.json"
@@ -405,4 +414,5 @@ def run_pipeline_a(
         shutil.rmtree(run_dir / "slots", ignore_errors=True)
         (run_dir / "render_intermediate.mp4").unlink(missing_ok=True)
         return {"status": "complete", "run_dir": run_dir, "preflight": pre, "qa": qa}
-    return {"status": "qa_failed", "run_dir": run_dir, "preflight": pre, "qa": qa}
+    status = "needs_review" if qa["status"] == "review" else "qa_failed"  # cảnh báo QA: người duyệt xem, không phải lỗi
+    return {"status": status, "run_dir": run_dir, "preflight": pre, "qa": qa}
