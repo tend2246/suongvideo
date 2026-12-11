@@ -61,6 +61,8 @@ Claude Code đọc file này ở mọi phiên. Ghi quyết định mới theo m�
 | D-053 | 11/12/2026 | S-027: đồng ý nới quy tắc `cqi_completeness` < 0,7 cần `reviewed_by` chỉ cho phiếu video cào về; phiếu video tự làm ghi kèm lý do bắt buộc duyệt và không vào hàng chờ khi chưa duyệt (Dũng chốt) | 19.5, 16.6, S-027 |
 | D-054 | 11/12/2026 | S-028: hồ sơ đủ G-1…G-7 giữ `HUY` cho tới khi T10 và rights guard cấp phán quyết G-1, G-2, G-4 và cổng ngành; áp cho pilot, Dũng nhắc lại khi tới T12 (an toàn là trên hết) | 7.4, 11.6, D-044, S-028 |
 | D-055 | 11/12/2026 | Q-004: giọng TTS để sau; hỏi Dũng khi chạy `production make --live` đầu tiên (trả lời một phần, tiếp D-029) | Q-004 |
+| D-056 | 11/12/2026 | **ĐỀ XUẤT, chờ Dũng duyệt** (T10; Dũng chọn "suy từ tên danh mục"): khớp kênh–sản phẩm so tên danh mục chuẩn hóa (hạ chữ thường, bỏ dấu, gộp khoảng trắng), bằng nhau tuyệt đối, không so mờ; kênh khai `category_names` cạnh `main_category_id`; không khớp thì từ chối (không đoán). Lý do: `products` chỉ lưu tên danh mục cấp 3 | 17.3, S-029 |
+| D-057 | 11/12/2026 | **ĐỀ XUẤT, chờ Dũng duyệt** (T10): ngưỡng trùng lặp, lịch và gói đăng đặt ở configs/publishing.yaml; so video đã đăng của mình dùng cùng ngưỡng lời 0,85 và khoảng cách pHash trung bình ≤ 8 (cùng cỡ `phash_mean_hamming_max` của trend_scoring); không có dữ liệu để so (video gốc thiếu transcript/pHash, embedding lỗi) thì coi là chưa kiểm chứng và chặn | 17.6, G20, G31, D-054 |
 
 ## Câu hỏi mở (trả lời trước task được ghi ở cột cuối)
 

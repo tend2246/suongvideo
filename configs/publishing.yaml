@@ -1,0 +1,22 @@
+# Publishing – đặc tả mục 17.5–17.7. Số [GĐ] chỉnh sau khi có dữ liệu thật (D-057, đề xuất).
+duplicate:                      # mục 17.6
+  text_similarity_max: 0.85     # [GĐ] G20: lời mới so lời video gốc (embedding E1); ≥ mức này thì chặn (D-014)
+  phash_hamming_max: 4          # [GĐ] G31: khung hình trùng mã băm với video gốc nếu Hamming ≤ mức này (D-014)
+  own_text_similarity_max: 0.85 # so video đã đăng của mình cùng sản phẩm: lời giống ≥ mức này
+  own_avg_hash_hamming_max: 8   # và khoảng cách pHash trung bình ≤ mức này → cả hai vượt thì chặn
+  same_source_per_channel: {max: 2, days: 7}   # trên một kênh, > max video từ cùng video gốc trong `days` ngày thì chặn
+
+queue:                          # mục 17.5
+  default_daily_post_cap: 10
+  hard_daily_post_cap: 15       # trần cứng
+  default_min_gap_minutes: 30   # [GĐ] G20
+  schedule_horizon_days: 7      # xếp lịch tối đa bấy nhiêu ngày kể từ ngày bắt đầu
+
+package:                        # mục 17.7
+  music_sources: [commercial_music_library, original, none]
+  music_source_default: none
+  hashtags_default: []
+  checklist:
+    - gắn đúng sản phẩm vào giỏ
+    - bật nhãn AI nếu aigc_label_required
+    - kiểm tra caption không có claim ngoài claim_ref
