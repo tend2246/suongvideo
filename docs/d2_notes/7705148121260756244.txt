@@ -1,0 +1,36 @@
+GHI CHÚ D2 – video 7705148121260756244
+Nguồn: Claude xem khung hình cách nhau 2 giây (11/12/2026) + dữ kiện FastMoss. Mốc giây là ước lượng ±2 giây.
+KHÔNG xác định được từ hình: lời thoại, nhạc, nhịp nhạc, kiểu chuyển cảnh, loại CTA nói bằng miệng → để null, Dũng nghe video và điền nếu muốn (chỉ các dòng có chữ "DŨNG ĐIỀN").
+Mô tả viết bằng lời diễn giải, không chép nguyên văn chữ trên màn hình.
+
+[DỮ KIỆN]
+- creator: truonglamsocial (Trường Làm Social); do_dai_giay: 23; sản phẩm gắn: K50/K51/K52 (1737346155651237176)
+- storyboard_source: operator; sample_role: product_lookup
+
+=== MÔ TẢ ===
+hook_type: khac
+hook_dien_giai: mở bằng cảnh người giơ điện thoại đã gắn sản phẩm trước camera, sản phẩm ở giữa khung
+lo_san_pham_giay: 0.0
+format: showcase_khong_loi
+kieu_loi: null  (DŨNG ĐIỀN; có người lộ mặt ở giây 0)
+cta_type: null  (DŨNG ĐIỀN)
+cta_giay: null
+nhac_gia: null  (DŨNG ĐIỀN)
+nhac_khuyen_mai: null  (DŨNG ĐIỀN)
+chu_tren_man_hinh: false
+nhac_mood: null
+
+Cảnh (từ_giây-đến_giây | loại cảnh | hành động | sản phẩm hiện? | chữ trên màn hình (ý) ; chuyển cảnh và nhịp nhạc = null):
+0-2 | trung | người giơ điện thoại đen có gắn sản phẩm trắng, nhìn camera | co | không |
+2-6 | can | cầm riêng mặt lạnh đen cắm cáp, xoay xem hai mặt, rồi gắn lên điện thoại | co | không |
+8-12 | can | gắn lên điện thoại, cầm xoay, đèn LED hiện | co | không |
+14-16 | can | cầm sản phẩm, xoay mặt lạnh đen | co | không |
+18 | trung | cầm điện thoại ngang chơi game có gắn sản phẩm | co | không |
+20-22 | can | cận sản phẩm, đèn LED xanh/đỏ | co | không |
+suốt video | | không thấy chữ trên màn hình, không thấy dụng cụ đo nhiệt, không thấy phụ kiện bày bàn | | |
+
+Kịch bản diễn giải:
+- hook (0-2): giơ điện thoại đã gắn sản phẩm trước camera
+- body (2-16): xem hai mặt sản phẩm, gắn/tháo trên điện thoại, đèn LED
+- proof (18): chơi game với sản phẩm gắn sau máy
+- cta (20-23): cận sản phẩm cuối video; không thấy tín hiệu CTA bằng hình

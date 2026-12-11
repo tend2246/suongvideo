@@ -35,7 +35,7 @@ Trạng thái: `chưa làm` | `đang làm` | `chờ trả lời` | `xong`.
 - Trước `source probe --live`: điền `fastmoss_mcp.terms_reviewed_at`, `balance_path` (D-035).
 - Golden `tests/golden/S1/`, `tests/golden/V3/` cho `models qualify --task S1/V3` (D-035, G30).
 
-- D2 (D-025): Dũng ghi mô tả 5 video vào docs/d2_notes/<video_id>.txt → chuyển thành storyboard JSON → Dũng duyệt → mở với SVF_ALLOW_PROTECTED=1 để chép vào tests/fixtures/storyboard/ và tests/golden/L2/; sau đó so storyboard L2 với D2 và chạy `models qualify --task L2`.
+- D2 (D-025, D-040): đã duyệt và chép vào tests/fixtures/storyboard/ và tests/golden/L2/<id>/expected.json. Còn: tạo `input.json` (lời thoại S1 + cảnh V3) cho từng mẫu golden L2 sau `reference analyze --live`; so storyboard L2 với D2 và chạy `models qualify --task L2`. Golden L5 chưa có (cần blueprint mong đợi do người viết).
 
 - `uv sync --extra reference` rồi `reference fetch --product 1737346155651237176 --top 10 --live`, đo tỷ lệ lỗi (G29); `reference analyze --product 1737346155651237176 --live --allow-trial`; nghe video và đối chiếu 10 bản ghi S1 (G30).
 - `models qualify` cho L2, L5, L7, L8, L10, V2, V3, S1 (G24, G25, Q-007).
