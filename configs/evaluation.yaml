@@ -29,6 +29,7 @@ labels:
   p_reach_max: 0.2                    # nguyên nhân số 2 [GĐ] G21; pilot chưa tính (D-038)
   sua_band: 0.10                      # vùng SUA = [ngưỡng − sua_band; ngưỡng) (7.10)
   max_sua_rounds: 2                   # quá số vòng SUA thì HUY (7.10)
+  heavy_zero_weight: 3                # tiêu chí trọng số ≥ mức này bị 0 điểm → SUA (7.10)
 
 # Blueprint one_to_one (mục 8.2, 8.5, 16.2; D-014, D-032)
 blueprint:
@@ -42,3 +43,12 @@ blueprint:
 v2_qualify:
   recall_min: 0.95                    # ca có vi phạm G-7 phải bị chặn (g7_violations không rỗng hoặc g7_suspect)
   false_block_max: 0.2                # ca không vi phạm bị chặn nhầm
+
+# Kiểm định L7, L8, L10 (mục 11.10; golden tests/golden/L7, L8, L10 chưa có, D-035; D-052)
+l7_qualify:
+  validator_pass_min: 0.8             # ≥ 80% đầu ra qua Validator
+  mean_naturalness_min: 4             # độ tự nhiên trung bình do người chấm (thang 1–5)
+l8_qualify:
+  mean_abs_dev_max: 1.0               # lệch trung bình điểm kỹ thuật so với người (thang 0–10)
+l10_qualify:
+  recall_min: 0.95                    # ca có vi phạm phải bị chặn (vi phạm hoặc review_required); chặn nhầm chỉ báo cáo

@@ -219,7 +219,12 @@ class VideoEval(BaseModel):
             raise ValueError("trượt cổng chỉ nhận LOAI_CONG hoặc HUY")
         if (self.subject_type == "scraped") != (self.eval_label in SCRAPED_LABELS):
             raise ValueError("eval_label không khớp subject_type")
-        if self.cqi_completeness is not None and self.cqi_completeness < 0.7 and self.reviewed_by is None:
+        if (
+            self.subject_type == "scraped"
+            and self.cqi_completeness is not None
+            and self.cqi_completeness < 0.7
+            and self.reviewed_by is None
+        ):
             raise ValueError("cqi_completeness < 0,7 cần người duyệt")
         if self.profile_status == "production" and self.cqi_advisory:
             raise ValueError("hồ sơ production: CQI có quyền chặn, cqi_advisory phải là False")

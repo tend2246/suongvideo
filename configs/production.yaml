@@ -76,3 +76,24 @@ post_render:                    # mục 16.5
 fonts:
   dir: assets/fonts
   default_font_file: BeVietnamPro-Bold.ttf   # D-042
+
+# ---- T9: Writer, Critic, Guard, vòng sửa (mục 11.4–11.7; D-052) ----
+director:                       # mục 11.4: vai trò slot BODY theo thứ tự các bước body.sequence
+  body_roles: [demo_action, closeup_detail]
+
+writer:
+  max_rewrites: 2               # số lần viết lại khi Validator báo lỗi
+
+guards:                         # mục 11.6: cụm từ khóa lớp tất định (lớp ngữ nghĩa là L10)
+  sensitive_claim_types: [cong_dung, ket_qua, suc_khoe]   # claim nhạy cảm thiếu bằng chứng → người duyệt
+  absolute_phrases: ["tuyệt đối an toàn", "cam kết 100%", "tốt nhất thị trường", "số 1 việt nam"]   # G-3
+  self_use_phrases: ["mình đã dùng", "tôi đã dùng", "mình dùng được", "em đã dùng"]               # G-5
+  price_phrases: ["giá chỉ còn", "tặng kèm quà", "vòng quay may mắn", "giảm sốc"]                   # G-6
+
+critic:                         # mục 11.7: điểm kỹ thuật 0–10 = 0,55 × alignment + 0,45 × naturalness (D-052)
+  weights: {alignment: 0.55, naturalness: 0.45}
+  tech_ok_min: 7                # [GĐ] G14: dưới mức này → SUA dù CQI đạt
+  max_frames: 12                # số khung hình lấy từ video thành phẩm cho contact sheet
+
+repair:                         # mục 11.4 bước 6
+  max_rounds: 2

@@ -131,6 +131,9 @@ def plan_pipeline_a(
     for slot in slots:
         sid = int(slot["slot_id"])
         pool = retrieve_clips(conn, product_id, str(slot["role"]), limit=50, include_review=include_review)
+        preferred = slot.get("clip_id")  # clip Visual Director đã chọn (T9) được thử trước
+        if preferred:
+            pool.sort(key=lambda c: c["clip_id"] != preferred)
         claims = _claims_for(conn, product_id, [str(c) for c in (slot.get("claim_refs") or [])])
         if not pool:
             problems.append(f"slot {sid}: không có clip hợp lệ cho vai trò {slot['role']}")
