@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable
 
+from src.analysis import blueprint_cli
 from src.discovery import cli as source_cli
 from src.discovery import reference_cli, trend_cli
 from src.evaluation import storyboard_cli
@@ -17,6 +18,7 @@ GROUPS: dict[str, tuple[Callable[[argparse._SubParsersAction[argparse.ArgumentPa
     "reference": (reference_cli.add_parser, reference_cli.run),
     "trend": (trend_cli.add_parser, trend_cli.run),
     "storyboard": (storyboard_cli.add_parser, storyboard_cli.run),
+    "blueprint": (blueprint_cli.add_parser, blueprint_cli.run),
 }
 
 

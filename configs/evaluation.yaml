@@ -1,5 +1,5 @@
 # Tham số J8a (mục 7.3) và chống chép trong đầu ra phân tích (mục 5.8, EVAL-09, REF-06). Có phiên bản.
-version: "2026-12-11.3"
+version: "2026-12-11.4"
 
 j8a:
   schema_version: j8a-v1
@@ -29,3 +29,11 @@ labels:
   p_reach_max: 0.2                    # nguyên nhân số 2 [GĐ] G21; pilot chưa tính (D-038)
   sua_band: 0.10                      # vùng SUA = [ngưỡng − sua_band; ngưỡng) (7.10)
   max_sua_rounds: 2                   # quá số vòng SUA thì HUY (7.10)
+
+# Blueprint one_to_one (mục 8.2, 8.5, 16.2; D-014, D-032)
+blueprint:
+  copy_similarity_max: 0.85           # câu giống lời thoại nguồn ≥ mức này (embedding E1) → viết lại (mục 17.6, D-014)
+  min_sentence_syllables: 4           # câu ngắn hơn không đem so embedding
+  max_rewrites: 2                     # số lần gọi lại L5 khi phát hiện chép
+  min_source_duration_sec: 10         # D-032 (c): không dùng video dưới 10 giây làm blueprint
+  strong_weight_min: 3                # target_criteria: tiêu chí trọng số ≥ mức này (mục 8.2)
