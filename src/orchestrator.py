@@ -11,6 +11,7 @@ from src.discovery import cli as source_cli
 from src.discovery import reference_cli, trend_cli
 from src.evaluation import storyboard_cli
 from src.models import cli as models_cli
+from src.production import character_cli, pipeline_b_cli
 from src.production import cli as production_cli
 
 # Nhóm lệnh: (hàm thêm parser, hàm chạy). Thêm nhóm mới ở các task sau.
@@ -23,6 +24,8 @@ GROUPS: dict[str, tuple[Callable[[argparse._SubParsersAction[argparse.ArgumentPa
     "blueprint": (blueprint_cli.add_parser, blueprint_cli.run),
     "assets": (assets_cli.add_parser, assets_cli.run),
     "production": (production_cli.add_parser, production_cli.run),
+    "character": (character_cli.add_parser, character_cli.run),
+    "pipeline-b": (pipeline_b_cli.add_parser, pipeline_b_cli.run),
 }
 
 

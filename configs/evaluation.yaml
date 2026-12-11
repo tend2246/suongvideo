@@ -37,3 +37,8 @@ blueprint:
   max_rewrites: 2                     # số lần gọi lại L5 khi phát hiện chép
   min_source_duration_sec: 10         # D-032 (c): không dùng video dưới 10 giây làm blueprint
   strong_weight_min: 3                # target_criteria: tiêu chí trọng số ≥ mức này (mục 8.2)
+
+# Kiểm định V2 (G-7, VisualTruthGuard; mục 11.10, golden tests/golden/V2/, D11)
+v2_qualify:
+  recall_min: 0.95                    # ca có vi phạm G-7 phải bị chặn (g7_violations không rỗng hoặc g7_suspect)
+  false_block_max: 0.2                # ca không vi phạm bị chặn nhầm

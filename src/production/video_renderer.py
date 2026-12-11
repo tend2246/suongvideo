@@ -144,6 +144,7 @@ def write_manifest(
     clips: dict[str, dict[str, Any]],
     tts: dict[str, Any],
     render: dict[str, Any],
+    extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     details = edit_plan.get("slot_details") or []
     clip_ids: list[str] = []
@@ -174,6 +175,8 @@ def write_manifest(
         "render": render,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
+    if extra:
+        manifest.update(extra)
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return manifest
