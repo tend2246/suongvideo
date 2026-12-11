@@ -26,6 +26,22 @@ def add_parser(sub: Any) -> None:
     make_cli.add_args(ss)
 
 
+PLAN_KEYS = ("genome_id", "variant_code", "product_id", "blueprint_ids", "title_internal", "music_mood", "slots")
+
+
+def normalize_plan_file(plan: dict[str, Any]) -> dict[str, Any]:
+    """Nhận plan_input lẫn `edit_plan.json` đã sinh: bỏ khóa thừa (vd `pipeline_type`), `clip_ids[0]` thành `clip_id`."""
+    out = {k: plan[k] for k in PLAN_KEYS if k in plan}
+    slots = []
+    for s in out.get("slots", []):
+        s = dict(s)
+        if not s.get("clip_id") and s.get("clip_ids"):
+            s["clip_id"] = s["clip_ids"][0]
+        slots.append(s)
+    out["slots"] = slots
+    return out
+
+
 def cmd_render(args: argparse.Namespace) -> int:
     from src.adapters.tts_backend import CachedTTS, FakeTTSBackend, GoogleChirpBackend, estimate_tts_cost_vnd
     from src.models.secrets import get_api_key
@@ -38,6 +54,7 @@ def cmd_render(args: argparse.Namespace) -> int:
     except (OSError, json.JSONDecodeError) as exc:
         print(f"Lỗi file kế hoạch: {exc}")
         return 2
+    plan_input = normalize_plan_file(plan_input)
     cfg = load_production_config()
     cost_cfg = load_cost_config()
     out_root = Path(args.out_root)
