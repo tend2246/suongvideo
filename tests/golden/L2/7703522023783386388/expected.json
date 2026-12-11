@@ -1,0 +1,148 @@
+{
+  "video_id": "7703522023783386388",
+  "schema_version": "j8a-v1",
+  "sample_role": "product_lookup",
+  "storyboard_source": "operator",
+  "do_dai_giay": 32.0,
+  "hook_type": "thu_test",
+  "hook_dien_giai": "mở bằng cảnh mặt lạnh vừa rời bề mặt ướt có đá vụn, sản phẩm đang chạy, đèn xanh sáng",
+  "lo_san_pham_giay": 0.0,
+  "format": "demo_dung_thu",
+  "kieu_loi": null,
+  "cta_type": null,
+  "cta_giay": null,
+  "nhac_gia": null,
+  "nhac_khuyen_mai": null,
+  "chu_tren_man_hinh": false,
+  "nhac_mood": null,
+  "storyboard": [
+    {
+      "tu_giay": 0.0,
+      "den_giay": 2.0,
+      "loai_canh": "can",
+      "hanh_dong": "mặt lạnh đang chạy trên mặt bàn ướt có đá vụn, rồi gắn lên điện thoại",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 4.0,
+      "den_giay": null,
+      "loai_canh": "trung",
+      "hanh_dong": "người cười, giơ sản phẩm trước camera",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 6.0,
+      "den_giay": 10.0,
+      "loai_canh": "trung",
+      "hanh_dong": "úp mặt lạnh lên ly, nhấc khối đá dính vào mặt lạnh, giơ ra trước camera",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 12.0,
+      "den_giay": 14.0,
+      "loai_canh": "can",
+      "hanh_dong": "gắn sản phẩm lên điện thoại, xoay",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 16.0,
+      "den_giay": 18.0,
+      "loai_canh": "trung",
+      "hanh_dong": "người áo đỏ cầm điện thoại ngang, đèn RGB sáng, cắm cáp",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 20.0,
+      "den_giay": null,
+      "loai_canh": "can",
+      "hanh_dong": "cắm cáp vào sản phẩm đã gắn",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 22.0,
+      "den_giay": null,
+      "loai_canh": "can",
+      "hanh_dong": "mặt lạnh đóng băng thành khối trong suốt",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 24.0,
+      "den_giay": 26.0,
+      "loai_canh": "trung",
+      "hanh_dong": "úp lên ly lần nữa, nhấc khối đá ra trước camera",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 28.0,
+      "den_giay": 30.0,
+      "loai_canh": "can",
+      "hanh_dong": "cận sản phẩm gắn máy, đèn RGB, cắm cáp",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    }
+  ],
+  "kich_ban_dien_giai": [
+    {
+      "phan": "hook",
+      "tu_giay": 0.0,
+      "den_giay": 4.0,
+      "y_chinh": "mặt lạnh đang chạy trên bàn ướt, gắn lên điện thoại, người giơ sản phẩm"
+    },
+    {
+      "phan": "body",
+      "tu_giay": 6.0,
+      "den_giay": 14.0,
+      "y_chinh": "úp lên ly nước, nhấc khối đá dính, giơ ra"
+    },
+    {
+      "phan": "proof",
+      "tu_giay": 16.0,
+      "den_giay": 26.0,
+      "y_chinh": "chơi game, cắm cáp; làm đá lần hai"
+    },
+    {
+      "phan": "cta",
+      "tu_giay": 28.0,
+      "den_giay": 32.0,
+      "y_chinh": "cận sản phẩm gắn máy; không thấy tín hiệu CTA bằng hình"
+    }
+  ],
+  "claims": [],
+  "nguoi_dien": "Claude (xem khung hình, chờ Dũng duyệt)",
+  "ngay_dien": "2026-12-11"
+}

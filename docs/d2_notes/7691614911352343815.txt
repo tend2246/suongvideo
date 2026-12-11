@@ -1,0 +1,43 @@
+GHI CHÚ D2 – video 7691614911352343815
+Nguồn: Claude xem khung hình cách nhau 2 giây (11/12/2026) + dữ kiện FastMoss. Mốc giây là ước lượng ±2 giây.
+KHÔNG xác định được từ hình: lời thoại, nhạc, nhịp nhạc, kiểu chuyển cảnh, loại CTA nói bằng miệng → để null, Dũng nghe video và điền nếu muốn (chỉ các dòng có chữ "DŨNG ĐIỀN").
+Mô tả viết bằng lời diễn giải, không chép nguyên văn chữ trên màn hình.
+
+[DỮ KIỆN]
+- creator: tonychungne (Tony Chung); do_dai_giay: 61; sản phẩm gắn: K50/K51/K52 (1737346155651237176)
+- storyboard_source: operator; sample_role: product_lookup
+
+=== MÔ TẢ ===
+hook_type: thu_test
+hook_dien_giai: mở bằng cảnh thả mặt lạnh của sản phẩm vào cốc nước để thấy nước bị làm lạnh/đóng băng ngay
+lo_san_pham_giay: 0.0
+format: demo_dung_thu
+kieu_loi: null  (DŨNG ĐIỀN)
+cta_type: null  (DŨNG ĐIỀN; có mũi tên đỏ chỉ xuống ở góc dưới từ khoảng giây 54 đến hết)
+cta_giay: 54.0
+nhac_gia: null  (DŨNG ĐIỀN)
+nhac_khuyen_mai: null  (DŨNG ĐIỀN)
+chu_tren_man_hinh: true
+nhac_mood: null
+
+Cảnh (từ_giây-đến_giây | loại cảnh | hành động | sản phẩm hiện? | chữ trên màn hình (ý) ; chuyển cảnh và nhịp nhạc = null):
+0-2 | can | tay thả mặt lạnh vào cốc nước trên bàn đen | co | không | 
+2-8 | trung | gắn sản phẩm vào lưng điện thoại, cắm cáp, đèn RGB sáng, rồi cầm máy chơi game MOBA | co | không |
+8-10 | can | cầm sản phẩm xoay, thấy kẹp phía sau | co | không |
+10-16 | can | mặt lạnh phủ băng tuyết, dùng vật cạo thử lớp băng | co | không |
+16-20 | trung | cầm sản phẩm rồi bày hộp, găng chơi game, cáp, miếng đệm trên bàn | co | không |
+22 | can | sản phẩm lúc đang chạy, chữ nhấn mạnh mức nhiệt âm | co | chữ nhấn mạnh về nhiệt độ mặt lạnh |
+24-34 | trung | gắn lên nhiều điện thoại khác nhau (Android trắng, iPhone), chỉ vào cổng cáp, cầm sản phẩm xoay | co | không |
+36 | trung | cầm điện thoại ngang chơi game có gắn sản phẩm | co | không |
+38-40 | can | dùng súng đo nhiệt hồng ngoại so hai điện thoại: máy chưa gắn nóng hơn máy có gắn (khoảng 38 so với 31 độ) | co | số đo hiện trên súng |
+42-44 | can | mặt lạnh phủ băng lần nữa | co | không |
+46-48 | can | đo nhiệt tiếp khi cầm máy: số giảm dần (khoảng 35 xuống 29 độ) | co | số đo trên súng |
+50-52 | can | dùng nhíp chỉ vào cánh quạt/khe hút, rồi gắn lại vào điện thoại | co | không |
+54-60 | trung | cầm sản phẩm, bày hộp và phụ kiện, gắn máy; mũi tên đỏ nhấp nháy góc dưới | co | mũi tên chỉ xuống |
+suốt video | | có dòng chữ nhỏ phía trên (miễn trừ về giá/khuyến mãi/quan điểm cá nhân) và watermark tên kênh | | chữ nhỏ cố định |
+
+Kịch bản diễn giải:
+- hook (0-4): thử làm lạnh nước bằng mặt lạnh, gắn lên điện thoại, đèn RGB
+- body (4-36): chơi game, cạo băng trên mặt lạnh, bày hộp phụ kiện, thử trên nhiều dòng điện thoại
+- proof (38-52): đo nhiệt độ bằng súng hồng ngoại: so sánh máy có/không gắn, số giảm dần; nhìn lại mặt lạnh phủ băng
+- cta (54-61): cầm sản phẩm + phụ kiện, mũi tên đỏ chỉ xuống (có thể là giỏ hàng) 

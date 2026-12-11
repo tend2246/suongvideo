@@ -1,0 +1,115 @@
+{
+  "video_id": "7705148121260756244",
+  "schema_version": "j8a-v1",
+  "sample_role": "product_lookup",
+  "storyboard_source": "operator",
+  "do_dai_giay": 23.0,
+  "hook_type": "khac",
+  "hook_dien_giai": "mở bằng cảnh người giơ điện thoại đã gắn sản phẩm trước camera, sản phẩm ở giữa khung",
+  "lo_san_pham_giay": 0.0,
+  "format": "showcase_khong_loi",
+  "kieu_loi": null,
+  "cta_type": null,
+  "cta_giay": null,
+  "nhac_gia": null,
+  "nhac_khuyen_mai": null,
+  "chu_tren_man_hinh": false,
+  "nhac_mood": null,
+  "storyboard": [
+    {
+      "tu_giay": 0.0,
+      "den_giay": 2.0,
+      "loai_canh": "trung",
+      "hanh_dong": "người giơ điện thoại đen có gắn sản phẩm trắng, nhìn camera",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 2.0,
+      "den_giay": 6.0,
+      "loai_canh": "can",
+      "hanh_dong": "cầm riêng mặt lạnh đen cắm cáp, xoay xem hai mặt, rồi gắn lên điện thoại",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 8.0,
+      "den_giay": 12.0,
+      "loai_canh": "can",
+      "hanh_dong": "gắn lên điện thoại, cầm xoay, đèn LED hiện",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 14.0,
+      "den_giay": 16.0,
+      "loai_canh": "can",
+      "hanh_dong": "cầm sản phẩm, xoay mặt lạnh đen",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 18.0,
+      "den_giay": null,
+      "loai_canh": "trung",
+      "hanh_dong": "cầm điện thoại ngang chơi game có gắn sản phẩm",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 20.0,
+      "den_giay": 22.0,
+      "loai_canh": "can",
+      "hanh_dong": "cận sản phẩm, đèn LED xanh/đỏ",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    }
+  ],
+  "kich_ban_dien_giai": [
+    {
+      "phan": "hook",
+      "tu_giay": 0.0,
+      "den_giay": 2.0,
+      "y_chinh": "giơ điện thoại đã gắn sản phẩm trước camera"
+    },
+    {
+      "phan": "body",
+      "tu_giay": 2.0,
+      "den_giay": 16.0,
+      "y_chinh": "xem hai mặt sản phẩm, gắn/tháo trên điện thoại, đèn LED"
+    },
+    {
+      "phan": "proof",
+      "tu_giay": 18.0,
+      "den_giay": null,
+      "y_chinh": "chơi game với sản phẩm gắn sau máy"
+    },
+    {
+      "phan": "cta",
+      "tu_giay": 20.0,
+      "den_giay": 23.0,
+      "y_chinh": "cận sản phẩm cuối video; không thấy tín hiệu CTA bằng hình"
+    }
+  ],
+  "claims": [],
+  "nguoi_dien": "Claude (xem khung hình, chờ Dũng duyệt)",
+  "ngay_dien": "2026-12-11"
+}

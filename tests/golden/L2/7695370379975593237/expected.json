@@ -1,0 +1,148 @@
+{
+  "video_id": "7695370379975593237",
+  "schema_version": "j8a-v1",
+  "sample_role": "product_lookup",
+  "storyboard_source": "operator",
+  "do_dai_giay": 46.0,
+  "hook_type": "ket_qua_truoc",
+  "hook_dien_giai": "mở bằng cảnh tay gỡ kẹp và cạo lớp tuyết/băng phủ dày trên mặt lạnh",
+  "lo_san_pham_giay": 0.0,
+  "format": "demo_dung_thu",
+  "kieu_loi": null,
+  "cta_type": null,
+  "cta_giay": null,
+  "nhac_gia": null,
+  "nhac_khuyen_mai": null,
+  "chu_tren_man_hinh": false,
+  "nhac_mood": null,
+  "storyboard": [
+    {
+      "tu_giay": 0.0,
+      "den_giay": 4.0,
+      "loai_canh": "can",
+      "hanh_dong": "tay gỡ kẹp, cạo lớp tuyết phủ dày trên mặt lạnh",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 6.0,
+      "den_giay": 8.0,
+      "loai_canh": "can",
+      "hanh_dong": "mặt trước LED RGB; lật xem mặt lạnh phủ băng, cạo bằng vật nhỏ",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 10.0,
+      "den_giay": 18.0,
+      "loai_canh": "can",
+      "hanh_dong": "cầm xoay sản phẩm, cáp có màn hình hiện thông số, bấm nút",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 20.0,
+      "den_giay": null,
+      "loai_canh": "can",
+      "hanh_dong": "mặt lạnh phủ băng",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 22.0,
+      "den_giay": 26.0,
+      "loai_canh": "can",
+      "hanh_dong": "gắn sản phẩm vào điện thoại xám, ấn giữ",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 28.0,
+      "den_giay": 30.0,
+      "loai_canh": "can",
+      "hanh_dong": "mặt lạnh phủ băng, cắm cáp, điện thoại đặt cạnh",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 32.0,
+      "den_giay": 34.0,
+      "loai_canh": "can",
+      "hanh_dong": "tay mở và xoay hai kẹp trắng",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 36.0,
+      "den_giay": 40.0,
+      "loai_canh": "can",
+      "hanh_dong": "mở túi găng chơi game, bày phụ kiện",
+      "san_pham_hien": false,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 42.0,
+      "den_giay": 44.0,
+      "loai_canh": "can",
+      "hanh_dong": "gắn sản phẩm vào điện thoại, cắm cáp",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    }
+  ],
+  "kich_ban_dien_giai": [
+    {
+      "phan": "hook",
+      "tu_giay": 0.0,
+      "den_giay": 4.0,
+      "y_chinh": "cạo băng phủ trên mặt lạnh"
+    },
+    {
+      "phan": "body",
+      "tu_giay": 6.0,
+      "den_giay": 30.0,
+      "y_chinh": "xoay xem sản phẩm, cáp có màn hình, gắn vào điện thoại, băng phủ trở lại"
+    },
+    {
+      "phan": "proof",
+      "tu_giay": 20.0,
+      "den_giay": 30.0,
+      "y_chinh": "băng phủ dày là bằng chứng làm lạnh"
+    },
+    {
+      "phan": "cta",
+      "tu_giay": 32.0,
+      "den_giay": 46.0,
+      "y_chinh": "bày kẹp, găng, miếng đệm, gắn lại máy; không thấy tín hiệu CTA bằng hình"
+    }
+  ],
+  "claims": [],
+  "nguoi_dien": "Claude (xem khung hình, chờ Dũng duyệt)",
+  "ngay_dien": "2026-12-11"
+}

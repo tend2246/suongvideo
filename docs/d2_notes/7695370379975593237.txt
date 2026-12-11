@@ -1,0 +1,39 @@
+GHI CHÚ D2 – video 7695370379975593237
+Nguồn: Claude xem khung hình cách nhau 2 giây (11/12/2026) + dữ kiện FastMoss. Mốc giây là ước lượng ±2 giây.
+KHÔNG xác định được từ hình: lời thoại, nhạc, nhịp nhạc, kiểu chuyển cảnh, loại CTA nói bằng miệng → để null, Dũng nghe video và điền nếu muốn (chỉ các dòng có chữ "DŨNG ĐIỀN").
+Mô tả viết bằng lời diễn giải, không chép nguyên văn chữ trên màn hình.
+
+[DỮ KIỆN]
+- creator: review_phukiengaming_4.0 (Việt Liz review); do_dai_giay: 46; sản phẩm gắn: K50/K51/K52 (1737346155651237176)
+- storyboard_source: operator; sample_role: product_lookup
+
+=== MÔ TẢ ===
+hook_type: ket_qua_truoc
+hook_dien_giai: mở bằng cảnh tay gỡ kẹp và cạo lớp tuyết/băng phủ dày trên mặt lạnh
+lo_san_pham_giay: 0.0
+format: demo_dung_thu
+kieu_loi: null  (DŨNG ĐIỀN; không lộ mặt, chỉ thấy tay)
+cta_type: null  (DŨNG ĐIỀN)
+cta_giay: null
+nhac_gia: null  (DŨNG ĐIỀN)
+nhac_khuyen_mai: null  (DŨNG ĐIỀN)
+chu_tren_man_hinh: false
+nhac_mood: null
+
+Cảnh (từ_giây-đến_giây | loại cảnh | hành động | sản phẩm hiện? | chữ trên màn hình (ý) ; chuyển cảnh và nhịp nhạc = null):
+0-4 | can | tay gỡ kẹp, cạo lớp tuyết phủ dày trên mặt lạnh | co | không |
+6-8 | can | mặt trước LED RGB; lật xem mặt lạnh phủ băng, cạo bằng vật nhỏ | co | không |
+10-18 | can | cầm xoay sản phẩm, cáp có màn hình hiện thông số, bấm nút | co | không |
+20 | can | mặt lạnh phủ băng | co | không |
+22-26 | can | gắn sản phẩm vào điện thoại xám, ấn giữ | co | không |
+28-30 | can | mặt lạnh phủ băng, cắm cáp, điện thoại đặt cạnh | co | không |
+32-34 | can | tay mở và xoay hai kẹp trắng | co | không |
+36-40 | can | mở túi găng chơi game, bày phụ kiện | khong | không |
+42-44 | can | gắn sản phẩm vào điện thoại, cắm cáp | co | không |
+suốt video | | banner tên kênh cố định phía trên, không có chữ nội dung | | banner kênh |
+
+Kịch bản diễn giải:
+- hook (0-4): cạo băng phủ trên mặt lạnh
+- body (6-30): xoay xem sản phẩm, cáp có màn hình, gắn vào điện thoại, băng phủ trở lại
+- proof (20-30): băng phủ dày là bằng chứng làm lạnh
+- cta (32-46): bày kẹp, găng, miếng đệm, gắn lại máy; không thấy tín hiệu CTA bằng hình

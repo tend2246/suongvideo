@@ -1,0 +1,42 @@
+GHI CHÚ D2 – video 7703587829573635334
+Nguồn: Claude xem khung hình cách nhau 2 giây (11/12/2026) + dữ kiện FastMoss. Mốc giây là ước lượng ±2 giây.
+KHÔNG xác định được từ hình: lời thoại, nhạc, nhịp nhạc, kiểu chuyển cảnh, loại CTA nói bằng miệng → để null, Dũng nghe video và điền nếu muốn (chỉ các dòng có chữ "DŨNG ĐIỀN").
+Mô tả viết bằng lời diễn giải, không chép nguyên văn chữ trên màn hình.
+
+[DỮ KIỆN]
+- creator: thc.pk67 (THC Phụ Kiện); do_dai_giay: 49; sản phẩm gắn: K50/K51/K52 (1737346155651237176)
+- storyboard_source: operator; sample_role: product_lookup
+
+=== MÔ TẢ ===
+hook_type: thu_test
+hook_dien_giai: mở bằng cảnh nước bắn tung toé rồi úp mặt lạnh lên cốc nước và nhấc lên cùng khối nước đã đóng băng
+lo_san_pham_giay: 2.0
+format: demo_dung_thu
+kieu_loi: null  (DŨNG ĐIỀN; có người xuất hiện mặt ở giây 2)
+cta_type: null  (DŨNG ĐIỀN)
+cta_giay: null
+nhac_gia: null  (DŨNG ĐIỀN)
+nhac_khuyen_mai: null  (DŨNG ĐIỀN)
+chu_tren_man_hinh: true
+nhac_mood: null
+
+Cảnh (từ_giây-đến_giây | loại cảnh | hành động | sản phẩm hiện? | chữ trên màn hình (ý) ; chuyển cảnh và nhịp nhạc = null):
+0-2 | can | nước bắn tung toé trên nền kính/điện thoại | khong | không |
+2-4 | trung | người úp mặt lạnh lên cốc nước, nhìn camera | co | chữ phụ về giá thay đổi theo khuyến mãi shop |
+4 | can | gắn sản phẩm vào lưng điện thoại, cắm cáp, đèn RGB | co | chữ nhấn mạnh nhiệt độ âm |
+6 | can | nhấc cốc nước đã đóng băng dính vào mặt lạnh | co | không |
+8-10 | trung | gắn lên điện thoại; màn hình hiện game | co | không |
+12-18 | can | cận đèn RGB, cáp phát sáng xanh, cắm cáp | co | không |
+20-22 | trung | úp lên cốc nước lần hai, nhấc khối băng | co | không |
+24-26 | trung | gắn máy, chơi game cầm ngang | co | không |
+28-34 | can | dùng nhiệt kế hồng ngoại đo hai điện thoại: máy không gắn nóng hơn máy có gắn (khoảng 40 so với 33 độ) | co | số đo hiện trên nhiệt kế |
+36-38 | trung | gắn vào các điện thoại khác, bày hộp | co | không |
+40-44 | trung | bày phụ kiện (cáp, găng, kẹp, miếng đệm), cầm găng | co | không |
+46-48 | trung | cầm điện thoại đã gắn sản phẩm, hộp phía sau | co | không |
+suốt video | | dòng chữ cố định phía trên nói giá có thể đổi theo khuyến mãi của shop; watermark tên kênh | | chữ cố định |
+
+Kịch bản diễn giải:
+- hook (0-6): nước bắn, úp mặt lạnh lên cốc nước, nhấc khối nước đóng băng
+- body (6-26): gắn lên điện thoại, đèn RGB, cáp phát sáng, thử đóng băng lần hai, chơi game
+- proof (28-34): đo nhiệt độ hai điện thoại, máy có gắn mát hơn rõ
+- cta (36-48): bày hộp + phụ kiện đi kèm, cầm máy đã gắn; không thấy mũi tên hay chữ mua rõ ràng

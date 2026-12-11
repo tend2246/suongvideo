@@ -1,0 +1,39 @@
+GHI CHÚ D2 – video 7703522023783386388
+Nguồn: Claude xem khung hình cách nhau 2 giây (11/12/2026) + dữ kiện FastMoss. Mốc giây là ước lượng ±2 giây.
+KHÔNG xác định được từ hình: lời thoại, nhạc, nhịp nhạc, kiểu chuyển cảnh, loại CTA nói bằng miệng → để null, Dũng nghe video và điền nếu muốn (chỉ các dòng có chữ "DŨNG ĐIỀN").
+Mô tả viết bằng lời diễn giải, không chép nguyên văn chữ trên màn hình.
+
+[DỮ KIỆN]
+- creator: magikooshop (MagiKoo Review); do_dai_giay: 32; sản phẩm gắn: K50/K51/K52 (1737346155651237176)
+- storyboard_source: operator; sample_role: product_lookup
+
+=== MÔ TẢ ===
+hook_type: thu_test
+hook_dien_giai: mở bằng cảnh mặt lạnh vừa rời bề mặt ướt có đá vụn, sản phẩm đang chạy, đèn xanh sáng
+lo_san_pham_giay: 0.0
+format: demo_dung_thu
+kieu_loi: null  (DŨNG ĐIỀN; có người nhìn camera ở giây 4, 6, 16, 18, 24)
+cta_type: null  (DŨNG ĐIỀN)
+cta_giay: null
+nhac_gia: null  (DŨNG ĐIỀN)
+nhac_khuyen_mai: null  (DŨNG ĐIỀN)
+chu_tren_man_hinh: false
+nhac_mood: null
+
+Cảnh (từ_giây-đến_giây | loại cảnh | hành động | sản phẩm hiện? | chữ trên màn hình (ý) ; chuyển cảnh và nhịp nhạc = null):
+0-2 | can | mặt lạnh đang chạy trên mặt bàn ướt có đá vụn, rồi gắn lên điện thoại | co | không |
+4 | trung | người cười, giơ sản phẩm trước camera | co | không |
+6-10 | trung | úp mặt lạnh lên ly, nhấc khối đá dính vào mặt lạnh, giơ ra trước camera | co | không |
+12-14 | can | gắn sản phẩm lên điện thoại, xoay | co | không |
+16-18 | trung | người áo đỏ cầm điện thoại ngang, đèn RGB sáng, cắm cáp | co | không |
+20 | can | cắm cáp vào sản phẩm đã gắn | co | không |
+22 | can | mặt lạnh đóng băng thành khối trong suốt | co | không |
+24-26 | trung | úp lên ly lần nữa, nhấc khối đá ra trước camera | co | không |
+28-30 | can | cận sản phẩm gắn máy, đèn RGB, cắm cáp | co | không |
+suốt video | | không có chữ trên màn hình | | |
+
+Kịch bản diễn giải:
+- hook (0-4): mặt lạnh đang chạy trên bàn ướt, gắn lên điện thoại, người giơ sản phẩm
+- body (6-14): úp lên ly nước, nhấc khối đá dính, giơ ra
+- proof (16-26): chơi game, cắm cáp; làm đá lần hai
+- cta (28-32): cận sản phẩm gắn máy; không thấy tín hiệu CTA bằng hình

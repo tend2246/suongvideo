@@ -1,0 +1,181 @@
+{
+  "video_id": "7703587829573635334",
+  "schema_version": "j8a-v1",
+  "sample_role": "product_lookup",
+  "storyboard_source": "operator",
+  "do_dai_giay": 49.0,
+  "hook_type": "thu_test",
+  "hook_dien_giai": "mở bằng cảnh nước bắn tung toé rồi úp mặt lạnh lên cốc nước và nhấc lên cùng khối nước đã đóng băng",
+  "lo_san_pham_giay": 2.0,
+  "format": "demo_dung_thu",
+  "kieu_loi": null,
+  "cta_type": null,
+  "cta_giay": null,
+  "nhac_gia": null,
+  "nhac_khuyen_mai": null,
+  "chu_tren_man_hinh": true,
+  "nhac_mood": null,
+  "storyboard": [
+    {
+      "tu_giay": 0.0,
+      "den_giay": 2.0,
+      "loai_canh": "can",
+      "hanh_dong": "nước bắn tung toé trên nền kính/điện thoại",
+      "san_pham_hien": false,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 2.0,
+      "den_giay": 4.0,
+      "loai_canh": "trung",
+      "hanh_dong": "người úp mặt lạnh lên cốc nước, nhìn camera",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": "chữ phụ về giá thay đổi theo khuyến mãi shop",
+      "kieu_chu": "phu_de",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 4.0,
+      "den_giay": null,
+      "loai_canh": "can",
+      "hanh_dong": "gắn sản phẩm vào lưng điện thoại, cắm cáp, đèn RGB",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": "chữ nhấn mạnh nhiệt độ âm",
+      "kieu_chu": "nhan_manh",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 6.0,
+      "den_giay": null,
+      "loai_canh": "can",
+      "hanh_dong": "nhấc cốc nước đã đóng băng dính vào mặt lạnh",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 8.0,
+      "den_giay": 10.0,
+      "loai_canh": "trung",
+      "hanh_dong": "gắn lên điện thoại; màn hình hiện game",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 12.0,
+      "den_giay": 18.0,
+      "loai_canh": "can",
+      "hanh_dong": "cận đèn RGB, cáp phát sáng xanh, cắm cáp",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 20.0,
+      "den_giay": 22.0,
+      "loai_canh": "trung",
+      "hanh_dong": "úp lên cốc nước lần hai, nhấc khối băng",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 24.0,
+      "den_giay": 26.0,
+      "loai_canh": "trung",
+      "hanh_dong": "gắn máy, chơi game cầm ngang",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 28.0,
+      "den_giay": 34.0,
+      "loai_canh": "can",
+      "hanh_dong": "dùng nhiệt kế hồng ngoại đo hai điện thoại: máy không gắn nóng hơn máy có gắn (khoảng 40 so với 33 độ)",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": "số đo hiện trên nhiệt kế",
+      "kieu_chu": null,
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 36.0,
+      "den_giay": 38.0,
+      "loai_canh": "trung",
+      "hanh_dong": "gắn vào các điện thoại khác, bày hộp",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 40.0,
+      "den_giay": 44.0,
+      "loai_canh": "trung",
+      "hanh_dong": "bày phụ kiện (cáp, găng, kẹp, miếng đệm), cầm găng",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    },
+    {
+      "tu_giay": 46.0,
+      "den_giay": 48.0,
+      "loai_canh": "trung",
+      "hanh_dong": "cầm điện thoại đã gắn sản phẩm, hộp phía sau",
+      "san_pham_hien": true,
+      "chu_tren_man_hinh": null,
+      "kieu_chu": "khong",
+      "chuyen_canh": null,
+      "nhip_nhac": null
+    }
+  ],
+  "kich_ban_dien_giai": [
+    {
+      "phan": "hook",
+      "tu_giay": 0.0,
+      "den_giay": 6.0,
+      "y_chinh": "nước bắn, úp mặt lạnh lên cốc nước, nhấc khối nước đóng băng"
+    },
+    {
+      "phan": "body",
+      "tu_giay": 6.0,
+      "den_giay": 26.0,
+      "y_chinh": "gắn lên điện thoại, đèn RGB, cáp phát sáng, thử đóng băng lần hai, chơi game"
+    },
+    {
+      "phan": "proof",
+      "tu_giay": 28.0,
+      "den_giay": 34.0,
+      "y_chinh": "đo nhiệt độ hai điện thoại, máy có gắn mát hơn rõ"
+    },
+    {
+      "phan": "cta",
+      "tu_giay": 36.0,
+      "den_giay": 48.0,
+      "y_chinh": "bày hộp + phụ kiện đi kèm, cầm máy đã gắn; không thấy mũi tên hay chữ mua rõ ràng"
+    }
+  ],
+  "claims": [],
+  "nguoi_dien": "Claude (xem khung hình, chờ Dũng duyệt)",
+  "ngay_dien": "2026-12-11"
+}
