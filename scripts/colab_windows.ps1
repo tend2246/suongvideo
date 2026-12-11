@@ -1,4 +1,4 @@
-param(
+﻿param(
     [int]$Top = 100,
     [string]$Csv = "",
     [string]$Date = "",
@@ -80,7 +80,7 @@ function Ensure-DriveConnection {
             }
         }
         if (Get-Command rclone -ErrorAction SilentlyContinue) {
-            Write-Host "Mở rclone config — đặt tên remote là '$Remote', chọn Google Drive (drive), rồi đăng nhập trình duyệt." -ForegroundColor Cyan
+            Write-Host "Mở rclone config - đặt tên remote là '$Remote', chọn Google Drive (drive), rồi đăng nhập trình duyệt." -ForegroundColor Cyan
             rclone config
             $remotes = rclone listremotes 2>$null
             if ($remotes -contains "${Remote}:") {
@@ -95,7 +95,7 @@ Refresh-EnvPath
 
 Write-Host "== 1. Kiểm tra uv ==" -ForegroundColor Cyan
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-    Write-Host "Chưa có uv — đang cài tự động..."
+    Write-Host "Chưa có uv - đang cài tự động..."
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         winget install --id astral-sh.uv -e
     } else {

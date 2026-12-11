@@ -102,6 +102,11 @@ def test_prepare_bundle_handles_uploaded_folder_without_db(tmp_path: Path) -> No
         conn.close()
 
 
+def test_windows_ps1_has_utf8_bom() -> None:
+    raw = (ROOT / "scripts" / "colab_windows.ps1").read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbf"), "PowerShell 5.1 cần UTF-8 BOM cho tiếng Việt"
+
+
 def test_makefile_colab_push_and_models_config_parse() -> None:
     for cmd in (
         ["make", "-n", "colab-push"],
