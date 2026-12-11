@@ -234,3 +234,30 @@ def test_APPR_01_rejected_run_never_enters_queue(conn: sqlite3.Connection) -> No
     insert_run(conn, "V_FIRST", label="DANG")
     reject_run(conn, "V_FIRST", "dung", team_cfg())
     assert ready_for_queue(conn, "V_FIRST", t4="thuong") is False
+
+
+def test_APPR_01_blueprint_records_approver(conn: sqlite3.Connection) -> None:
+    approve_blueprint(conn, BP_ID, "dung", team_cfg())
+    row = conn.execute("SELECT blueprint_json FROM creative_blueprints WHERE blueprint_id = ?", (BP_ID,)).fetchone()
+    assert json.loads(row["blueprint_json"])["approved_by"] == "dung"
+
+
+def test_APPR_01_low_completeness_blocks_queue_until_approved(conn: sqlite3.Connection) -> None:
+    """Video không thuộc T4 đặc biệt nhưng cqi_completeness < 0,7 vẫn cần approved_by trước hàng chờ."""
+    insert_run(conn, "V_OLD", created_at="2026-12-09 10:00:00", label="DANG", approved_by="dung")
+    insert_run(conn, "V_LOW", created_at="2026-12-10 10:00:00", label="DANG")
+    from src.evaluation.j8b import persist_profile
+    from tests.t9_helpers import own_profile
+
+    p = own_profile()
+    persist_profile(conn, p)
+    conn.execute(
+        "INSERT INTO video_evals (eval_id, subject_type, genome_id, production_run_id, profile_id, profile_version, "
+        "profile_status, gates_json, scores_json, cqi_completeness, eval_label) "
+        "VALUES ('e1', 'own', 'g_V_LOW', 'run_V_LOW', ?, ?, ?, '{}', '{}', 0.5, 'DANG')",
+        (p.profile_id, p.version, p.status),
+    )
+    conn.commit()
+    assert ready_for_queue(conn, "V_LOW", t4="thuong", team_cfg=team_cfg(0)) is False
+    approve_run(conn, "V_LOW", "dung", team_cfg())
+    assert ready_for_queue(conn, "V_LOW", t4="thuong", team_cfg=team_cfg(0)) is True

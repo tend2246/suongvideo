@@ -95,7 +95,7 @@ def _check_reviewer(by: str, team_cfg: dict[str, Any]) -> str:
 
 
 def approve_blueprint(conn: sqlite3.Connection, blueprint_id: str, by: str, team_cfg: dict[str, Any]) -> None:
-    _check_reviewer(by, team_cfg)
+    who = _check_reviewer(by, team_cfg)
     row = conn.execute(
         "SELECT blueprint_json FROM creative_blueprints WHERE blueprint_id = ?", (blueprint_id,)
     ).fetchone()
@@ -103,6 +103,7 @@ def approve_blueprint(conn: sqlite3.Connection, blueprint_id: str, by: str, team
         raise ApprovalError(f"không có blueprint {blueprint_id}")
     data = json.loads(row["blueprint_json"])
     data["review_status"] = "approved"
+    data["approved_by"] = who
     conn.execute(
         "UPDATE creative_blueprints SET blueprint_json = ? WHERE blueprint_id = ?",
         (json.dumps(data, ensure_ascii=False), blueprint_id),
@@ -138,17 +139,22 @@ def ready_for_queue(
     row = conn.execute("SELECT * FROM production_runs WHERE variant_code = ?", (variant_code,)).fetchone()
     if row is None or row["review_status"] == "rejected":
         return False
-    reasons = ["t4_special"] if t4 == "dac_biet" else []
+    if team_cfg is None:
+        from src.production.review_cli import load_team
+
+        team_cfg = load_team()
+    reasons = list(
+        dict.fromkeys(stored_review_reasons(conn, variant_code) + (["t4_special"] if t4 == "dac_biet" else []))
+    )
     need = False
     for bp in _seed_blueprints(conn, row["genome_id"]) or [""]:
-        cfg = team_cfg or {"approval": {"random_sample_pct": 0}}
         need = need or bool(
-            review_requirement(conn, variant_code=variant_code, blueprint_id=bp, team_cfg=cfg, reasons=reasons)[
+            review_requirement(conn, variant_code=variant_code, blueprint_id=bp, team_cfg=team_cfg, reasons=reasons)[
                 "required"
             ]
         )
     approved_by = row["approved_by"]
-    if (need or t4 == "dac_biet") and not approved_by:
+    if (need or reasons) and not approved_by:
         return False
     return can_enter_publish_queue(row["pre_publish_label"] or "", t4=t4, reviewed_by=approved_by)
 

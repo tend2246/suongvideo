@@ -136,7 +136,7 @@ def make_video(
 
     verdict = guard()
     if verdict.blocked:
-        _set_run(conn, variant_code, render_status="blocked")
+        _set_run(conn, variant_code, pre_publish_label="HUY", render_status="blocked")
         detail = "; ".join(f"{v['gate']}: {v['detail']}" for v in verdict.violations) or "guard"
         return MakeResult("blocked", f"guard: {detail}")
 

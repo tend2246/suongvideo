@@ -92,6 +92,7 @@ class Blueprint(L5Output):
     paid_reference: bool = False
     exploration: bool = False
     review_status: Literal["pending", "approved", "rejected"] = "pending"  # duyệt 100% (16.6); S-021
+    approved_by: str | None = None  # người duyệt blueprint (16.6, APPR-01)
 
     @model_validator(mode="after")
     def _check(self) -> Blueprint:

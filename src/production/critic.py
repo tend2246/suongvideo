@@ -119,7 +119,8 @@ def grade_own_video(
                 if cid in known
             }
             technical = technical_score(out.visual_audio_alignment, out.naturalness_pacing, cfg)
-            weak = list(out.weak_slots)
+            valid_ids = {int(x.get("slot_id", -1)) for x in edit_plan.get("slots", [])}
+            weak = [w for w in out.weak_slots if not valid_ids or w in valid_ids]
             g7_suspect = out.g7_suspect
     if g7_suspect and verdicts.get("G-7") == "pass":
         verdicts["G-7"] = "suspect"
