@@ -22,15 +22,17 @@ Chọn **1 trong 2 cách** dưới đây để `make colab-download` / `make col
 
 ## Phần 2: Trên máy của bạn (hằng ngày)
 
-1. Đặt file CSV FastMoss hôm nay vào `data/input/YYYY-MM-DD/` (tạo nhanh bằng `make new-day`).
-2. Chạy:
-   ```bash
-   make colab-download 20
-   ```
-   Lệnh này tự động:
-   - Tải 20 video vào gói riêng `data/colab_bundles/<YYYY-MM-DD>/` (**không chạm `data/factory.db` chính**).
-   - Nén thành `data/colab_bundles/colab_<YYYY-MM-DD>.zip`.
-   - Tự đẩy file `.zip` lên thư mục **`suongvideo`** trên Google Drive (nếu đã cấu hình Cách A hoặc B; nếu chưa thì dùng `make colab-push` sau khi cài, hoặc upload thủ công).
+Chọn **1 trong 2 cách** đưa video ngày mới vào thư mục **`suongvideo`** trên Google Drive:
+
+- **Cách 1 — Kéo thả / tải folder trực tiếp lên Google Drive:**
+  Tạo thư mục theo ngày `suongvideo/2026-12-12/` trên Google Drive và upload toàn bộ các file `.mp4` vào đó (có thể giữ dạng `<video_id>/<video_id>.mp4` hoặc `<video_id>.mp4` phẳng, kèm `factory.db` nếu có hoặc **không cần `factory.db`**).
+- **Cách 2 — Đóng gói & tự đẩy bằng `make`:**
+  1. Đặt file CSV FastMoss hôm nay vào `data/input/YYYY-MM-DD/` (tạo nhanh bằng `make new-day`).
+  2. Chạy:
+     ```bash
+     make colab-download 20
+     ```
+     Lệnh này tải 20 video vào gói riêng `data/colab_bundles/<YYYY-MM-DD>/` (**không chạm `data/factory.db` chính**), nén thành `data/colab_bundles/colab_<YYYY-MM-DD>.zip`, và tự đẩy lên thư mục `suongvideo` trên Drive (nếu đã cấu hình Cách A hoặc B).
 
 ---
 
@@ -41,8 +43,8 @@ Chọn **1 trong 2 cách** dưới đây để `make colab-download` / `make col
 2. Chọn **Runtime → Change runtime type → T4 GPU**.
 3. Bấm **Runtime → Run all**. Notebook sẽ tự động:
    - Cài môi trường GPU qua [setup_colab.sh](../scripts/setup_colab.sh) và kéo **`qwen3.5:9b`** (`SVF_MODELS_CONFIG=configs/models.colab.yaml`).
-   - Mount Google Drive và **tự tìm `colab_YYYY-MM-DD.zip` ngày mới nhất** trong `MyDrive/suongvideo/`.
-   - Giải nén và chạy `make inspect` (`S1` PhoWhisper + `V3`/`L2` Qwen3.5 9B + dọn MP4 tạm).
+   - Mount Google Drive và **tự tìm thư mục ngày `YYYY-MM-DD/` hoặc file `colab_YYYY-MM-DD.zip` mới nhất** trong `MyDrive/suongvideo/` (copy sang `/content/colab_bundle/` để không bao giờ xóa file gốc trên Drive).
+   - Chạy `make inspect` (`S1` PhoWhisper + `V3`/`L2` Qwen3.5 9B, giữ nguyên file `.mp4`).
    - Hiển thị báo cáo inspect ngay trong notebook và lưu ngược lại vào Google Drive:
      - `MyDrive/suongvideo/inspected/<YYYY-MM-DD>/factory.db`
      - `MyDrive/suongvideo/inspected/<YYYY-MM-DD>/inspect_report.md`

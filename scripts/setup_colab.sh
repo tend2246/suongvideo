@@ -40,9 +40,9 @@ uv run --with huggingface_hub python scripts/download_models.py
 echo "== 5. Đồng bộ thư viện Python cho inspect"
 uv sync
 if ! ldconfig -p 2>/dev/null | grep -q "libcublas.so.12"; then
-  uv pip install faster-whisper nvidia-cublas-cu12 nvidia-cudnn-cu12
+  uv pip install --python .venv/bin/python faster-whisper nvidia-cublas-cu12 nvidia-cudnn-cu12
 else
-  uv pip install faster-whisper
+  uv pip install --python .venv/bin/python faster-whisper
 fi
 
 echo "== 6. Kiểm tra models check ($SVF_MODELS_CONFIG)"

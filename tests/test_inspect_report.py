@@ -151,6 +151,86 @@ def test_count_pending_detects_fetched_cache_dir(tmp_path: Path) -> None:
         conn.commit()
         assert count_pending(conn, cache_dir) == 1
         assert count_pending(conn, cache_dir, video_ids=["khong_ton_tai"]) == 0
+
+        conn.execute(
+            "INSERT INTO video_features (video_id, schema_version, sample_role, features_json) VALUES (?, ?, ?, ?)",
+            (vid, "j8a-v1", "product_lookup", "{}"),
+        )
+        conn.commit()
+        assert count_pending(conn, cache_dir) == 0
+        assert count_pending(conn, cache_dir, video_ids=[vid]) == 1
+    finally:
+        conn.close()
+
+
+def test_keep_files_preserves_mp4_on_success_and_error(tmp_path: Path) -> None:
+    from src.analysis.reference_analyzer import analyze_batch
+
+    db_path = tmp_path / "factory.db"
+    cache_dir = tmp_path / "reference_cache"
+    vid_ok = "7691614911352343815"
+    vid_err = "7710975887725825300"
+    for vid in (vid_ok, vid_err):
+        d = cache_dir / vid
+        d.mkdir(parents=True)
+        (d / f"{vid}.mp4").write_bytes(b"mp4")
+
+    class FakeTools:
+        def extract_audio(self, video: Path, out: Path) -> Path:
+            out.write_bytes(b"wav")
+            return out
+
+        def duration(self, video: Path) -> float:
+            return 10.0
+
+        def extract_frames(self, video: Path, out_dir: Path, max_frames: int) -> list[dict[str, object]]:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            f = out_dir / "0.jpg"
+            f.write_bytes(b"jpg")
+            return [{"scene_index": 0, "t": 0.0, "path": f, "n_scenes": 1}]
+
+        def phash(self, path: Path) -> str:
+            return "abcd"
+
+        def contact_sheets(self, paths: list[Path], max_img: int, max_side: int) -> list[Path]:
+            return [paths[0]]
+
+    class FakeGateway:
+        def transcribe(self, wav: Path, *, subject_ref: str) -> dict[str, object]:
+            if subject_ref == vid_err:
+                raise RuntimeError("boom")
+            return {"segments": [{"start": 0.0, "end": 1.0, "text": "xin chào"}]}
+
+        def json(self, task_id: str, schema: object, variables: dict[str, object], **kw: object) -> object:
+            from types import SimpleNamespace
+
+            return SimpleNamespace(
+                status="ok",
+                model_ref="fake",
+                output={"a5": 1, "a6": 1, "c2": 1, "scenes": [], "confidence": 0.9},
+            )
+
+    conn = open_db(db_path)
+    try:
+        for vid in (vid_ok, vid_err):
+            conn.execute(
+                "INSERT INTO discovered_videos (video_id, canonical_url, provider_name, download_status) "
+                "VALUES (?, ?, ?, ?)",
+                (vid, f"https://www.tiktok.com/@demo/video/{vid}", "manual_urls", "fetched"),
+            )
+        conn.commit()
+        res = analyze_batch(
+            conn,
+            FakeGateway(),  # type: ignore[arg-type]
+            FakeTools(),  # type: ignore[arg-type]
+            [vid_ok, vid_err],
+            cache_dir=cache_dir,
+            keep_files=True,
+        )
+        assert res["analyzed"] == [vid_ok]
+        assert res["deleted"] == []
+        assert (cache_dir / vid_ok / f"{vid_ok}.mp4").is_file()
+        assert (cache_dir / vid_err / f"{vid_err}.mp4").is_file()
     finally:
         conn.close()
 

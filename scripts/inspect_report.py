@@ -268,7 +268,7 @@ def render_markdown(items: list[dict[str, Any]], *, storyboard_dir: Path = DEFAU
 
 
 def count_pending(conn: sqlite3.Connection, cache_dir: Path, *, video_ids: list[str] | None = None) -> int:
-    """Đếm video `fetched` còn thư mục trong cache (khớp `pending_videos`)."""
+    """Đếm video `fetched` còn thư mục trong cache và chưa hoàn tất J8a (nếu không chỉ định `video_ids`)."""
     if not _has_table(conn, "discovered_videos"):
         return 0
     if video_ids:
@@ -276,6 +276,12 @@ def count_pending(conn: sqlite3.Connection, cache_dir: Path, *, video_ids: list[
         rows = conn.execute(
             f"SELECT video_id FROM discovered_videos WHERE download_status = 'fetched' AND video_id IN ({placeholders})",
             video_ids,
+        ).fetchall()
+    elif _has_table(conn, "video_features"):
+        rows = conn.execute(
+            "SELECT video_id FROM discovered_videos "
+            "WHERE download_status = 'fetched' "
+            "  AND video_id NOT IN (SELECT DISTINCT video_id FROM video_features)"
         ).fetchall()
     else:
         rows = conn.execute("SELECT video_id FROM discovered_videos WHERE download_status = 'fetched'").fetchall()

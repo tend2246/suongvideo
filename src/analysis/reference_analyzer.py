@@ -78,6 +78,7 @@ def analyze_batch(
     cache_dir: Path,
     cfg: dict[str, Any] | None = None,
     after_analysis: Callable[[str], Any] | None = None,
+    keep_files: bool = False,
 ) -> dict[str, Any]:
     """`after_analysis(video_id)`: J8a (L2) cho cả lô, chạy trước khi xóa file (mục 5.3 quy tắc 6, 11.9)."""
     cfg = cfg if cfg is not None else fetcher_cfg()
@@ -169,14 +170,15 @@ def analyze_batch(
             except Exception as exc:
                 errors[vid] = f"L2: {type(exc).__name__}: {exc}"
 
-    # Phân tích xong (Pass 2, Pass 3, J8a) → xóa ngay file video, audio, khung hình (mục 5.3 quy tắc 6)
+    # Phân tích xong (Pass 2, Pass 3, J8a) → xóa file nếu không bật keep_files (mục 5.3 quy tắc 6)
     deleted: list[str] = []
-    for vid, w in work.items():
-        if remove_cache(w["folder"]):
-            _mark_deleted(conn, vid)
-            deleted.append(vid)
-        else:
-            errors[vid] = "không xóa được thư mục cache; chạy lại `reference purge`"
+    if not keep_files:
+        for vid, w in work.items():
+            if remove_cache(w["folder"]):
+                _mark_deleted(conn, vid)
+                deleted.append(vid)
+            else:
+                errors[vid] = "không xóa được thư mục cache; chạy lại `reference purge`"
     return {"analyzed": list(work), "errors": errors, "deleted": deleted, "j8a": j8a}
 
 

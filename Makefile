@@ -81,7 +81,7 @@ help: ## Hiển thị hướng dẫn các lệnh Make
 	@echo "  make colab-push            Đẩy gói $(COLAB_ZIP) mới nhất lên thư mục Google Drive '$(DRIVE_DIR)'"
 	@echo "  make list                  Liệt kê 20 file MP4 tải về mới nhất"
 	@echo "  make inspect-plan          Xem kế hoạch inspect (S1 -> V3 -> L2, không chạy model, không xóa MP4)"
-	@echo "  make inspect               Phân tích nội dung video đã tải (S1 -> V3 -> L2 -> xóa MP4) và xuất báo cáo"
+	@echo "  make inspect               Phân tích nội dung video đã tải (S1 -> V3 -> L2, giữ nguyên MP4) và xuất báo cáo"
 	@echo "  make inspect-report        Xem lại báo cáo nội dung đã inspect từ $(DB)"
 	@echo ""
 	@echo "Tùy chọn thêm (truyền cuối lệnh):"
@@ -140,9 +140,10 @@ inspect-plan: ## Xem kế hoạch inspect (không chạy model, không xóa file
 		--db "$(DB)" \
 		$(if $(PRODUCT),--product "$(PRODUCT)",) \
 		$(if $(VIDEO_ID),--video-id "$(VIDEO_ID)",) \
-		$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",)
+		$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",) \
+		--keep-files
 
-inspect: ## Inspect nội dung video đã tải (S1 -> V3 -> L2) và xuất báo cáo ra data/inspect_reports/
+inspect: ## Inspect nội dung video đã tải (S1 -> V3 -> L2, giữ nguyên file MP4) và xuất báo cáo ra data/inspect_reports/
 	@PENDING=$$(python3 scripts/inspect_report.py --db "$(DB)" \
 		$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",) \
 		$(if $(VIDEO_ID),--video-id "$(VIDEO_ID)",) \
@@ -166,7 +167,7 @@ inspect: ## Inspect nội dung video đã tải (S1 -> V3 -> L2) và xuất báo
 			$(if $(PRODUCT),--product "$(PRODUCT)",) \
 			$(if $(VIDEO_ID),--video-id "$(VIDEO_ID)",) \
 			$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",) \
-			--live --allow-trial; \
+			--live --allow-trial --keep-files; \
 	else \
 		echo "[inspect] Không có video mới chờ phân tích trong cache; xuất báo cáo từ $(DB)."; \
 	fi

@@ -67,7 +67,39 @@ def test_colab_notebook_is_valid_nbformat() -> None:
     joined = "\n".join("".join(c["source"]) for c in data["cells"])
     assert "configs/models.colab.yaml" in joined
     assert "/content/drive/MyDrive/suongvideo" in joined
+    assert "prepare_colab_bundle.py" in joined
     assert "make" in joined and "inspect" in joined
+
+
+def test_prepare_bundle_handles_uploaded_folder_without_db(tmp_path: Path) -> None:
+    from prepare_colab_bundle import prepare_bundle
+    from src.core.db import open_db
+
+    drive = tmp_path / "drive" / "suongvideo"
+    old_day = drive / "2026-12-10"
+    new_day = drive / "2026-12-12"
+    (old_day / "7691607546951421191").mkdir(parents=True)
+    (old_day / "7691607546951421191" / "7691607546951421191.mp4").write_bytes(b"old")
+    (drive / "inspected" / "2026-12-13").mkdir(parents=True)  # bỏ qua thư mục kết quả
+    new_day.mkdir(parents=True)
+    (new_day / "7691614911352343815.mp4").write_bytes(b"mp4data")
+
+    work = tmp_path / "work"
+    info = prepare_bundle(drive, work)
+    assert info["date"] == "2026-12-12"
+    assert info["source_kind"] == "folder"
+    assert info["video_count"] == 1
+    assert (Path(str(info["cache_dir"])) / "7691614911352343815" / "7691614911352343815.mp4").is_file()
+
+    conn = open_db(str(info["db_path"]))
+    try:
+        row = conn.execute(
+            "SELECT download_status FROM discovered_videos WHERE video_id = ?",
+            ("7691614911352343815",),
+        ).fetchone()
+        assert row is not None and row["download_status"] == "fetched"
+    finally:
+        conn.close()
 
 
 def test_makefile_colab_push_and_models_config_parse() -> None:

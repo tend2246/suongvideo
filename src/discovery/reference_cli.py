@@ -48,6 +48,7 @@ def add_parser(sub: Any) -> None:
     a.add_argument("--video-id", action="append", default=None)
     a.add_argument("--live", action="store_true", help="chạy model local thật qua Model Gateway")
     a.add_argument("--allow-trial", action="store_true", help="cho phép model đang ở trạng thái trial (G30)")
+    a.add_argument("--keep-files", action="store_true", help="giữ nguyên file video trong cache, không xóa sau phân tích")
 
     pg = ss.add_parser("purge", help="xóa mọi file còn sót trong data/reference_cache/")
     common(pg)
@@ -114,7 +115,11 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     cache = _cache(args, cfg)
     conn = open_db(args.db)
     try:
+        keep_files = bool(getattr(args, "keep_files", False))
         ids = args.video_id or pending_videos(conn, cache)
+        if keep_files and not args.video_id:
+            done_ids = {r[0] for r in conn.execute("SELECT DISTINCT video_id FROM video_features").fetchall()}
+            ids = [v for v in ids if v not in done_ids]
         if args.product:
             ids = [
                 v
@@ -130,7 +135,8 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                     or "[]"
                 )
             ]
-        print(f"{len(ids)} video chờ phân tích: S1 cả lô → V3 cả lô → L2 (J8a) cả lô → xóa file.")
+        tail = " (giữ nguyên file MP4)." if keep_files else " → xóa file."
+        print(f"{len(ids)} video chờ phân tích: S1 cả lô → V3 cả lô → L2 (J8a) cả lô{tail}")
         for vid in ids:
             print(f"  {vid}")
         if not args.live:
@@ -156,19 +162,27 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         res: dict[str, Any] = {"analyzed": [], "deleted": [], "errors": {}, "j8a": {}}
         try:
             res = analyze_batch(
-                conn, gw, FfmpegMediaTools(cfg["analysis"]), ids, cache_dir=cache, cfg=cfg, after_analysis=j8a
+                conn,
+                gw,
+                FfmpegMediaTools(cfg["analysis"]),
+                ids,
+                cache_dir=cache,
+                cfg=cfg,
+                after_analysis=j8a,
+                keep_files=keep_files,
             )
         finally:
-            # video đã tải nhưng phân tích lỗi → failed: đi đường storyboard người vận hành (mục 7.3), tải lại được
-            for vid in res["errors"]:
-                conn.execute(
-                    "UPDATE discovered_videos SET download_status = 'failed' "
-                    "WHERE video_id = ? AND download_status = 'fetched'",
-                    (vid,),
-                )
-            conn.commit()
-            left = purge(conn, cache)  # cuối mỗi lô (mục 5.3 quy tắc 6), kể cả khi lỗi giữa chừng
-            print(f"Purge cuối lô: xóa {len(left)} thư mục còn sót.")
+            if not keep_files:
+                # video đã tải nhưng phân tích lỗi → failed: đi đường storyboard người vận hành (mục 7.3), tải lại được
+                for vid in res["errors"]:
+                    conn.execute(
+                        "UPDATE discovered_videos SET download_status = 'failed' "
+                        "WHERE video_id = ? AND download_status = 'fetched'",
+                        (vid,),
+                    )
+                conn.commit()
+                left = purge(conn, cache)  # cuối mỗi lô (mục 5.3 quy tắc 6), kể cả khi lỗi giữa chừng
+                print(f"Purge cuối lô: xóa {len(left)} thư mục còn sót.")
         print(f"Đã phân tích {len(res['analyzed'])}, đã xóa {len(res['deleted'])}.")
         for vid, out in res["j8a"].items():
             print(f"  J8a {vid}: {out['status']}" + (f", {len(out['flags'])} trường cần duyệt" if out["flags"] else ""))
