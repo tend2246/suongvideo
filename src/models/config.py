@@ -6,6 +6,7 @@ Tên trường và luật kiểm chép nguyên từ đặc tả; chỉ đổi c�
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any, Literal, Self
 
@@ -102,12 +103,19 @@ class ModelResult(BaseModel):
     status: Literal["ok", "repaired", "failed", "context_overflow", "timeout"]
 
 
-def load_models_config(path: str | Path | dict[str, Any] = DEFAULT_MODELS_YAML) -> ModelsConfig:
+def resolve_models_yaml(path: str | Path | None = None) -> Path:
+    """Ưu tiên đường dẫn truyền vào, sau đó `SVF_MODELS_CONFIG`, mặc định `configs/models.yaml`."""
+    raw = path if path is not None else (os.environ.get("SVF_MODELS_CONFIG") or DEFAULT_MODELS_YAML)
+    p = Path(raw)
+    if not p.is_absolute() and not p.exists():
+        p = REPO_ROOT / p
+    return p
+
+
+def load_models_config(path: str | Path | dict[str, Any] | None = None) -> ModelsConfig:
     """Đọc và kiểm `models.yaml` (hoặc dict cùng cấu trúc). Đường dẫn tương đối tính theo gốc repo."""
     if isinstance(path, dict):
         return ModelsConfig.model_validate(path)
-    p = Path(path)
-    if not p.is_absolute() and not p.exists():
-        p = REPO_ROOT / p
+    p = resolve_models_yaml(path)
     data = yaml.safe_load(p.read_text(encoding="utf-8"))
     return ModelsConfig.model_validate(data)

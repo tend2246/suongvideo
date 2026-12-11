@@ -110,6 +110,8 @@ def test_makefile_accepts_positional_and_named_args() -> None:
         ["make", "help"],
         ["make", "-n", "download", "20"],
         ["make", "-n", "preview", "5"],
+        ["make", "-n", "colab-download", "20"],
+        ["make", "-n", "colab-pack"],
         ["make", "-n", "download", "N=15"],
     ):
         res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)

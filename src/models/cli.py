@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from src.core.db import DEFAULT_DB_PATH, open_db
-from src.models.config import DEFAULT_MODELS_YAML, REPO_ROOT, ModelsConfig, load_models_config
+from src.models.config import REPO_ROOT, ModelsConfig, load_models_config, resolve_models_yaml
 from src.models.gateway import ModelGateway
 from src.models.providers.ollama import OllamaProvider
 from src.models.qualify import QualifyError, approve, run_qualification
@@ -43,7 +43,7 @@ FAKE_MODEL_KEY = "fake_text"
 
 def add_parser(sub: Any) -> None:
     p = sub.add_parser("models", help="Model Gateway: liệt kê, kiểm, thử, đo, kiểm định, duyệt (mục 11.9, 11.10)")
-    p.add_argument("--config", default=str(DEFAULT_MODELS_YAML), help="đường dẫn models.yaml")
+    p.add_argument("--config", default=None, help="đường dẫn models.yaml (mặc định SVF_MODELS_CONFIG hoặc configs/models.yaml)")
     p.add_argument("--db", default=str(DEFAULT_DB_PATH), help="đường dẫn factory.db")
     ms = p.add_subparsers(dest="models_cmd", required=True)
 
@@ -244,6 +244,6 @@ def cmd_qualify(args: argparse.Namespace, config: ModelsConfig, conn: sqlite3.Co
 
 
 def cmd_approve(args: argparse.Namespace, config: ModelsConfig, conn: sqlite3.Connection) -> int:
-    approve(conn, config, Path(args.config), args.task, args.model, args.by)
+    approve(conn, config, resolve_models_yaml(args.config), args.task, args.model, args.by)
     print(f"Đã duyệt {args.task}/{args.model} bởi {args.by}; tác vụ chuyển qualified.")
     return 0

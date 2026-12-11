@@ -13,10 +13,18 @@ CACHE_DIR ?=
 DB ?= data/factory.db
 VIDEO_ID ?=
 LIMIT ?= 20
+DRIVE_REMOTE ?= gdrive
+DRIVE_DIR ?= suongvideo
+DRIVE_MOUNT ?=
+MODELS_CONFIG ?=
 
-# Hỗ trợ cú pháp ngắn `make download 20` hoặc `make preview 20` (ngoài `make download N=20`).
+ifneq ($(strip $(MODELS_CONFIG)),)
+  export SVF_MODELS_CONFIG := $(MODELS_CONFIG)
+endif
+
+# Hỗ trợ cú pháp ngắn `make download 20`, `make preview 20`, `make colab-download 20`.
 POS_TARGET := $(firstword $(MAKECMDGOALS))
-ifneq ($(filter download preview,$(POS_TARGET)),)
+ifneq ($(filter download preview colab-download,$(POS_TARGET)),)
   POS_ARGS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
   ifneq ($(wordlist 2,2,$(POS_ARGS)),)
     $(error Chỉ truyền tối đa 1 số lượng sau '$(POS_TARGET)', ví dụ: make $(POS_TARGET) 20)
@@ -30,6 +38,8 @@ endif
 
 TOP := $(or $(strip $(POS_N)),$(strip $(N)),10)
 TODAY := $(or $(strip $(DATE)),$(shell date +%F))
+COLAB_DIR := data/colab_bundles/$(TODAY)
+COLAB_ZIP := data/colab_bundles/colab_$(TODAY).zip
 
 define run_fetch
 	@[[ "$(TOP)" =~ ^[1-9][0-9]*$$ ]] || { echo "Lỗi: số lượng phải là số nguyên dương (ví dụ: make $(1) 20)" >&2; exit 2; }
@@ -46,18 +56,18 @@ define run_fetch
 	else \
 		CSV_PATH="$$(python3 scripts/latest_fastmoss_csv.py $(if $(DATE),--date "$(DATE)",))"; \
 	fi; \
-	echo "Chạy reference fetch: CSV=$$CSV_PATH | --top $(TOP) | downloader=$(DOWNLOADER)$(if $(2), | LIVE,)"; \
+	echo "Chạy reference fetch: CSV=$$CSV_PATH | --top $(TOP) | db=$(3)$(if $(4), | cache=$(4),) | downloader=$(DOWNLOADER)$(if $(2), | LIVE,)"; \
 	uv run --extra "$$EXTRA" python -X utf8 -m src.orchestrator reference fetch \
-		--db "$(DB)" \
+		--db "$(3)" \
 		--input-csv "$$CSV_PATH" \
 		--top "$(TOP)" \
 		--downloader "$(DOWNLOADER)" \
 		$(if $(PRODUCT),--product "$(PRODUCT)",) \
-		$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",) \
+		$(if $(4),--cache-dir "$(4)",) \
 		$(2)
 endef
 
-.PHONY: help new-day latest preview download list inspect inspect-plan inspect-report
+.PHONY: help new-day latest preview download colab-download colab-pack colab-push list inspect inspect-plan inspect-report
 
 help: ## Hiển thị hướng dẫn các lệnh Make
 	@echo "Lệnh tải & inspect video tham khảo hằng ngày:"
@@ -66,6 +76,9 @@ help: ## Hiển thị hướng dẫn các lệnh Make
 	@echo "  make latest                Xem thư mục ngày mới nhất và file CSV được chọn"
 	@echo "  make preview [n]           Xem trước n video sẽ tải từ ngày mới nhất (mặc định 10, không tải)"
 	@echo "  make download [n]          Tải thật n video từ ngày mới nhất (mặc định 10)"
+	@echo "  make colab-download [n]    Tải n video vào gói riêng $(COLAB_DIR) + nén $(COLAB_ZIP) + tự đẩy Drive nếu có"
+	@echo "  make colab-pack            Đóng gói dữ liệu đã tải thành $(COLAB_ZIP) để đưa lên Colab"
+	@echo "  make colab-push            Đẩy gói $(COLAB_ZIP) mới nhất lên thư mục Google Drive '$(DRIVE_DIR)'"
 	@echo "  make list                  Liệt kê 20 file MP4 tải về mới nhất"
 	@echo "  make inspect-plan          Xem kế hoạch inspect (S1 -> V3 -> L2, không chạy model, không xóa MP4)"
 	@echo "  make inspect               Phân tích nội dung video đã tải (S1 -> V3 -> L2 -> xóa MP4) và xuất báo cáo"
@@ -80,6 +93,9 @@ help: ## Hiển thị hướng dẫn các lệnh Make
 	@echo "  DOWNLOADER=yt-dlp          Đổi bộ tải (mặc định: videodl)"
 	@echo "  CACHE_DIR=path/to/dir      Đổi thư mục lưu video"
 	@echo "  DB=path/to/factory.db      Đổi file SQLite (mặc định: data/factory.db)"
+	@echo "  MODELS_CONFIG=configs/models.colab.yaml  Đổi cấu hình model (mặc định: configs/models.yaml)"
+	@echo "  DRIVE_DIR=suongvideo       Tên thư mục trên Google Drive"
+	@echo "  DRIVE_REMOTE=gdrive        Tên remote rclone (hoặc dùng DRIVE_MOUNT='/mnt/g/My Drive')"
 
 new-day: ## Tạo thư mục ngày hôm nay trong data/input/YYYY-MM-DD/
 	@mkdir -p "data/input/$(TODAY)"
@@ -90,10 +106,27 @@ latest: ## Xem thư mục ngày mới nhất và file CSV được chọn
 	@python3 scripts/latest_fastmoss_csv.py $(if $(DATE),--date "$(DATE)",)
 
 preview: ## Xem trước n video sẽ tải từ thư mục ngày mới nhất (dry-run)
-	$(call run_fetch,preview,)
+	$(call run_fetch,preview,,$(DB),$(CACHE_DIR))
 
 download: ## Tải thật n video từ thư mục ngày mới nhất
-	$(call run_fetch,download,--live)
+	$(call run_fetch,download,--live,$(DB),$(CACHE_DIR))
+
+colab-download: ## Tải n video vào gói riêng (không đụng data/factory.db), nén ZIP và tự đẩy Drive nếu có
+	$(call run_fetch,colab-download,--live,$(COLAB_DIR)/factory.db,$(COLAB_DIR)/cache)
+	@python3 -c "import shutil; out = shutil.make_archive('data/colab_bundles/colab_$(TODAY)', 'zip', '$(COLAB_DIR)'); print('Đã đóng gói Colab:', out)"
+	@python3 scripts/push_to_drive.py --zip "$(COLAB_ZIP)" --drive-dir "$(DRIVE_DIR)" --remote "$(DRIVE_REMOTE)" $(if $(DRIVE_MOUNT),--mount "$(DRIVE_MOUNT)",) --optional
+
+colab-pack: ## Đóng gói cache + DB thành ZIP để đưa lên Google Colab
+	@if [ -d "$(COLAB_DIR)/cache" ] && [ -f "$(COLAB_DIR)/factory.db" ]; then \
+		python3 -c "import shutil; out = shutil.make_archive('data/colab_bundles/colab_$(TODAY)', 'zip', '$(COLAB_DIR)'); print('Đã đóng gói Colab:', out)"; \
+	elif [ -d "$(or $(strip $(CACHE_DIR)),data/reference_cache)" ] && [ -f "$(DB)" ]; then \
+		python3 -c "import shutil, pathlib; d = pathlib.Path('$(COLAB_DIR)'); d.mkdir(parents=True, exist_ok=True); c = d / 'cache'; shutil.rmtree(c, ignore_errors=True); shutil.copytree('$(or $(strip $(CACHE_DIR)),data/reference_cache)', c); shutil.copy2('$(DB)', d / 'factory.db'); out = shutil.make_archive('data/colab_bundles/colab_$(TODAY)', 'zip', d); print('Đã đóng gói Colab:', out)"; \
+	else \
+		echo "Chưa có cache và DB để đóng gói. Hãy chạy 'make colab-download 20' trước." >&2; exit 2; \
+	fi
+
+colab-push: ## Đẩy gói colab_YYYY-MM-DD.zip mới nhất lên thư mục Google Drive 'suongvideo'
+	@python3 scripts/push_to_drive.py $(if $(DATE),--date "$(DATE)",) --drive-dir "$(DRIVE_DIR)" --remote "$(DRIVE_REMOTE)" $(if $(DRIVE_MOUNT),--mount "$(DRIVE_MOUNT)",)
 
 list: ## Liệt kê 20 file MP4 tải về mới nhất
 	@if [ -d "data/reference_cache" ]; then \
