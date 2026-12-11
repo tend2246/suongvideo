@@ -5,6 +5,7 @@ fx:
   factor_vnd_per_usd: 27068       # usd_vnd × (1 + card_fee_pct/100)
 
 cost_cap_vnd_per_video: 5000      # trần kiểm trước khi render (Y4)
+cost_deviation_warn_pct: 30       # chi phí thật lệch ước tính quá mức này → cảnh báo cập nhật đơn giá (mục 22.11)
 degrade_order:                    # thứ tự hạ bậc khi vượt trần (mục 22.13)
   - reduce_new_images             # dùng lại thư viện ảnh của sản phẩm
   - drop_ai_video_hook

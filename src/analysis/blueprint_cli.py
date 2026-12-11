@@ -17,6 +17,10 @@ def add_parser(sub: Any) -> None:
     b.add_argument("--db", default=str(DEFAULT_DB_PATH))
     b.add_argument("--live", action="store_true", help="gọi L5 và E1 thật qua Model Gateway")
     b.add_argument("--allow-trial", action="store_true")
+    a = ss.add_parser("approve", help="Duyệt blueprint (100%, mục 16.6)")
+    a.add_argument("--blueprint-id", required=True)
+    a.add_argument("--by", required=True, help="id hoặc tên người duyệt (vai reviewer trong configs/team.yaml)")
+    a.add_argument("--db", default=str(DEFAULT_DB_PATH))
 
 
 def _candidates(conn: Any, only: str | None) -> list[tuple[str, bool]]:
@@ -64,5 +68,22 @@ def cmd_build(args: argparse.Namespace) -> int:
         conn.close()
 
 
+def cmd_approve(args: argparse.Namespace) -> int:
+    from src.production.approval import ApprovalError, approve_blueprint
+    from src.production.review_cli import load_team
+
+    conn = open_db(args.db)
+    try:
+        try:
+            approve_blueprint(conn, args.blueprint_id, args.by, load_team())
+        except ApprovalError as exc:
+            print(f"Dừng: {exc}")
+            return 2
+        print(f"Đã duyệt blueprint {args.blueprint_id}")
+        return 0
+    finally:
+        conn.close()
+
+
 def run(args: argparse.Namespace) -> int:
-    return {"build": cmd_build}[args.blueprint_cmd](args)
+    return {"build": cmd_build, "approve": cmd_approve}[args.blueprint_cmd](args)

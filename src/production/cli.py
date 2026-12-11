@@ -21,6 +21,9 @@ def add_parser(sub: Any) -> None:
     r.add_argument("--live", action="store_true", help="TTS Google Chirp 3: HD và ASR thật (cần voice_id và khóa)")
     r.add_argument("--allow-trial", action="store_true")
     r.add_argument("--include-review", action="store_true", help="cho phép clip đang chờ duyệt chất lượng")
+    from src.production import make_cli
+
+    make_cli.add_args(ss)
 
 
 def cmd_render(args: argparse.Namespace) -> int:
@@ -109,4 +112,8 @@ def cmd_render(args: argparse.Namespace) -> int:
 
 
 def run(args: argparse.Namespace) -> int:
+    if args.production_cmd in ("plan", "make"):
+        from src.production import make_cli
+
+        return make_cli.run(args)
     return {"render": cmd_render}[args.production_cmd](args)

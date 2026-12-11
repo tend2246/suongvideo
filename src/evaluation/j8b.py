@@ -235,16 +235,46 @@ def grade_scraped_video(
     return ev
 
 
+def load_profile(conn: sqlite3.Connection, profile_id: str, version: str) -> EvalProfile | None:
+    """Dựng lại EvalProfile từ bảng eval_profiles (None nếu chưa có)."""
+    row = conn.execute(
+        "SELECT * FROM eval_profiles WHERE profile_id = ? AND version = ?", (profile_id, version)
+    ).fetchone()
+    if row is None:
+        return None
+    return EvalProfile.model_validate(
+        {
+            "profile_id": row["profile_id"],
+            "category_id": row["category_id"],
+            "preset": row["preset"],
+            "version": row["version"],
+            "status": row["status"],
+            "axes": json.loads(row["axes_json"]),
+            "alpha": row["alpha"],
+            "cqi_threshold": row["cqi_threshold"],
+            "asl_percentiles": json.loads(row["asl_percentiles_json"] or "{}"),
+            "gates": json.loads(row["gates_json"])["gates"],
+            "gate_refs": json.loads(row["gates_json"]).get("refs") or {},
+            "criteria": json.loads(row["criteria_json"]),
+            "deductions": json.loads(row["deductions_json"]),
+            "calibration": json.loads(row["calibration_json"] or "{}"),
+        }
+    )
+
+
 def _insert_eval(conn: sqlite3.Connection, ev: VideoEval, g7_review: bool) -> None:
     conn.execute(
-        "INSERT INTO video_evals (eval_id, subject_type, video_id, profile_id, profile_version, profile_status, "
+        "INSERT INTO video_evals (eval_id, subject_type, video_id, genome_id, production_run_id, profile_id, "
+        "profile_version, profile_status, "
         "gates_json, gates_failed_json, scores_json, score_a, score_c, deductions_json, cqi, cqi_completeness, "
         "cqi_advisory, non_content_cause, trend_score, trend_pct, eval_label, paid_reference, reviewed_by) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             ev.eval_id,
             ev.subject_type,
             ev.video_id,
+            ev.genome_id,
+            ev.production_run_id,
             ev.profile_id,
             ev.profile_version,
             ev.profile_status,
