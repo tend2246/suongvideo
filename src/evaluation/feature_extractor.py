@@ -238,6 +238,7 @@ def extract_features(
     if res.status not in OK_STATUSES or res.output is None:
         return {"status": "failed", "features": None, "flags": [], "error": res.status}
     raw = res.output.get("features") if isinstance(res.output, dict) else None
+    eval_block = res.output.get("eval") if isinstance(res.output, dict) else None  # khối J8b, cho `pipeline run`
     features, _ = _finalize(
         dict(raw or {}),
         inputs,
@@ -253,4 +254,4 @@ def extract_features(
         features["confidence"] = None if conf is None else min(float(conf), cap)  # thiếu thì giữ null
         return {"status": "waiting_operator", "features": features, "flags": features["review_flags"]}
     _save(conn, features, model_ref=res.model_ref)
-    return {"status": "done", "features": features, "flags": features["review_flags"]}
+    return {"status": "done", "features": features, "flags": features["review_flags"], "eval": eval_block}

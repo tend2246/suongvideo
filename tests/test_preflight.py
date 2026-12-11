@@ -179,3 +179,32 @@ def test_PIPE_A_01_preflight_reports_all_violations(env: Env) -> None:
     env.conn.commit()
     res = env.run(label="HUY")
     assert res["status"] == "block" and len(res["violations"]) >= 2
+
+
+def _zero_duration_plan() -> dict[str, Any]:
+    """Edit plan chạy sớm trước TTS: chưa có thời lượng thoại nên mọi slot có thời lượng 0."""
+    plan = edit_plan_dict(SPECS)
+    for d in plan["slot_details"]:
+        d["audio_duration_sec"] = 0.0
+        d.pop("slot_duration_sec", None)
+    return plan
+
+
+def test_PIPE_A_01_preflight_before_tts_zero_duration_is_warning_not_violation(env: Env) -> None:
+    """T12 (S-023): chạy sớm trước TTS, tổng thời lượng slot = 0 và campaign.duration_sec.min = 15 → chỉ cảnh báo,
+    không báo vi phạm thời lượng (kiểm lại ở lượt sau khi có audio)."""
+    cfg = prod_cfg()
+    cfg["campaign"]["duration_sec"] = {"min": 15.0, "max": 60.0}
+    res = env.run(_zero_duration_plan(), cfg=cfg, voice_path=None)
+    assert not any("thời lượng" in v for v in res["violations"]), res
+    assert res["status"] == "pass", res
+    assert any("thời lượng" in w for w in res["warnings"])
+
+
+def test_PIPE_A_01_preflight_real_duration_below_min_still_violates(env: Env) -> None:
+    """Có thời lượng thật (3 slot × 1,5 s = 4,5 s) < min 15 s → vẫn là vi phạm."""
+    cfg = prod_cfg()
+    cfg["campaign"]["duration_sec"] = {"min": 15.0, "max": 60.0}
+    res = env.run(cfg=cfg)
+    assert res["status"] == "block"
+    assert any("ngắn hơn tối thiểu" in v for v in res["violations"]), res

@@ -127,6 +127,9 @@ def run_preflight(
     lo, hi = rng.get("min"), rng.get("max")
     if lo is None and hi is None:
         warnings.append("campaign.duration_sec chưa cấu hình (null): không kiểm khoảng thời lượng (S-023)")
+    elif total <= 0:
+        # chặn sớm trước TTS: chưa có thời lượng thoại; kiểm lại ở lượt preflight sau khi có audio
+        warnings.append("chưa biết thời lượng các slot: kiểm khoảng thời lượng campaign sau khi có audio")
     else:
         if lo is not None and total < float(lo):
             violations.append(f"thời lượng {total:.1f}s ngắn hơn tối thiểu {lo}s của campaign")

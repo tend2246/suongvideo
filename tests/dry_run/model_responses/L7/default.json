@@ -1,0 +1,39 @@
+{
+  "_note": "DỮ LIỆU GIẢ cho chạy thử pipeline (D-034): không phải đầu ra của model thật",
+  "responses": [
+    {
+      "slots": [
+        {
+          "slot_id": 1,
+          "voiceover_vi": "Điện thoại nóng ran khi chơi game thì sao đây nhỉ",
+          "claim_refs": [],
+          "caption_highlight": null
+        },
+        {
+          "slot_id": 2,
+          "voiceover_vi": "Kẹp thiết bị này vào lưng máy là xong ngay rất nhanh gọn đó",
+          "claim_refs": [],
+          "caption_highlight": null
+        },
+        {
+          "slot_id": 3,
+          "voiceover_vi": "Dùng một lúc thấy máy êm hơn hẳn, chơi game thoải mái đó bạn",
+          "claim_refs": [],
+          "caption_highlight": null
+        },
+        {
+          "slot_id": 4,
+          "voiceover_vi": "Dùng thử mới thấy tiện, mang theo đi đâu cũng gọn nhẹ đó bạn",
+          "claim_refs": [],
+          "caption_highlight": null
+        },
+        {
+          "slot_id": 5,
+          "voiceover_vi": "Chạm vào giỏ hàng góc dưới để rinh về nhé bạn",
+          "claim_refs": [],
+          "caption_highlight": null
+        }
+      ]
+    }
+  ]
+}

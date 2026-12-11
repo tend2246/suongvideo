@@ -569,3 +569,22 @@ def test_PILOT_03_storyboard_ready_false_when_storyboard_empty(conn: sqlite3.Con
     )
     conn.commit()
     assert storyboard_ready(conn, VID2) is False
+
+
+def test_J8a_media_path_returns_eval_block(
+    conn: sqlite3.Connection, l2_cfg: dict[str, Any], eval_cfg: dict[str, Any], sb_dir: Path
+) -> None:
+    """T12: đường media trả thêm khóa "eval" (khối J8b của L2) để `pipeline run` chấm; dữ liệu giả (D-025)."""
+    seed_media_video(conn)
+    block = {
+        "scores": {"A-1": {"score": 2, "evidence": "0–3s: mô tả cảnh mở đầu bằng lời của mình", "by": "llm"}},
+        "deductions": [],
+    }
+    write_responses(l2_cfg, "L2", VID, [{"features": copy.deepcopy(L2_MEDIA_FEATURES), "eval": block}])
+    gw, _fake = make_gateway(l2_cfg, conn)
+    res = extract_features(
+        conn, gw, VID, sample_role="product_lookup", product_context=None, cfg=eval_cfg, storyboard_dir=sb_dir
+    )
+    assert res["status"] == "done"
+    assert res["eval"] is not None
+    assert res["eval"]["scores"]["A-1"]["score"] == 2

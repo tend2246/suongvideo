@@ -1,0 +1,27 @@
+{
+  "_note": "DỮ LIỆU GIẢ cho chạy thử pipeline (D-034): không phải đầu ra của model thật",
+  "responses": [
+    {
+      "a5": 2,
+      "a6": 1,
+      "c2": 2,
+      "confidence": 0.8,
+      "scenes": [
+        {
+          "index": 0,
+          "mo_ta": "Cận cảnh tay cầm điện thoại",
+          "loai_canh": "can",
+          "san_pham_xuat_hien": false,
+          "visual_hook": "Cận cảnh tay cầm máy gây tò mò"
+        },
+        {
+          "index": 1,
+          "mo_ta": "Kẹp thiết bị vào lưng máy",
+          "loai_canh": "can",
+          "san_pham_xuat_hien": true,
+          "visual_hook": null
+        }
+      ]
+    }
+  ]
+}

@@ -11,6 +11,7 @@ from src.discovery import cli as source_cli
 from src.discovery import reference_cli, trend_cli
 from src.evaluation import storyboard_cli
 from src.models import cli as models_cli
+from src.pilot import cli as pilot_cli
 from src.production import character_cli, pipeline_b_cli, review_cli
 from src.production import cli as production_cli
 from src.publishing import cli as publish_cli
@@ -30,6 +31,14 @@ GROUPS: dict[str, tuple[Callable[[argparse._SubParsersAction[argparse.ArgumentPa
     "eval": (review_cli.add_eval_parser, review_cli.run_eval),
     "approval": (review_cli.add_approval_parser, review_cli.run_approval),
     "publish": (publish_cli.add_parser, publish_cli.run),
+    # T12: `pipeline` đăng ký cả nhóm pilot, product, cost, channel, evolve, metrics (cùng module)
+    "pipeline": (pilot_cli.add_parser, pilot_cli.run),
+    "pilot": (pilot_cli.add_noop, pilot_cli.run),
+    "product": (pilot_cli.add_noop, pilot_cli.run),
+    "cost": (pilot_cli.add_noop, pilot_cli.run),
+    "channel": (pilot_cli.add_noop, pilot_cli.run),
+    "evolve": (pilot_cli.add_noop, pilot_cli.run),
+    "metrics": (pilot_cli.add_noop, pilot_cli.run),
 }
 
 
