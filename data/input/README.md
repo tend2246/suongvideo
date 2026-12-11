@@ -22,3 +22,11 @@
 | `notes` | Không | Ghi chú |
 
 Thư mục `data/products/<product_id>/` (D5): ảnh listing, thông số, claim có nguồn của từng sản phẩm.
+
+## Thư mục import hằng ngày theo ngày (`YYYY-MM-DD/`)
+
+Khi lấy danh sách video từ FastMoss mỗi ngày, đặt các file CSV có cột `tiktok_url` vào thư mục con theo ngày, ví dụ `data/input/2026-12-12/videos_fastmoss.csv` (có thể tạo nhanh bằng `make new-day`). Sau đó chạy:
+
+- `make preview 20` — xem trước 20 video từ thư mục ngày mới nhất.
+- `make download 20` — tải thật 20 video từ thư mục ngày mới nhất.
+

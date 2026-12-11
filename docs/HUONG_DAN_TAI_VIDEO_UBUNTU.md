@@ -140,6 +140,24 @@ Sau khi kiểm tra danh sách, chạy lệnh tải thật:
 uv run --extra videodl python -X utf8 -m src.orchestrator reference fetch --input-csv "data/input/videos.csv" --top 20 --live
 ```
 
+**C. Tải hằng ngày từ thư mục theo ngày (`make download n`).** Nếu mỗi ngày bạn xuất/import CSV từ FastMoss vào thư mục riêng `data/input/YYYY-MM-DD/` (ví dụ `data/input/2026-12-12/videos.csv`), có thể dùng [Makefile](../Makefile) để tự động chọn thư mục ngày mới nhất:
+
+```bash
+# 1. Tạo thư mục cho ngày hôm nay (data/input/YYYY-MM-DD/) rồi chép file CSV FastMoss vào đó:
+make new-day
+
+# 2. Kiểm tra thư mục ngày mới nhất và file CSV được chọn:
+make latest
+
+# 3. Xem trước n video (không tải):
+make preview 20
+
+# 4. Tải thật n video từ ngày mới nhất (mặc định 10 nếu bỏ n):
+make download 20
+```
+
+> Lưu ý: cần gói `make` (`sudo apt install -y make` nếu chưa có). Nếu một ngày có nhiều file CSV chứa cột `tiktok_url`, lệnh tự gộp vào file tạm `data/.daily_merged.csv` (bỏ qua file sản phẩm không có cột `tiktok_url`). Có thể truyền thêm `DATE=2026-12-11` hoặc `PRODUCT=<product_id>` ở cuối lệnh.
+
 **Thời gian chờ.** Cấu hình mặc định giãn cách ít nhất 15 giây giữa hai lần bắt đầu tải. Lô đủ 20 URL cần tối thiểu 4 phút 45 giây, cộng thời gian hoàn tất video cuối. Giữ cửa sổ Terminal mở đến khi thấy báo cáo (nếu chạy qua SSH, nên mở trong `tmux` hoặc `screen` để tránh đứt kết nối). Nhấn **Ctrl+C** nếu cần dừng sớm.
 
 **Cách chọn URL.** Chương trình đọc theo thứ tự CSV, bỏ ID trùng, bỏ video đã tải hoặc bị chặn và cho phép thử lại video lỗi. `--top 20` chọn tối đa 20 URL đủ điều kiện, không đảm bảo 20 file thành công. Mặc định là 10 nếu bỏ `--top`. Cả hai nhóm lệnh dùng chung lịch sử trong `data/factory.db`.
@@ -190,6 +208,32 @@ Thư mục có thể chứa kết quả nhiều lần chạy. Dùng bảng tổn
 Theo [cấu hình hiện tại](../configs/discovery_sources.yaml), bộ tải dừng sau 3 lỗi liên tiếp hoặc ngay khi bị chặn. Giới hạn là 200 video tải thành công mỗi ngày theo UTC trong cùng cơ sở dữ liệu.
 
 > **Lưu ý về file tạm.** Bước phân tích thật có thể xóa video sau khi phân tích. Lệnh `reference purge` xóa file trong thư mục cache ngay cả khi không có `--live`. Xóa hoặc di chuyển MP4 bằng tay không đặt lại trạng thái trong cơ sở dữ liệu.
+
+### 5a. Inspect nội dung từng video (`make inspect`)
+
+Sau khi tải xong video vào `data/reference_cache/`, dùng lệnh sau để tự động phân tích nội dung từng video (**lời thoại S1 → mô tả cảnh V3 → cấu trúc & storyboard J8a/L2 → xóa file MP4 tạm**) và xuất báo cáo dễ đọc:
+
+```bash
+# 1. Xem kế hoạch inspect (không chạy model, không xóa MP4):
+make inspect-plan
+
+# 2. Chạy inspect thật và in + lưu báo cáo vào data/inspect_reports/latest.md:
+make inspect
+
+# 3. Xem lại báo cáo từ data/factory.db mà không chạy lại model:
+make inspect-report
+```
+
+**Điều kiện để chạy `make inspect` trên máy mới:**
+- Đã cài `ffmpeg` và `ffprobe`: `sudo apt update && sudo apt install -y ffmpeg`
+- Đã bật **Ollama** và kéo model `qwen3.5:4b` (`ollama pull qwen3.5:4b`)
+- Đã tải model ASR/Embedding về `models/`: `uv run --with huggingface_hub python scripts/download_models.py`
+- Kiểm tra nhanh bằng `uv run python -X utf8 -m src.orchestrator models check`. Nếu thiếu điều kiện nào, `make inspect` sẽ dừng trước khi chạy và **không xóa file MP4**.
+
+**Kết quả inspect gồm những gì?** Toàn bộ dữ liệu được lưu trong `data/factory.db` và xuất ra `data/inspect_reports/latest.md` (kèm bản theo ngày `data/inspect_reports/YYYY-MM-DD.md`):
+- Lời thoại từng đoạn có mốc giây (`S1` – PhoWhisper)
+- Điểm `a5`, `a6`, `c2` và mô tả từng cảnh quay (`V3` – Qwen3.5)
+- `hook_type`, `format`, `kieu_loi`, `cta_type`, kịch bản `hook / body / proof / cta`, `storyboard` chi tiết và `claims` (`J8a` / `L2`)
 
 <a id="xu-ly-loi"></a>
 ### 6. Xử lý lỗi thường gặp
