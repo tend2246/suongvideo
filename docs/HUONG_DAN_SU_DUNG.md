@@ -171,13 +171,12 @@ Mục đích: dựng một video Pipeline A từ file kế hoạch JSON, TTS gi�
 Các bước (đã chạy thử, kết quả `Trạng thái: complete`, `QA sau render: pass`):
 
 1. Chạy 4.1 để có `<work>/factory.db` và `<work>/runs/<genome_id>/edit_plan.json`.
-2. Tạo file kế hoạch tối giản, chép từ `edit_plan.json`: giữ `genome_id`, `variant_code`, `product_id`, `blueprint_ids`, `title_internal`, `music_mood`, `slots`; trong mỗi slot giữ `slot_id`, `module_block`, `role`, `voiceover_vi`, `claim_refs`, `target_duration_sec`, `caption_highlight`, `sfx` (`clip_id` tùy chọn: clip Director đã chọn được thử trước).
-   Lưu ý: không đưa nguyên `edit_plan.json` vào `--plan-file`. File này có thêm khóa `pipeline_type` và gây `TypeError: plan_pipeline_a() got multiple values for keyword argument 'pipeline_type'` (đã gặp khi thử; chưa sửa vì ngoài phạm vi tài liệu).
+2. Dùng thẳng `<work>/runs/<genome_id>/edit_plan.json` làm `--plan-file`. Lệnh bỏ khóa thừa (như `pipeline_type`) và đổi `clip_ids[0]` thành `clip_id` (PR #20; trước PR này đưa nguyên file gây `TypeError`).
 3. Chạy (chép DB ra chỗ khác để không đổi DB gốc của lần chạy):
    ```bash
    cp <work>/factory.db $TMPDIR/render_test.db
    uv run python -m src.orchestrator production render \
-     --plan-file $TMPDIR/plan_min.json --db $TMPDIR/render_test.db \
+     --plan-file <work>/runs/<genome_id>/edit_plan.json --db $TMPDIR/render_test.db \
      --out-root $TMPDIR/render_out
    ```
 4. Kết quả: `<out-root>/<genome_id>/` có `edit_plan.json`, `final.mp4`, `qa_report.json`, `logs/`; TTS giả ở `<out-root>/_tts/`.
@@ -394,12 +393,10 @@ Giới hạn khác: tối đa 200 video tham khảo/ngày, giãn cách 15 giây;
 | `Dừng: voice_id chưa chọn trong configs/personas/default.yaml` | Q-004 chưa trả lời | Nghe thử giọng Chirp 3: HD, điền `voice_id` |
 | Render dừng, thiếu font | `assets/fonts/BeVietnamPro-Bold.ttf` thiếu | Đặt file vào `assets/fonts/` (D-042) |
 | `Chặn: thời lượng 0.0s ngắn hơn tối thiểu 15s` | Từng xảy ra khi chưa biết thời lượng slot (S-031) | Đã sửa thành cảnh báo; nếu còn gặp: tổng `target_duration_sec` của slot phải trong 15–60 giây |
-| `TypeError ... multiple values for keyword argument 'pipeline_type'` khi `production render` | Đưa nguyên `edit_plan.json` làm `--plan-file` | Bỏ khóa thừa (mục 4.2) |
 | Mọi video `HUY`, lý do `gate_failed` | Cổng G-1, G-2, G-4 `unverified` do thiếu dữ liệu hoặc lỗi nguồn (D-044, D-059) | Xem `video_evals.gates_json`; sửa nguồn thiếu (kênh, clip có quyền, `disclosure_required`) |
 | `source_frame_hash` chặn video | Khung hình video thành phẩm trùng mã băm với video gốc (từng gặp trong dry-run vì footage giả và video gốc giả cùng nền) | Dùng footage thật; trong test giả, dùng nền khác nhau |
 | `--live` in kế hoạch rồi dừng, mã 2 | Thiếu `--yes` (`pipeline run`) hoặc `--yes-cost` (`pipeline-b run`) | Thêm cờ sau khi đọc ước tính chi phí |
 | Blueprint không tạo được | Không có video `MAU_HOC`, hoặc thiếu storyboard (`chờ storyboard`) | `storyboard draft` rồi `approve`; chạy `eval_label` |
-| `orch blueprint --help` in traceback `ValueError: unsupported format character ','` | Chuỗi help của `blueprint approve` chứa `100%` chưa thoát `%%` (`src/analysis/blueprint_cli.py:20`); lỗi có thật, tài liệu này không sửa code | Dùng `orch blueprint build --help` và `orch blueprint approve --help` (chạy được); lệnh `blueprint build/approve` không bị ảnh hưởng |
 | `check` CI đỏ | Test hỏng thật hoặc hết dung lượng runner | `gh run view <id> --log-failed` |
 
 ---
@@ -426,7 +423,7 @@ Giới hạn khác: tối đa 200 video tham khảo/ngày, giãn cách 15 giây;
 
 ## Phụ lục: tự kiểm tra tài liệu
 
-Đã chạy `--help` thật cho 20 nhóm lệnh (riêng `blueprint` lỗi traceback khi `--help` cấp nhóm, nên lấy từ `--help` của `blueprint build` và `blueprint approve`) và cho từng lệnh con đã dẫn trong tài liệu, trừ các lệnh liệt kê dưới đây.
+Đã chạy `--help` thật cho 20 nhóm lệnh (`blueprint --help` từng lỗi do `100%`, đã sửa ở PR #20 và kiểm lại) và cho từng lệnh con đã dẫn trong tài liệu, trừ các lệnh liệt kê dưới đây.
 
 Lệnh chưa chạy `--help` riêng cho từng lệnh con: `evolve seed`, `evolve next-generation`, `metrics update`, `metrics import-gmvmax` (nhóm `evolve` và `metrics` chỉ nhận `{lệnh con} rest` và trả mã 2; xác nhận từ code `add_noop`). `models list` và `models check` có `--help` nhưng chưa chạy lệnh thật cho tài liệu này.
 
