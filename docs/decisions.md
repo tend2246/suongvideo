@@ -49,6 +49,8 @@ Claude Code đọc file này ở mọi phiên. Ghi quyết định mới theo m�
 | D-041 | 11/12/2026 | T7: tách cảnh footage Pipeline A bằng bộ lọc scene của ffmpeg (dùng lại `FfmpegMediaTools`, ngưỡng trong config), không thêm PySceneDetect/opencv (Dũng chốt; ghi S-022) | 9.1 bước 2 |
 | D-042 | 11/12/2026 | T7: font phụ đề ASS mặc định Be Vietnam Pro (OFL), file do Dũng đặt vào `assets/fonts/`; thiếu file thì render thật dừng và báo (Dũng chốt) | 15.3, D9 |
 | D-043 | 11/12/2026 | T7: khóa TTS Google Chirp 3: HD là `SVF_GOOGLE_TTS_API_KEY`; adapter gọi REST, không dùng SDK; chỉ gọi khi có `--live` và qua cost guard; giọng (`voice_id`) để null đến khi Dũng nghe thử (Q-004) (Dũng chốt) | 14.1, 22.13, C3 |
+| D-044 | 11/12/2026 | S-020: video tự làm có cổng chưa kiểm chứng (`unverified`) coi là trượt cổng → `HUY`; giữ cách tính chặt hơn đặc tả (Dũng chốt) | 7.4 bước 2, 7.10 |
+| D-045 | 11/12/2026 | **ĐỀ XUẤT, chờ Dũng duyệt** (chưa vào config) cho S-023, pilot K50/K51/K52: `quality.default`: `blur_reject_below` 20, `blur_review_below` 60 (phương sai Laplacian trên ảnh xám thu nhỏ cạnh dài ≤ 512 px; 60 là mốc thường dùng, đo lại trên footage thật), `brightness_min` 40, `brightness_max` 235 (thang 0–255, loại cảnh quá tối/cháy), `black_ratio_reject_above` 0,2 (quá 20% khung mẫu là đen thì loại); `campaign.duration_sec` min 15, max 60 (video tham khảo pilot dài 23–61 giây, đủ chỗ cho hook, chứng minh, CTA mà không dài hơn mốc tham khảo). Đây là số khởi điểm, chưa đo trên footage thật; chỉnh sau lần `assets index --live` đầu | 9.1 bước 3, 16.4, S-023 |
 
 ## Câu hỏi mở (trả lời trước task được ghi ở cột cuối)
 
