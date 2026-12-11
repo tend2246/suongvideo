@@ -42,6 +42,8 @@ Claude Code đọc file này ở mọi phiên. Ghi quyết định mới theo m�
 | D-034 | 11/12/2026 | Phản hồi fake cho chạy thử pilot (T12) đặt ở tests/dry_run/model_responses/, có commit để CI chạy; mỗi file ghi rõ là dữ liệu giả; không đặt vào tests/fixtures/ (Dũng chốt) | T1b, T12 |
 | D-035 | 11/12/2026 | `terms_reviewed_at`, `balance_path`, golden S1 và V3: để đến lúc chạy thật (Dũng chốt) | 5.1, G27, G30 |
 | D-036 | 11/12/2026 | Chống chép (anti_copy, EVAL-09) và source_guard (REF-06): ngưỡng 8 âm tiết liên tiếp; trước khi so, thay cụm được phép bằng một ký hiệu ở cả văn bản nguồn lẫn văn bản cần kiểm; cụm được phép = tên sản phẩm, tên danh mục trong DB + `anti_copy.allow_phrases` trong configs/evaluation.yaml (ban đầu: "quạt tản nhiệt điện thoại", "tản nhiệt điện thoại", "sò lạnh", "chơi game"). Lý do: ngưỡng 6 quá chặt, tên sản phẩm đã 7 âm tiết nên xóa oan mô tả, chặn oan prompt L5–L9 (Dũng chốt; trả lời S-015) | 7.3, 5.8, 11.9; EVAL-09, REF-06 |
+| D-037 | 11/12/2026 | Pilot: video `PAID_DRIVEN` trong top 10 GMV của sản phẩm coi là thuộc nhóm so sánh quảng cáo → nhận `MAU_HOC`, `cqi_advisory = true`, `paid_reference = true`; không tính là nguyên nhân ngoài nội dung (Dũng chốt) | 7.10, 6.5 cohort theo loại phân phối, D-003, D-019 |
+| D-038 | 11/12/2026 | Pilot: chưa tính p(reach) (G21); nguyên nhân ngoài nội dung số 2 không xét, ghi cảnh báo trong phiếu chấm; chốt công thức trước chế độ B (Dũng chốt) | 7.10, G21 |
 
 ## Câu hỏi mở (trả lời trước task được ghi ở cột cuối)
 

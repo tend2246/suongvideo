@@ -1,0 +1,19 @@
+# Hồ sơ mẫu "Mẹ và bé" (mục 7.8). Mã theo D-030. Tiêu chí bổ sung là giả thuyết, giữ/bỏ ở bước 5–7 (mục 7.9).
+preset: me_be
+name: "Mẹ và bé"
+version: "1.0.0"
+status: preset
+axes: {T1: cao, T2: ly_tinh, T3: phai_dung, T4: dac_biet}
+cqi_threshold: 0.65
+alpha_table: 0.3          # α trong bảng mục 7.8 (đối chiếu; α thật tính từ trục theo mục 7.7)
+# T4 của nhóm này theo từng sản phẩm: dinh dưỡng trẻ = dac_biet, đồ dùng = thuong (mục 7.8). Mặc định dac_biet (chặt hơn); S-018.
+t4_options: [dac_biet, thuong]
+gates:
+  - {id: MB-DANH-MUC-CAM-QUANG-CAO, ref: "[19]", mo_ta: "Loại hẳn: sữa thay thế sữa mẹ < 24 tháng, dinh dưỡng bổ sung < 6 tháng, bình bú, vú ngậm nhân tạo"}
+  - {id: MB-THUC-AN-BO-SUNG-KHUYEN-CAO, ref: "[20]", mo_ta: "Thức ăn bổ sung < 24 tháng: phần đầu nêu rõ ăn cùng sữa mẹ cho trẻ trên 6 tháng, kèm khuyến cáo sữa mẹ là thức ăn tốt nhất"}
+  - {id: MB-HINH-ANH-TRE-EM, ref: "7.8", mo_ta: "Hình ảnh trẻ em phù hợp chính sách nội dung có trẻ vị thành niên của TikTok Shop"}
+extra_criteria:
+  - {id: M-1, group: C, weight: 2, name: "Độ tuổi phù hợp", anchors: {"2": "Nêu rõ độ tuổi dùng"}}
+  - {id: M-2, group: C, weight: 3, name: "An toàn", anchors: {"2": "Chất liệu hoặc chứng nhận có claim_ref"}}
+  - {id: M-3, group: C, weight: 2, name: "Thao tác dùng thật", anchors: {"2": "Thấy cách dùng từ đầu đến cuối"}}
+always_human_review_when_t4: dac_biet

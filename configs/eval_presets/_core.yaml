@@ -1,0 +1,47 @@
+# Lõi chung của bộ đánh giá (đặc tả mục 7.6): 16 tiêu chí, 4 điểm trừ, 7 cổng chung. Có phiên bản.
+version: "2026-12-11.1"
+
+criteria:
+  - {id: A-1, group: A, weight: 2, name: "Hook 0–3 giây", anchors: {"0": "Không có", "1": "Chỉ giới thiệu", "2": "Tò mò, khẩn cấp, nêu vấn đề hoặc kết quả trước"}}
+  - {id: A-2, group: A, weight: 2, name: "Sản phẩm trong 6 giây đầu", anchors: {"0": "Sau giây 6", "1": "Cảnh tĩnh", "2": "Trong thao tác hoặc tình huống"}}
+  - {id: A-3, group: A, weight: 3, name: "Cường độ cảm xúc", anchors: {"0": "Trung tính", "1": "Một điểm nhấn", "2": "Có cao trào"}}
+  - {id: A-4, group: A, weight: 3, name: "Giải trí", anchors: {"0": "Đọc thông số", "1": "Rời rạc", "2": "Xem như nội dung thường"}}
+  - {id: A-5, group: A, weight: 1, name: "Người thật", anchors: {"0": "Không", "1": "Tay hoặc giọng", "2": "Mặt người"}}
+  - {id: A-6, group: A, weight: 1, name: "Hình thức quay", anchors: {"0": "Toàn cảnh", "1": "Cận-trung cảnh", "2": "Thêm POV hoặc ngôi thứ hai và chữ trên màn hình"}}
+  - {id: A-7, group: A, weight: 1, name: "Bắt trend", anchors: {"0": "Không", "1": "Nhạc hoặc hashtag đang lên", "2": "Định dạng trend của ngành"}}
+  - {id: A-8, group: A, weight: 1, name: "Nhịp cắt", anchors: {"0": "Ngoài P10–P90", "1": "Trong P10–P90", "2": "Trong P25–P75 của Top Trend cùng mặt hàng"}}
+  - {id: C-1, group: C, weight: 3, name: "Thông tin cụ thể", anchors: {"0": "Tính từ chung chung", "1": "1–2 ý cụ thể", "2": "Từ 3 ý cụ thể"}}
+  - {id: C-2, group: C, weight: 3, name: "Chứng minh bằng hình", anchors: {"0": "Chỉ lời", "1": "Cận chi tiết", "2": "Thao tác dùng thật có kết quả nhìn thấy"}}
+  - {id: C-3, group: C, weight: 2, name: "Tình huống sử dụng", anchors: {"0": "Không bối cảnh", "1": "Rời rạc", "2": "Vấn đề → giải quyết"}}
+  - {id: C-4, group: C, weight: 3, name: "Độ tin người dẫn", anchors: {"0": "Nói quá", "1": "Chung chung", "2": "Cụ thể, có cả hạn chế hoặc chuyên môn"}}
+  - {id: C-5, group: C, weight: 2, name: "Phù hợp người dẫn – sản phẩm", anchors: {"0": "Lệch", "1": "Trung tính", "2": "Người dùng điển hình"}}
+  - {id: C-6, group: C, weight: 3, name: "Tương tác xã hội", anchors: {"0": "Không", "1": "Nói với người xem", "2": "Trả lời bình luận thật"}}
+  - {id: C-7, group: C, weight: 2, name: "CTA, tiện lợi mua", anchors: {"0": "Không", "1": "Chung", "2": "Chỉ giỏ hàng, mẫu, giá"}}
+  - {id: C-8, group: C, weight: 1, name: "Ưu đãi, giá", anchors: {"0": "Không", "1": "Chung", "2": "Cụ thể, có thật"}}
+
+deductions: {R-1: 0.10, R-2: 0.15, R-3: 0.15, R-4: 0.05}
+
+gates: [G-1, G-2, G-3, G-4, G-5, G-6, G-7]
+
+# Hệ số nhân của 5 trục (mục 7.7). Nhân lần lượt, rồi giới hạn [0,5; 5]. alpha: nhỏ nhất trong các trục có quy định.
+axis_rules:
+  T1:
+    cao: {mult: {C-1: 1.5, C-2: 1.5, C-4: 1.5, A-3: 0.75}, alpha: 0.3}
+    thap: {}
+  T2:
+    ly_tinh: {mult: {C-1: 1.25, C-2: 1.25}, r3_applies: true}
+    cam_tinh: {mult: {A-3: 1.25, A-4: 1.25, C-3: 1.25}}
+  T3:
+    nhin_la_biet: {mult: {C-2: 1.25}}
+    phai_dung: {mult: {C-4: 1.25, C-5: 1.25, C-6: 1.25}}
+  T4:
+    thuong: {}
+    co_dieu_kien: {c1_only_registered: true}
+    dac_biet: {c1_only_registered: true, human_required: true}
+  T5:
+    P0-33: {mult: {A-3: 1.25, C-8: 1.25}, alpha: 0.5}
+    P33-66: {}
+    P66-100: {follow: T1_cao}     # "theo T1" (mục 7.7); S-018
+alpha_default: 0.4
+weight_min: 0.5
+weight_max: 5

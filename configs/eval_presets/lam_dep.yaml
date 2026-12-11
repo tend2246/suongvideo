@@ -1,0 +1,17 @@
+# Hồ sơ mẫu "Làm đẹp, chăm sóc cá nhân" (mục 7.8). Mã theo D-030. Tiêu chí bổ sung là giả thuyết, giữ/bỏ ở bước 5–7 (mục 7.9).
+preset: lam_dep
+name: "Làm đẹp, chăm sóc cá nhân"
+version: "1.0.0"
+status: preset
+axes: {T1: cao, T2: cam_tinh, T3: phai_dung, T4: co_dieu_kien}
+cqi_threshold: 0.60
+alpha_table: 0.3          # α trong bảng mục 7.8 (đối chiếu; α thật tính từ trục theo mục 7.7)
+gates:
+  - {id: LD-KHONG-CLAIM-DIEU-TRI, ref: "[23]", mo_ta: "Không claim điều trị hay tác dụng như thuốc"}
+  - {id: LD-KHONG-KET-QUA-TUC-THI, ref: "[23]", mo_ta: "Không hứa kết quả tức thì"}
+  - {id: LD-KHONG-TRUOC-SAU-KHONG-BANG-CHUNG, ref: "[23]", mo_ta: "Không dùng hình trước–sau không có bằng chứng"}
+extra_criteria:
+  - {id: B-1, group: C, weight: 2, name: "Thử trên da thật", anchors: {"2": "Thấy kết cấu, màu trên da tại chỗ"}}
+  - {id: B-2, group: C, weight: 2, name: "Đối tượng phù hợp", anchors: {"2": "Nêu loại da/tóc hợp và không hợp"}}
+  - {id: B-3, group: C, weight: 2, name: "Không filter lên vùng thử", anchors: {"2": "Ánh sáng tự nhiên, không làm mịn da trên vùng thử"}}
+  - {id: B-4, group: C, weight: 3, name: "Thời gian dùng", anchors: {"2": "Nói rõ đã dùng bao lâu khi nhắc kết quả"}}

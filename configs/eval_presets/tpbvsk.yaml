@@ -1,0 +1,20 @@
+# Hồ sơ mẫu "Thực phẩm bảo vệ sức khỏe" (mục 7.8). Mã theo D-030. Tiêu chí bổ sung là giả thuyết, giữ/bỏ ở bước 5–7 (mục 7.9).
+preset: tpbvsk
+name: "Thực phẩm bảo vệ sức khỏe"
+version: "1.0.0"
+status: preset
+axes: {T1: cao, T2: ly_tinh, T3: phai_dung, T4: dac_biet}
+cqi_threshold: 0.65
+alpha_table: 0.3          # α trong bảng mục 7.8 (đối chiếu; α thật tính từ trục theo mục 7.7)
+gates:
+  - {id: TPBVSK-CUM-TEN-LOAI, ref: "[20]", mo_ta: "Có cụm 'Thực phẩm bảo vệ sức khỏe'"}
+  - {id: TPBVSK-KHUYEN-CAO-KHONG-PHAI-THUOC, ref: "[20]", mo_ta: "Có khuyến cáo 'Thực phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh'"}
+  - {id: TPBVSK-NOI-DUNG-DA-DANG-KY, ref: "[20]", mo_ta: "Nội dung nằm trong nội dung quảng cáo đã đăng ký với cơ quan quản lý"}
+  - {id: TPBVSK-KHONG-DANH-NGHIA-Y-TE, ref: "[21]", mo_ta: "Không dùng hình ảnh, danh nghĩa bác sĩ, nhân viên y tế"}
+  - {id: TPBVSK-KHONG-GIAM-CAN-CUONG-DIEU, ref: "7.8", mo_ta: "Không claim giảm cân cường điệu"}
+phrases:
+  ten_loai: "thực phẩm bảo vệ sức khỏe"
+  khuyen_cao: "thực phẩm này không phải là thuốc và không có tác dụng thay thế thuốc chữa bệnh"
+extra_criteria:
+  - {id: S-1, group: C, weight: 3, name: "Đúng câu chữ đã đăng ký", anchors: {"2": "Công dụng nói đúng câu chữ trong hồ sơ đăng ký"}}
+always_human_review: true

@@ -1,5 +1,5 @@
 # Tham số J8a (mục 7.3) và chống chép trong đầu ra phân tích (mục 5.8, EVAL-09, REF-06). Có phiên bản.
-version: "2026-12-11.2"
+version: "2026-12-11.3"
 
 j8a:
   schema_version: j8a-v1
@@ -20,3 +20,12 @@ anti_copy:
 source_guard:                         # REF-06: prompt tác vụ viết không chứa lời thoại nguồn/mã băm khung hình
   tasks: [L5, L6, L7, L9]
   min_words: 8                        # D-036; cụm được phép lấy từ anti_copy.allow_phrases + DB
+
+# J8b và nhãn (mục 7.2, 7.4, 7.10)
+scoring:
+  completeness_review_below: 0.7      # cqi_completeness dưới mức này bắt buộc người chấm (7.2, 7.4)
+labels:
+  ad_share_min: 0.5                   # nguyên nhân ngoài nội dung số 1 (7.10)
+  p_reach_max: 0.2                    # nguyên nhân số 2 [GĐ] G21; pilot chưa tính (D-038)
+  sua_band: 0.10                      # vùng SUA = [ngưỡng − sua_band; ngưỡng) (7.10)
+  max_sua_rounds: 2                   # quá số vòng SUA thì HUY (7.10)
