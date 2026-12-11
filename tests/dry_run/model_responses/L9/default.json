@@ -1,0 +1,12 @@
+{
+  "_note": "DỮ LIỆU GIẢ cho chạy thử pipeline (D-034): không phải đầu ra của model thật",
+  "responses": [
+    {
+      "slot": {
+        "slot_id": 2,
+        "voiceover_vi": "Kẹp thiết bị này vào lưng máy là xong ngay rất nhanh gọn đó",
+        "claim_refs": []
+      }
+    }
+  ]
+}

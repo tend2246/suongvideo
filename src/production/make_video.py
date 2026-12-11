@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -77,6 +78,7 @@ def make_video(
     now: datetime | None = None,
     include_review: bool = True,
     media: Any = None,
+    extra_verdicts: Callable[[Path, dict[str, Any]], dict[str, str]] | None = None,
 ) -> MakeResult:
     try:
         bp = load_blueprint(conn, blueprint_id)
@@ -195,7 +197,9 @@ def make_video(
             video_path=run_dir / "final.mp4",
             edit_plan=edit_plan,
             profile=profile,
-            guard=verdict,
+            guard=verdict
+            if extra_verdicts is None
+            else replace(verdict, gates={**verdict.gates, **extra_verdicts(run_dir / "final.mp4", edit_plan)}),
             gateway=gateway,
             cfg=cfg,
             eval_cfg=eval_cfg,

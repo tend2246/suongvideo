@@ -1,0 +1,183 @@
+{
+  "_note": "DỮ LIỆU GIẢ cho chạy thử pipeline (D-034): không phải đầu ra của model thật",
+  "responses": [
+    {
+      "features": {
+        "video_id": "",
+        "schema_version": "j8a-v1",
+        "sample_role": "product_lookup",
+        "hook_type": "neu_van_de",
+        "hook_dien_giai": "Mở bằng cảnh máy nóng rồi lộ thiết bị làm mát",
+        "lo_san_pham_giay": 3.0,
+        "format": "demo_dung_thu",
+        "kieu_loi": "voiceover",
+        "do_dai_giay": null,
+        "so_canh": null,
+        "asl_giay": null,
+        "cta_type": "truc_tiep",
+        "cta_giay": 7.0,
+        "nhac_gia": false,
+        "nhac_khuyen_mai": false,
+        "chu_tren_man_hinh": true,
+        "claims": [
+          {
+            "tom_luoc": "Làm mát máy khi dùng nặng",
+            "claim_type": "cong_dung",
+            "giay": 4.0
+          }
+        ],
+        "video_ai": false,
+        "storyboard": [
+          {
+            "tu_giay": 0.0,
+            "den_giay": 3.0,
+            "loai_canh": "can",
+            "hanh_dong": "Tay cầm máy đang nóng",
+            "san_pham_hien": false,
+            "chu_tren_man_hinh": "Nêu vấn đề",
+            "kieu_chu": "tieu_de",
+            "chuyen_canh": "cat",
+            "nhip_nhac": "nhanh"
+          },
+          {
+            "tu_giay": 3.0,
+            "den_giay": 9.0,
+            "loai_canh": "can",
+            "hanh_dong": "Kẹp thiết bị vào lưng máy",
+            "san_pham_hien": true,
+            "chu_tren_man_hinh": null,
+            "kieu_chu": "khong",
+            "chuyen_canh": "zoom",
+            "nhip_nhac": "nhanh"
+          }
+        ],
+        "kich_ban_dien_giai": [
+          {
+            "phan": "hook",
+            "tu_giay": 0.0,
+            "den_giay": 3.0,
+            "y_chinh": "Nêu vấn đề máy nóng"
+          },
+          {
+            "phan": "body",
+            "tu_giay": 3.0,
+            "den_giay": 7.0,
+            "y_chinh": "Gắn thiết bị và máy mát hơn"
+          },
+          {
+            "phan": "cta",
+            "tu_giay": 7.0,
+            "den_giay": 9.0,
+            "y_chinh": "Mời xem giỏ hàng"
+          }
+        ],
+        "nhac_mood": "sôi động",
+        "storyboard_source": "media",
+        "transcript_has_timestamps": true,
+        "keyframe_count": 4,
+        "d1_raw_ref": "",
+        "confidence": 0.8
+      },
+      "eval": {
+        "scores": {
+          "A-1": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "A-2": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "A-3": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "A-4": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "A-5": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "A-6": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "A-7": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "A-8": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "C-1": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "C-2": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "C-3": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "C-4": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "C-5": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "C-6": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "C-7": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "C-8": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "E-1": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "E-2": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          },
+          "E-3": {
+            "score": 2,
+            "evidence": "0–3s: người quay cận cảnh tay cầm máy rồi kẹp thiết bị làm mát vào lưng điện thoại",
+            "by": "llm"
+          }
+        },
+        "deductions": []
+      }
+    }
+  ]
+}

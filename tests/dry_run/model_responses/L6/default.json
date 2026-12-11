@@ -1,0 +1,34 @@
+{
+  "_note": "DỮ LIỆU GIẢ cho chạy thử pipeline (D-034): không phải đầu ra của model thật",
+  "responses": [
+    {
+      "slots": [
+        {
+          "slot_id": 1,
+          "clip_id": "fake_c_hook",
+          "visual_action": "cảnh mở đầu"
+        },
+        {
+          "slot_id": 2,
+          "clip_id": "fake_c_demo",
+          "visual_action": "thao tác gắn"
+        },
+        {
+          "slot_id": 3,
+          "clip_id": "fake_c_demo_b",
+          "visual_action": "cận cảnh"
+        },
+        {
+          "slot_id": 4,
+          "clip_id": "fake_c_demo_c",
+          "visual_action": "thao tác thêm"
+        },
+        {
+          "slot_id": 5,
+          "clip_id": "fake_c_cta",
+          "visual_action": "chỉ giỏ hàng"
+        }
+      ]
+    }
+  ]
+}

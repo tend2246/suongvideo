@@ -1,0 +1,53 @@
+{
+  "_note": "DỮ LIỆU GIẢ cho chạy thử pipeline (D-034): không phải đầu ra của model thật",
+  "responses": [
+    {
+      "format_family": "demo_dung_thu",
+      "recommended_pipeline": "real_footage",
+      "hook": {
+        "pattern": "neu_van_de",
+        "purpose": "nêu vấn đề máy nóng rồi lộ sản phẩm",
+        "target_duration_sec": [
+          1.5,
+          3.0
+        ],
+        "spoken_hook_required": true
+      },
+      "body": {
+        "sequence": [
+          "lap_san_pham",
+          "ket_qua",
+          "khuyen_khich"
+        ],
+        "proof_requirements": [
+          "thao tác kẹp thiết bị vào lưng máy"
+        ],
+        "objection_targets": []
+      },
+      "voiceover": {
+        "style": "casual_review",
+        "tone": "tu_nhien",
+        "speech_density": "medium"
+      },
+      "pacing": {
+        "target_asl_sec": [
+          2.0,
+          4.0
+        ],
+        "cut_density": "medium"
+      },
+      "cta": {
+        "type": "truc_tiep",
+        "placement": "final_segment"
+      },
+      "transfer_notes": [
+        "giữ nhịp mở bằng vấn đề rồi lộ sản phẩm ở giây thứ ba"
+      ],
+      "do_not_copy": [
+        "lời thoại gốc",
+        "hình ảnh gốc"
+      ],
+      "confidence": 0.8
+    }
+  ]
+}
