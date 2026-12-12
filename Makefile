@@ -16,6 +16,11 @@ VIDEO_ID ?=
 LIMIT ?= 20
 PHASE ?= 1
 SRT_DIR ?= data/srt
+TREND_OUT ?= data/trend_reports
+TREND_JSON ?= $(TREND_OUT)/latest.json
+SCRIPTS_COUNT ?= 10
+SCRIPTS_OUT ?= data/generated_scripts
+PRODUCT_NOTE ?=
 DRIVE_REMOTE ?= gdrive
 DRIVE_DIR ?= suongvideo/batches
 DRIVE_MOUNT ?=
@@ -70,7 +75,7 @@ define run_fetch
 		$(2)
 endef
 
-.PHONY: help new-day latest preview download colab-download colab-pack colab-push list inspect inspect-plan inspect-report
+.PHONY: help new-day latest preview download colab-download colab-pack colab-push list inspect inspect-plan inspect-report trend-report trend-analyze trend-scripts-plan trend-scripts
 
 help: ## Hiển thị hướng dẫn các lệnh Make
 	@echo "Lệnh tải & inspect video tham khảo hằng ngày:"
@@ -86,6 +91,10 @@ help: ## Hiển thị hướng dẫn các lệnh Make
 	@echo "  make inspect-plan          Xem kế hoạch inspect (mặc định PHASE=1: S1 + Cleaner + SRT + L2, bỏ V3)"
 	@echo "  make inspect               Phân tích video đã tải (PHASE=1 tách nhạc + S1 + lọc chính tả + L2, giữ MP4)"
 	@echo "  make inspect-report        Xem lại báo cáo nội dung đã inspect từ $(DB)"
+	@echo "  make trend-report          Lọc trùng kịch bản & thống kê xu hướng Hook/Format từ $(DB) (không cần GPU)"
+	@echo "  make trend-analyze         Lọc trùng + dùng AI tổng hợp góc thắng & công thức Hook ra $(TREND_OUT)/"
+	@echo "  make trend-scripts-plan    Xem kế hoạch 10 góc kịch bản sẽ sinh (không gọi model)"
+	@echo "  make trend-scripts         Sinh $(SCRIPTS_COUNT) kịch bản khác nhau + file .srt từ xu hướng ra $(SCRIPTS_OUT)/"
 	@echo ""
 	@echo "Tùy chọn thêm (truyền cuối lệnh):"
 	@echo "  DATE=2026-12-11            Chọn thư mục ngày cụ thể thay vì ngày mới nhất"
@@ -95,6 +104,10 @@ help: ## Hiển thị hướng dẫn các lệnh Make
 	@echo "  LIMIT=20                   Số video tối đa in trong inspect-report"
 	@echo "  PHASE=1|2                  1: lời thoại + lọc chính tả + SRT + storytelling (mặc định); 2: thêm V3 khung hình"
 	@echo "  SRT_DIR=data/srt           Thư mục xuất file phụ đề .srt"
+	@echo "  TREND_OUT=data/trend_reports  Thư mục xuất báo cáo phân tích xu hướng"
+	@echo "  SCRIPTS_COUNT=10           Số kịch bản khác nhau muốn sinh (mặc định: 10)"
+	@echo "  SCRIPTS_OUT=data/generated_scripts  Thư mục xuất 10 kịch bản + SRT"
+	@echo "  PRODUCT_NOTE='...'         Ghi chú ưu đãi/đặc điểm riêng của sản phẩm khi viết kịch bản"
 	@echo "  DOWNLOADER=yt-dlp          Đổi bộ tải (mặc định: videodl)"
 	@echo "  CACHE_DIR=path/to/dir      Đổi thư mục lưu video"
 	@echo "  DB=path/to/factory.db      Đổi file SQLite (mặc định: data/factory.db)"
@@ -189,3 +202,41 @@ inspect-report: ## Xem và xuất lại báo cáo nội dung video đã inspect 
 	@python3 scripts/inspect_report.py --db "$(DB)" \
 		$(if $(VIDEO_ID),--video-id "$(VIDEO_ID)",) \
 		--limit "$(LIMIT)"
+
+TREND_LIMIT ?= $(if $(filter-out 20,$(LIMIT)),$(LIMIT),100)
+
+trend-report: ## Lọc trùng kịch bản & thống kê xu hướng Hook/Format từ DB (không cần GPU)
+	@uv run python -X utf8 -m src.orchestrator trend analyze \
+		--db "$(DB)" \
+		$(if $(PRODUCT),--product "$(PRODUCT)",) \
+		$(if $(VIDEO_ID),--video-id "$(VIDEO_ID)",) \
+		--limit "$(TREND_LIMIT)" \
+		--out-dir "$(TREND_OUT)"
+
+trend-analyze: ## Lọc trùng + gọi AI tổng hợp góc thắng & công thức Hook ra $(TREND_OUT)/
+	@uv run python -X utf8 -m src.orchestrator trend analyze \
+		--db "$(DB)" \
+		$(if $(PRODUCT),--product "$(PRODUCT)",) \
+		$(if $(VIDEO_ID),--video-id "$(VIDEO_ID)",) \
+		--limit "$(TREND_LIMIT)" \
+		--out-dir "$(TREND_OUT)" \
+		--live --allow-trial
+
+trend-scripts-plan: ## Xem kế hoạch 10 góc kịch bản sẽ sinh (không gọi model)
+	@uv run python -X utf8 -m src.orchestrator trend scripts \
+		--db "$(DB)" \
+		--trend-json "$(TREND_JSON)" \
+		--count "$(SCRIPTS_COUNT)" \
+		$(if $(PRODUCT),--product "$(PRODUCT)",) \
+		$(if $(PRODUCT_NOTE),--product-note "$(PRODUCT_NOTE)",) \
+		--out-dir "$(SCRIPTS_OUT)"
+
+trend-scripts: ## Sinh N kịch bản khác nhau (mặc định 10) + SRT từ báo cáo xu hướng
+	@uv run python -X utf8 -m src.orchestrator trend scripts \
+		--db "$(DB)" \
+		--trend-json "$(TREND_JSON)" \
+		--count "$(SCRIPTS_COUNT)" \
+		$(if $(PRODUCT),--product "$(PRODUCT)",) \
+		$(if $(PRODUCT_NOTE),--product-note "$(PRODUCT_NOTE)",) \
+		--out-dir "$(SCRIPTS_OUT)" \
+		--live --allow-trial

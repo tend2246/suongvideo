@@ -45,12 +45,16 @@ Chọn **1 trong 3 cách** đưa video ngày mới vào thư mục **`suongvideo
 
 1. Mở [Google Colab](https://colab.research.google.com/) → **File → Open notebook → GitHub** → nhập `tend2246/suongvideo` → mở [notebooks/colab_inspect.ipynb](../notebooks/colab_inspect.ipynb).
    *(Hoặc mở trực tiếp qua URL: `https://colab.research.google.com/github/tend2246/suongvideo/blob/main/notebooks/colab_inspect.ipynb`)*
-2. Chọn **Runtime → Change runtime type → T4 GPU**.
+2. Chọn **Runtime → Change runtime type → L4 GPU** (Colab Pro) hoặc **T4 GPU**.
 3. Bấm **Runtime → Run all**. Notebook sẽ tự động:
-   - Cài môi trường GPU qua [setup_colab.sh](../scripts/setup_colab.sh) (gồm `qwen3.5:9b`, `PhoWhisper-small`, và `demucs` tách nhạc nền).
+   - Cài môi trường GPU qua [setup_colab.sh](../scripts/setup_colab.sh) (tự chọn `qwen3.5:27b` + `PhoWhisper-large` cho L4, hoặc `qwen3.5:9b` + `PhoWhisper-small` cho T4, kèm `demucs` tách nhạc nền).
    - Mount Google Drive và **tự tìm gói ngày mới nhất có video** trong `MyDrive/suongvideo/batches/` (hoặc fallback `MyDrive/suongvideo/`), copy sang `/content/colab_bundle/` (không bao giờ xóa file gốc trên Drive).
-   - Chạy `make inspect` (mặc định **`PHASE=1`**: tách lời khỏi nhạc nền bằng Demucs -> `S1` tách câu ngắn -> Agent lọc chính tả `qwen3.5:9b` & xuất `.srt` -> `L2` phân tích storytelling text-only, **bỏ qua V3**, **giữ nguyên file `.mp4`**; dùng `PHASE=2` khi cần bóc tách khung hình).
-   - Hiển thị báo cáo inspect ngay trong notebook và lưu ngược lại vào Google Drive:
+   - Chạy `make inspect` (mặc định **`PHASE=1`**: tách lời khỏi nhạc nền bằng Demucs -> `S1` tách câu ngắn -> Agent lọc chính tả & xuất `.srt` -> `L2` phân tích storytelling text-only, **bỏ qua V3**, **giữ nguyên file `.mp4`**; dùng `PHASE=2` khi cần bóc tách khung hình).
+   - Chạy `make trend-analyze` để lọc trùng kịch bản và tổng hợp báo cáo xu hướng toàn lô.
+   - Chạy `make trend-scripts` để sinh **10 kịch bản khác nhau** kèm file `.srt` sẵn cho TTS (kiểm tra anti-copy).
+   - Hiển thị báo cáo xu hướng, 10 kịch bản mới & báo cáo inspect ngay trong notebook và lưu ngược lại vào Google Drive:
      - `MyDrive/suongvideo/inspected/<YYYY-MM-DD>/factory.db`
      - `MyDrive/suongvideo/inspected/<YYYY-MM-DD>/inspect_report.md`
-     - `MyDrive/suongvideo/inspected/<YYYY-MM-DD>/srt/<video_id>.srt` (phụ đề sạch đã lọc chính tả, sẵn cho sắp xếp & TTS)
+     - `MyDrive/suongvideo/inspected/<YYYY-MM-DD>/trend_report.md` & `trend_report.json`
+     - `MyDrive/suongvideo/inspected/<YYYY-MM-DD>/scripts_10.md`, `scripts_10.json` & `scripts_srt/KB01.srt`…`KB10.srt`
+     - `MyDrive/suongvideo/inspected/<YYYY-MM-DD>/srt/<video_id>.srt` (phụ đề gốc đã lọc chính tả)

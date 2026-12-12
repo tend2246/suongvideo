@@ -1,0 +1,34 @@
+# Cấu hình Tiến hóa Mã Gen, RAG (E1) và Verifier 5 cổng (đặc tả mục 10, 11.4, 17.6).
+version: 1
+
+verifier:
+  max_verbatim_words: 6
+  source_semantic_similarity_max: 0.85
+  intra_batch_similarity_max: 0.82
+  min_syllables_per_sec: 2.2
+  max_syllables_per_sec: 5.0
+  min_beats: 3
+  min_fitness_pre: 0.65
+  banned_phrases:
+    - "cam kết 100%"
+    - "chữa khỏi"
+    - "vĩnh viễn"
+    - "tốt nhất thị trường"
+    - "rẻ nhất việt nam"
+    - "duy nhất hôm nay kẻo hết"
+
+selection:
+  elite_ratio: 0.2
+  diverse_ratio: 0.5
+  exploration_ratio: 0.3
+  max_lineage_share: 0.3
+  rag_top_k: 6
+  rag_similarity_weight: 0.55
+  rag_fitness_weight: 0.45
+
+weights:
+  anti_copy_semantic: 0.30
+  diversity: 0.25
+  pacing_syllables: 0.20
+  structure_completeness: 0.15
+  policy_claims: 0.10
