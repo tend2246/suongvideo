@@ -131,3 +131,19 @@ def test_separate_vocals_demucs_fallback_and_success(monkeypatch: pytest.MonkeyP
     vocals_path = local_asr.separate_vocals_demucs(wav, out_dir=tmp_path / "demucs_out")
     assert vocals_path.name == "vocals.wav"
     assert vocals_path.is_file()
+
+
+def test_unload_clears_cached_models_and_l4_config_loads() -> None:
+    from src.models.config import REPO_ROOT, load_models_config
+
+    provider = LocalASRProvider(device="cpu")
+    provider._models["m"] = object()
+    provider._devices["m"] = "cpu"
+    provider.unload()
+    assert provider._models == {}
+    assert provider._devices == {}
+
+    l4_cfg = load_models_config(REPO_ROOT / "configs" / "models.colab-l4.yaml")
+    assert l4_cfg.models["local_text_27b"].model == "qwen3.5:27b"
+    assert l4_cfg.models["local_asr"].model == "qbsmlabs/PhoWhisper-large"
+

@@ -159,6 +159,14 @@ def analyze_batch(
             errors[vid] = f"S1: {type(exc).__name__}: {exc}"
             del work[vid]
 
+    # Giải phóng VRAM của S1 (ví dụ PhoWhisper-large) trước khi Ollama nạp model lớn
+    providers_map = getattr(gateway, "_providers", None)
+    if isinstance(providers_map, dict):
+        for prov in providers_map.values():
+            unload_fn = getattr(prov, "unload", None)
+            if callable(unload_fn):
+                unload_fn()
+
     # Pass 2b – Agent lọc chính tả câu từ & xuất .srt (mặc định bật ở Phase 1)
     if should_clean and work:
         clean_total = len(work)
@@ -178,8 +186,9 @@ def analyze_batch(
             )
             conn.commit()
             n_chg = len(clean_res.get("changes") or [])
+            mref = clean_res.get("model_ref") or "-"
             print(
-                f"[Cleaner {idx}/{clean_total}] {vid}: {clean_res['status']} (sửa {n_chg}/{len(segs)} câu, "
+                f"[Cleaner {idx}/{clean_total}] {vid}: {clean_res['status']} ({mref}, sửa {n_chg}/{len(segs)} câu, "
                 f"{time.monotonic() - t0:.1f}s)",
                 flush=True,
             )

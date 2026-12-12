@@ -287,3 +287,20 @@ class LocalASRProvider:
             self._models[model] = whisper_model
             self._devices[model] = "cpu"
             return self._run_transcribe(whisper_model, audio_path)
+
+    def unload(self) -> None:
+        """Giải phóng model ASR khỏi VRAM/RAM sau khi chạy xong cả lô S1."""
+        if not self._models:
+            return
+        self._models.clear()
+        self._devices.clear()
+        import gc
+
+        gc.collect()
+        try:
+            import torch  # type: ignore[import-not-found]
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass

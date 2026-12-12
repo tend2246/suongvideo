@@ -1,6 +1,8 @@
-# Tải video trên máy, tự đẩy Drive `suongvideo` và chạy `make inspect` trên Google Colab (T4 GPU)
+# Tải video trên máy, tự đẩy Drive `suongvideo` và chạy `make inspect` trên Google Colab (L4 Pro / T4 Free)
 
-Dùng quy trình này khi máy cục bộ / máy ảo không chạy được CUDA. Trên **Colab T4 Free (16 GB VRAM)**, hệ thống tự dùng [configs/models.colab.yaml](../configs/models.colab.yaml) (**`qwen3.5:9b`** + `PhoWhisper-small`).
+Dùng quy trình này khi máy cục bộ / máy ảo không chạy được CUDA:
+- **Colab Pro L4 (24 GB VRAM)** hoặc **A100**: tự dùng [configs/models.colab-l4.yaml](../configs/models.colab-l4.yaml) (**`qwen3.5:27b`** + `PhoWhisper-large`).
+- **Colab Free T4 (16 GB VRAM)**: tự dùng [configs/models.colab.yaml](../configs/models.colab.yaml) (**`qwen3.5:9b`** + `PhoWhisper-small`).
 
 ---
 

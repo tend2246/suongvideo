@@ -1,0 +1,87 @@
+# Model Gateway – cấu hình cho Google Colab Pro L4 (24 GB VRAM) / A100.
+# Tự chọn khi GPU >= 20 GB VRAM, hoặc bật bằng: export SVF_MODELS_CONFIG=configs/models.colab-l4.yaml
+version: 1
+
+providers:
+  ollama:        {kind: ollama, base_url: "http://localhost:11434"}
+  lmstudio:      {kind: openai_compatible, base_url: "http://localhost:1234/v1", api_key_env: null}
+  anthropic:     {kind: anthropic, api_key_env: SVF_ANTHROPIC_API_KEY}
+  gemini:        {kind: gemini, api_key_env: SVF_GEMINI_API_KEY}
+  cloud_openai:  {kind: openai_compatible, base_url: null, api_key_env: SVF_OPENAI_COMPAT_API_KEY}
+  st_local:      {kind: local_embedding, device: auto, models_dir: models/embedding}
+  whisper_local: {kind: local_asr, device: cuda, compute_type: int8_float16, models_dir: models/asr}
+  fake:          {kind: fake, fixtures_dir: tests/fixtures/model_responses}
+
+models:
+  local_text:
+    provider: ollama
+    model: "qwen3.5:9b"
+    digest: null
+    capabilities: {vision: true, json_schema: true, max_ctx: 32768}
+    price_usd_per_mtok: {in: 0, out: 0}
+  local_text_27b:
+    provider: ollama
+    model: "qwen3.5:27b"
+    digest: null
+    capabilities: {vision: true, json_schema: true, max_ctx: 32768}
+    price_usd_per_mtok: {in: 0, out: 0}
+  local_embed:
+    provider: st_local
+    model: "AITeamVN/Vietnamese_Embedding"
+    digest: null
+    capabilities: {embed: true, max_ctx: 2048}
+    price_usd_per_mtok: {in: 0, out: 0}
+  local_asr:
+    provider: whisper_local
+    model: "qbsmlabs/PhoWhisper-large"
+    digest: null
+    capabilities: {asr: true, max_ctx: 512}
+    price_usd_per_mtok: {in: 0, out: 0}
+
+  api_claude_haiku:
+    provider: anthropic
+    model: "claude-haiku-5-5"
+    capabilities: {vision: true, json_schema: true, max_ctx: 100000, batch: true, cache: true}
+    price_usd_per_mtok: {in: 0.10, out: 0.50}
+  api_gemini:
+    provider: gemini
+    model: null
+    capabilities: {vision: true, json_schema: true, max_ctx: 100000, batch: true}
+    price_usd_per_mtok: {in: 0, out: 0}
+  api_openai_compatible:
+    provider: cloud_openai
+    model: null
+    capabilities: {vision: false, json_schema: true, max_ctx: 32768}
+    price_usd_per_mtok: {in: 0, out: 0}
+
+  fake_text:
+    provider: fake
+    model: "fake"
+    capabilities: {vision: true, json_schema: true, max_ctx: 131072, embed: true, asr: true}
+    price_usd_per_mtok: {in: 0, out: 0}
+
+tasks:
+  L1:  {model: local_text_27b, fallback: [], prompt: prompts/L1/v1.md,  temperature: 0.2, max_tokens: 2048, num_ctx: 8192,  think: false, timeout_s: 300, retries: 2, mode: sync, status: trial}
+  L2:  {model: local_text_27b, fallback: [], prompt: prompts/L2/v1.md,  temperature: 0,   max_tokens: 4096, num_ctx: 16384, think: false, timeout_s: 480, retries: 2, mode: sync, status: trial}
+  L3:  {model: local_text_27b, fallback: [], prompt: prompts/L3/v1.md,  temperature: 0.2, max_tokens: 1800, num_ctx: 8192,  think: false, timeout_s: 240, retries: 2, mode: sync, status: trial}
+  L4:  {model: local_text_27b, fallback: [], prompt: prompts/L4/v1.md,  temperature: 0.2, max_tokens: 2500, num_ctx: 16384, think: false, timeout_s: 360, retries: 2, mode: sync, status: trial}
+  L5:  {model: local_text_27b, fallback: [], prompt: prompts/L5/v1.md,  temperature: 0.2, max_tokens: 3000, num_ctx: 12288, think: false, timeout_s: 360, retries: 2, mode: sync, status: trial}
+  L6:  {model: local_text_27b, fallback: [], prompt: prompts/L6/v1.md,  temperature: 0.3, max_tokens: 3000, num_ctx: 12288, think: false, timeout_s: 360, retries: 2, mode: sync, status: trial}
+  L7:  {model: local_text_27b, fallback: [], prompt: prompts/L7/v1.md,  temperature: 0.7, max_tokens: 2500, num_ctx: 8192,  think: false, timeout_s: 300, retries: 2, mode: sync, status: trial}
+  L8:  {model: local_text_27b, fallback: [], prompt: prompts/L8/v1.md,  temperature: 0,   max_tokens: 1800, num_ctx: 16384, think: false, timeout_s: 360, retries: 2, mode: sync, status: trial}
+  L9:  {model: local_text_27b, fallback: [], prompt: prompts/L9/v1.md,  temperature: 0.5, max_tokens: 1200, num_ctx: 8192,  think: false, timeout_s: 240, retries: 2, mode: sync, status: trial}
+  L10: {model: local_text_27b, fallback: [], prompt: prompts/L10/v1.md, temperature: 0,   max_tokens: 1000, num_ctx: 8192,  think: false, timeout_s: 240, retries: 2, mode: sync, status: trial}
+  V1:  {model: local_text_27b, fallback: [], prompt: prompts/V1/v1.md,  temperature: 0,   max_tokens: 1000, num_ctx: 8192,  think: false, timeout_s: 240, retries: 2, mode: sync, status: trial}
+  V2:  {model: local_text_27b, fallback: [], prompt: prompts/V2/v1.md,  temperature: 0,   max_tokens: 800,  num_ctx: 8192,  think: false, timeout_s: 240, retries: 2, mode: sync, status: trial}
+  V3:  {model: local_text_27b, fallback: [], prompt: prompts/V3/v1.md,  temperature: 0,   max_tokens: 2200, num_ctx: 12288, think: false, timeout_s: 480, retries: 2, mode: sync, status: trial}
+  E1:  {model: local_embed,    fallback: [], max_tokens: 1, retries: 1, mode: sync, status: trial}
+  S1:  {model: local_asr,      fallback: [], max_tokens: 1, timeout_s: 600, retries: 1, mode: sync, status: trial}
+
+runtime:
+  max_concurrency: 1
+  keep_alive: "10m"
+  image_max_edge_px: 1024
+  max_images_per_call: 6
+  checkpoint_every_call: true
+  chars_per_token: 3
+  image_tokens: 800

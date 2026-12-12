@@ -1,14 +1,34 @@
 #!/usr/bin/env bash
-# Cài môi trường chạy `make inspect` trên Google Colab (Ubuntu + GPU NVIDIA).
+# Cài môi trường chạy `make inspect` trên Google Colab (tự nhận T4 16GB hoặc L4 24GB / A100).
 # Chạy trong thư mục repo trên Colab:  bash scripts/setup_colab.sh
 set -euo pipefail
 
 export PATH="$HOME/.local/bin:$PATH"
-export SVF_MODELS_CONFIG="${SVF_MODELS_CONFIG:-configs/models.colab.yaml}"
-OLLAMA_MODEL="${COLAB_OLLAMA_MODEL:-qwen3.5:9b}"
 
-echo "== 1. Kiểm tra GPU & cài gói hệ thống (ffmpeg, zstd, pciutils)"
+echo "== 1. Kiểm tra GPU & chọn cấu hình model phù hợp VRAM"
+VRAM_MB="$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -n1 | tr -dc '0-9' || true)"
+VRAM_MB="${VRAM_MB:-0}"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || echo "Chưa thấy GPU (sẽ chạy CPU)."
+
+if [ -z "${SVF_MODELS_CONFIG:-}" ] || [ "${SVF_MODELS_CONFIG:-}" = "auto" ]; then
+  if [ "$VRAM_MB" -ge 20000 ]; then
+    export SVF_MODELS_CONFIG="configs/models.colab-l4.yaml"
+  else
+    export SVF_MODELS_CONFIG="configs/models.colab.yaml"
+  fi
+fi
+
+if [ -z "${COLAB_OLLAMA_MODEL:-}" ]; then
+  if [ "$SVF_MODELS_CONFIG" = "configs/models.colab-l4.yaml" ]; then
+    OLLAMA_MODEL="qwen3.5:27b"
+  else
+    OLLAMA_MODEL="qwen3.5:9b"
+  fi
+else
+  OLLAMA_MODEL="$COLAB_OLLAMA_MODEL"
+fi
+
+echo "Cấu hình: SVF_MODELS_CONFIG=$SVF_MODELS_CONFIG | Ollama=$OLLAMA_MODEL | VRAM=${VRAM_MB} MiB"
 apt-get update -qq
 apt-get install -y -qq ffmpeg zstd pciutils >/dev/null
 
@@ -35,7 +55,11 @@ fi
 ollama pull "$OLLAMA_MODEL"
 
 echo "== 4. Tải model PhoWhisper (S1) và Vietnamese_Embedding (E1)"
-uv run --with huggingface_hub python scripts/download_models.py
+DL_ARGS=()
+if [ "$SVF_MODELS_CONFIG" = "configs/models.colab-l4.yaml" ] || [ "${COLAB_WHISPER_LARGE:-0}" = "1" ]; then
+  DL_ARGS+=(--large)
+fi
+uv run --with huggingface_hub python scripts/download_models.py "${DL_ARGS[@]}"
 
 echo "== 5. Đồng bộ thư viện Python cho inspect"
 uv sync
