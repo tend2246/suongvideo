@@ -227,6 +227,19 @@ class LocalASRProvider:
     def embed(self, model: str, texts: list[str]) -> list[list[float]]:
         raise ProviderConfigError("local_asr không hỗ trợ embedding")
 
+    def _is_hallucination(self, start: float, end: float, text: str, no_speech_prob: float | None = None) -> bool:
+        dur = max(0.0, end - start)
+        n_words = len(text.split())
+        if n_words == 0:
+            return True
+        if dur <= 0.65 and n_words >= 6:
+            return True
+        if dur < 0.30 and len(text) <= 15:
+            return True
+        if no_speech_prob is not None and no_speech_prob > 0.8 and n_words >= 5:
+            return True
+        return False
+
     def _run_transcribe(self, whisper_model: Any, audio_path: Path) -> dict[str, Any]:
         target_audio = separate_vocals_demucs(audio_path)
         vocals_separated = target_audio != audio_path
@@ -237,12 +250,21 @@ class LocalASRProvider:
                 vad_filter=True,
                 vad_parameters={"min_silence_duration_ms": 350, "speech_pad_ms": 200},
                 word_timestamps=True,
+                condition_on_previous_text=False,
+                no_speech_threshold=0.6,
+                hallucination_silence_threshold=1.0,
             )
         except TypeError:
             segments, info = whisper_model.transcribe(str(target_audio), language="vi", vad_filter=True)
 
         raw_segs: list[dict[str, Any]] = []
         for s in segments:
+            s_start = float(s.start)
+            s_end = float(s.end)
+            s_text = str(s.text).strip()
+            nsp = getattr(s, "no_speech_prob", None)
+            if self._is_hallucination(s_start, s_end, s_text, float(nsp) if isinstance(nsp, int | float) else None):
+                continue
             words_attr = getattr(s, "words", None)
             words = (
                 [
@@ -259,13 +281,17 @@ class LocalASRProvider:
             )
             raw_segs.append(
                 {
-                    "start": float(s.start),
-                    "end": float(s.end),
-                    "text": str(s.text).strip(),
+                    "start": s_start,
+                    "end": s_end,
+                    "text": s_text,
                     "words": words,
                 }
             )
-        segs = split_segments_into_sentences(raw_segs)
+        segs = [
+            seg
+            for seg in split_segments_into_sentences(raw_segs)
+            if not self._is_hallucination(float(seg["start"]), float(seg["end"]), str(seg["text"]))
+        ]
         out: dict[str, Any] = {
             "text": " ".join(s["text"] for s in segs),
             "language": getattr(info, "language", "vi"),

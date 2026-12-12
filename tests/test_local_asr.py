@@ -147,3 +147,29 @@ def test_unload_clears_cached_models_and_l4_config_loads() -> None:
     assert l4_cfg.models["local_text_27b"].model == "qwen3.5:27b"
     assert l4_cfg.models["local_asr"].model == "qbsmlabs/PhoWhisper-large"
 
+
+def test_filters_whisper_hallucination_segments(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    class HallucinatingModel:
+        def __init__(self, model_path: str, *, device: str, compute_type: str) -> None:
+            pass
+
+        def transcribe(self, path: str, **kwargs: Any) -> tuple[Any, Any]:
+            segs = iter(
+                [
+                    SimpleNamespace(start=0.0, end=2.5, text="Sò lạnh K52 đông được cả đá.", no_speech_prob=0.1),
+                    SimpleNamespace(start=37.8, end=38.0, text="Bình.", no_speech_prob=0.2),
+                    SimpleNamespace(
+                        start=38.0,
+                        end=38.3,
+                        text="Hình ảnh một số hình ảnh trong một bản tình thi của một người đàn ông trong gia đình.",
+                        no_speech_prob=0.9,
+                    ),
+                ]
+            )
+            return segs, SimpleNamespace(language="vi")
+
+    monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=HallucinatingModel))
+    provider = LocalASRProvider(device="cpu", compute_type="int8", models_dir=tmp_path)
+    out = provider.transcribe("qbsmlabs/PhoWhisper-large", tmp_path / "a.wav")
+    assert out["segments"] == [{"start": 0.0, "end": 2.5, "text": "Sò lạnh K52 đông được cả đá."}]
+
