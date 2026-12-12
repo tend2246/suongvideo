@@ -21,3 +21,13 @@ Giao theo thứ tự; mỗi task một nhánh, một pull request. Task chỉ xo
 | [T10](T10.md) | Publishing: kênh, khớp kênh, hàng chờ, kiểm trùng lặp và chống chép, gói đăng P1 | T9 | publishing-queue, reference-media | PUB-01, PUB-02, PUB-03, PUB-04, REF-05 |
 | [T11](T11.md) | Nhập báo cáo D3/D4, nhãn kết quả | T1 | gmvmax-import | FEEDBACK-01, LABEL-01, LABEL-02, LABEL-03 |
 | [T12](T12.md) | Lệnh pipeline run, báo cáo pilot | T10, T11 | pilot-run | PILOT-01, PILOT-02; chạy khô 1 sản phẩm với --dry-run, rồi chạy thật 1 sản phẩm |
+
+## Giai đoạn tiếp theo — Kho có nhãn & Tự động hóa sản xuất ([NEXT_REQUIREMENTS.md](../NEXT_REQUIREMENTS.md))
+
+| Task | Việc | Sau | Skill | Test nghiệm thu |
+|---|---|---|---|---|
+| [T13](T13.md) | Kho nhạc nền (BGM) & SFX có nhãn + auto-matcher (`audio_assets`, `0005`) | T12 (hoặc độc lập sau T1, T7) | reference-media, spec | LIB-AUD-01, LIB-AUD-02, LIB-AUD-03 |
+| [T14](T14.md) | Nạp hàng loạt clip theo thư mục (`ROLE_TAXONOMY`) + tìm clip ngữ nghĩa E1 | T7 | model-gateway, reference-media | LIB-CLIP-01, LIB-CLIP-02 |
+| [T15](T15.md) | Voice cloning tiếng Việt (`VieNeu-TTS` / `F5-TTS-Vietnamese`) + kho giọng `voices.yaml` | T7 | vi-tts-subtitle, model-gateway | TTS-VI-01, TTS-VI-02 |
+| [T16](T16.md) | Auto-Edit Engine: auto BGM + mix `SFXCue` + `xfade`/`zoompan` + sub động (`pycaps`/ASS) | T13, T14, T15 | ffmpeg-render, vi-tts-subtitle | EDIT-AUTO-01, EDIT-AUTO-02, EDIT-AUTO-03 |
+
