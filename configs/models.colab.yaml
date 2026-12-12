@@ -62,7 +62,7 @@ models:
 
 tasks:
   L1:  {model: local_text_9b, fallback: [], prompt: prompts/L1/v1.md,  temperature: 0.3, max_tokens: 800,  num_ctx: 4096,  think: false, timeout_s: 120, retries: 2, mode: sync, status: trial}
-  L2:  {model: local_text_9b, fallback: [], prompt: prompts/L2/v1.md,  temperature: 0,   max_tokens: 2500, num_ctx: 16384, think: false, timeout_s: 300, retries: 2, mode: sync, status: trial}
+  L2:  {model: local_text_9b, fallback: [], prompt: prompts/L2/v1.md,  temperature: 0,   max_tokens: 3500, num_ctx: 16384, think: false, timeout_s: 420, retries: 2, mode: sync, status: trial}
   L3:  {model: local_text_9b, fallback: [], prompt: prompts/L3/v1.md,  temperature: 0.2, max_tokens: 1500, num_ctx: 8192,  think: false, timeout_s: 180, retries: 2, mode: sync, status: trial}
   L4:  {model: local_text_9b, fallback: [], prompt: prompts/L4/v1.md,  temperature: 0.2, max_tokens: 2000, num_ctx: 16384, think: false, timeout_s: 300, retries: 2, mode: sync, status: trial}
   L5:  {model: local_text_9b, fallback: [], prompt: prompts/L5/v1.md,  temperature: 0.2, max_tokens: 2500, num_ctx: 12288, think: false, timeout_s: 300, retries: 2, mode: sync, status: trial}
@@ -73,7 +73,7 @@ tasks:
   L10: {model: local_text_9b, fallback: [], prompt: prompts/L10/v1.md, temperature: 0,   max_tokens: 800,  num_ctx: 8192,  think: false, timeout_s: 180, retries: 2, mode: sync, status: trial}
   V1:  {model: local_text_9b, fallback: [], prompt: prompts/V1/v1.md,  temperature: 0,   max_tokens: 800,  num_ctx: 8192,  think: false, timeout_s: 180, retries: 2, mode: sync, status: trial}
   V2:  {model: local_text_9b, fallback: [], prompt: prompts/V2/v1.md,  temperature: 0,   max_tokens: 600,  num_ctx: 8192,  think: false, timeout_s: 180, retries: 2, mode: sync, status: trial}
-  V3:  {model: local_text_9b, fallback: [], prompt: prompts/V3/v1.md,  temperature: 0,   max_tokens: 800,  num_ctx: 12288, think: false, timeout_s: 240, retries: 2, mode: sync, status: trial}
+  V3:  {model: local_text_9b, fallback: [], prompt: prompts/V3/v1.md,  temperature: 0,   max_tokens: 1800, num_ctx: 12288, think: false, timeout_s: 420, retries: 2, mode: sync, status: trial}
   E1:  {model: local_embed,   fallback: [], max_tokens: 1, retries: 1, mode: sync, status: trial}
   S1:  {model: local_asr,     fallback: [], max_tokens: 1, timeout_s: 600, retries: 1, mode: sync, status: trial}
 

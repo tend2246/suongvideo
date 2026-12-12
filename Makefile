@@ -14,6 +14,8 @@ CACHE_DIR ?=
 DB ?= data/factory.db
 VIDEO_ID ?=
 LIMIT ?= 20
+PHASE ?= 1
+SRT_DIR ?= data/srt
 DRIVE_REMOTE ?= gdrive
 DRIVE_DIR ?= suongvideo/batches
 DRIVE_MOUNT ?=
@@ -81,8 +83,8 @@ help: ## Hiển thị hướng dẫn các lệnh Make
 	@echo "  make colab-pack            Đóng gói dữ liệu đã tải thành $(COLAB_ZIP) để đưa lên Colab"
 	@echo "  make colab-push            Đẩy gói $(COLAB_ZIP) mới nhất lên thư mục Google Drive '$(DRIVE_DIR)'"
 	@echo "  make list                  Liệt kê 20 file MP4 tải về mới nhất"
-	@echo "  make inspect-plan          Xem kế hoạch inspect (S1 -> V3 -> L2, không chạy model, không xóa MP4)"
-	@echo "  make inspect               Phân tích nội dung video đã tải (S1 -> V3 -> L2, giữ nguyên MP4) và xuất báo cáo"
+	@echo "  make inspect-plan          Xem kế hoạch inspect (mặc định PHASE=1: S1 + Cleaner + SRT + L2, bỏ V3)"
+	@echo "  make inspect               Phân tích video đã tải (PHASE=1 tách nhạc + S1 + lọc chính tả + L2, giữ MP4)"
 	@echo "  make inspect-report        Xem lại báo cáo nội dung đã inspect từ $(DB)"
 	@echo ""
 	@echo "Tùy chọn thêm (truyền cuối lệnh):"
@@ -91,6 +93,8 @@ help: ## Hiển thị hướng dẫn các lệnh Make
 	@echo "  PRODUCT=1737346155651237176  Lọc theo product_id"
 	@echo "  VIDEO_ID=7691614911352343815 Chỉ định 1 video_id khi inspect"
 	@echo "  LIMIT=20                   Số video tối đa in trong inspect-report"
+	@echo "  PHASE=1|2                  1: lời thoại + lọc chính tả + SRT + storytelling (mặc định); 2: thêm V3 khung hình"
+	@echo "  SRT_DIR=data/srt           Thư mục xuất file phụ đề .srt"
 	@echo "  DOWNLOADER=yt-dlp          Đổi bộ tải (mặc định: videodl)"
 	@echo "  CACHE_DIR=path/to/dir      Đổi thư mục lưu video"
 	@echo "  DB=path/to/factory.db      Đổi file SQLite (mặc định: data/factory.db)"
@@ -142,12 +146,15 @@ inspect-plan: ## Xem kế hoạch inspect (không chạy model, không xóa file
 		$(if $(PRODUCT),--product "$(PRODUCT)",) \
 		$(if $(VIDEO_ID),--video-id "$(VIDEO_ID)",) \
 		$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",) \
+		--phase "$(PHASE)" \
+		--srt-dir "$(SRT_DIR)" \
 		--keep-files
 
-inspect: ## Inspect nội dung video đã tải (S1 -> V3 -> L2, giữ nguyên file MP4) và xuất báo cáo ra data/inspect_reports/
+inspect: ## Inspect nội dung video đã tải (PHASE=1 mặc định: S1 + lọc chính tả + SRT + L2, giữ nguyên MP4)
 	@PENDING=$$(python3 scripts/inspect_report.py --db "$(DB)" \
 		$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",) \
 		$(if $(VIDEO_ID),--video-id "$(VIDEO_ID)",) \
+		--phase "$(PHASE)" \
 		--count-pending); \
 	if [ "$$PENDING" -gt 0 ]; then \
 		command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || { \
@@ -168,6 +175,8 @@ inspect: ## Inspect nội dung video đã tải (S1 -> V3 -> L2, giữ nguyên f
 			$(if $(PRODUCT),--product "$(PRODUCT)",) \
 			$(if $(VIDEO_ID),--video-id "$(VIDEO_ID)",) \
 			$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",) \
+			--phase "$(PHASE)" \
+			--srt-dir "$(SRT_DIR)" \
 			--live --allow-trial --keep-files; \
 	else \
 		echo "[inspect] Không có video mới chờ phân tích trong cache; xuất báo cáo từ $(DB)."; \

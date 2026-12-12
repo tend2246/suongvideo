@@ -42,13 +42,21 @@ def add_parser(sub: Any) -> None:
     f.add_argument("--top", type=int, default=10)
     f.add_argument("--live", action="store_true", help="tải thật (chỉ khi người dùng yêu cầu)")
 
-    a = ss.add_parser("analyze", help="S1 → V3 cho cả lô, ghi kết quả, xóa file (không --live: in kế hoạch)")
+    a = ss.add_parser("analyze", help="S1 → V3 (hoặc Phase 1 chỉ lời thoại + Cleaner) → L2, ghi DB")
     common(a)
     a.add_argument("--product", default=None, help="chỉ video gắn product_id này")
     a.add_argument("--video-id", action="append", default=None)
     a.add_argument("--live", action="store_true", help="chạy model local thật qua Model Gateway")
     a.add_argument("--allow-trial", action="store_true", help="cho phép model đang ở trạng thái trial (G30)")
     a.add_argument("--keep-files", action="store_true", help="giữ nguyên file video trong cache, không xóa sau phân tích")
+    a.add_argument(
+        "--phase",
+        type=int,
+        choices=[1, 2],
+        default=2,
+        help="1: tách nhạc + S1 câu ngắn + lọc chính tả + SRT + L2 (bỏ V3); 2: đầy đủ S1 + V3 + L2",
+    )
+    a.add_argument("--srt-dir", default=str(REPO_ROOT / "data" / "srt"), help="thư mục xuất file .srt")
 
     pg = ss.add_parser("purge", help="xóa mọi file còn sót trong data/reference_cache/")
     common(pg)
@@ -116,9 +124,19 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     conn = open_db(args.db)
     try:
         keep_files = bool(getattr(args, "keep_files", False))
+        phase = int(getattr(args, "phase", 2))
+        srt_dir = Path(getattr(args, "srt_dir", None) or (REPO_ROOT / "data" / "srt"))
         ids = args.video_id or pending_videos(conn, cache)
         if keep_files and not args.video_id:
-            done_ids = {r[0] for r in conn.execute("SELECT DISTINCT video_id FROM video_features").fetchall()}
+            feat_rows = conn.execute("SELECT video_id, features_json FROM video_features").fetchall()
+            done_ids: set[str] = set()
+            for fr in feat_rows:
+                try:
+                    src = json.loads(fr["features_json"] or "{}").get("storyboard_source")
+                except json.JSONDecodeError:
+                    src = None
+                if phase == 1 or src != "transcript":
+                    done_ids.add(fr["video_id"])
             ids = [v for v in ids if v not in done_ids]
         if args.product:
             ids = [
@@ -136,7 +154,13 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                 )
             ]
         tail = " (giữ nguyên file MP4)." if keep_files else " → xóa file."
-        print(f"{len(ids)} video chờ phân tích: S1 cả lô → V3 cả lô → L2 (J8a) cả lô{tail}")
+        if phase == 1:
+            print(
+                f"{len(ids)} video chờ phân tích (Phase 1 – lời thoại & storytelling): "
+                f"S1 (tách nhạc + câu ngắn) → Cleaner (lọc chính tả + SRT) → L2 (text-only){tail}"
+            )
+        else:
+            print(f"{len(ids)} video chờ phân tích: S1 cả lô → V3 cả lô → L2 (J8a) cả lô{tail}")
         for vid in ids:
             print(f"  {vid}")
         if not args.live:
@@ -156,7 +180,14 @@ def cmd_analyze(args: argparse.Namespace) -> int:
 
         def j8a(vid: str) -> dict[str, Any]:
             return extract_features(
-                conn, gw, vid, sample_role="product_lookup", product_context=None, cfg=ecfg, storyboard_dir=sdir
+                conn,
+                gw,
+                vid,
+                sample_role="product_lookup",
+                product_context=None,
+                cfg=ecfg,
+                storyboard_dir=sdir,
+                allow_transcript_only=(phase == 1),
             )
 
         res: dict[str, Any] = {"analyzed": [], "deleted": [], "errors": {}, "j8a": {}}
@@ -170,6 +201,8 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                 cfg=cfg,
                 after_analysis=j8a,
                 keep_files=keep_files,
+                phase=phase,
+                srt_dir=srt_dir,
             )
         finally:
             if not keep_files:

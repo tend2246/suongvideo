@@ -105,7 +105,7 @@ def collect_inspected_videos(
         rows = conn.execute(
             "SELECT * FROM discovered_videos "
             "WHERE transcript_text IS NOT NULL "
-            "   OR download_status IN ('fetched', 'deleted') "
+            "   OR download_status = 'fetched' "
             "   OR video_id IN (SELECT DISTINCT video_id FROM video_analyses) "
             "   OR video_id IN (SELECT DISTINCT video_id FROM video_features) "
             "ORDER BY COALESCE(media_fetched_at, first_seen_at) DESC, rowid DESC "
@@ -177,6 +177,18 @@ def render_markdown(items: list[dict[str, Any]], *, storyboard_dir: Path = DEFAU
         # 1. Lời thoại S1
         lines.append("")
         lines.append("### 1. Lời thoại (S1 - ASR)")
+        if isinstance(a_data, dict) and a_data.get("cleaning_status"):
+            n_chg = len(a_data.get("cleaning_changes") or [])
+            sep_txt = "Có (Demucs)" if a_data.get("vocals_separated") else "Không"
+            lines.append(
+                f"- **Tách nhạc nền**: {sep_txt} | **Lọc chính tả**: `{a_data.get('cleaning_status')}` "
+                f"(sửa {n_chg} câu)"
+            )
+            for chg in (a_data.get("cleaning_changes") or [])[:5]:
+                if isinstance(chg, dict):
+                    lines.append(
+                        f"  - Câu #{chg.get('id')}: `{chg.get('before')}` → `{chg.get('after')}`"
+                    )
         transcript = item["transcript"]
         if transcript is None:
             lines.append("- _Chưa có dữ liệu S1._")
@@ -193,7 +205,9 @@ def render_markdown(items: list[dict[str, Any]], *, storyboard_dir: Path = DEFAU
         lines.append("")
         lines.append("### 2. Hình ảnh & cảnh quay (V3)")
         v3 = a_data.get("v3") if isinstance(a_data, dict) else None
-        if not isinstance(v3, dict):
+        if isinstance(a_data, dict) and a_data.get("phase") == 1 and not isinstance(v3, dict):
+            lines.append("- _Phase 1: bỏ qua V3 để tập trung vào lời thoại & storytelling (dùng `PHASE=2` ở Phase 2)._")
+        elif not isinstance(v3, dict):
             lines.append("- _Chưa có dữ liệu V3._")
         else:
             lines.append(
@@ -267,7 +281,13 @@ def render_markdown(items: list[dict[str, Any]], *, storyboard_dir: Path = DEFAU
     return "\n".join(lines)
 
 
-def count_pending(conn: sqlite3.Connection, cache_dir: Path, *, video_ids: list[str] | None = None) -> int:
+def count_pending(
+    conn: sqlite3.Connection,
+    cache_dir: Path,
+    *,
+    video_ids: list[str] | None = None,
+    phase: int = 1,
+) -> int:
     """Đếm video `fetched` còn thư mục trong cache và chưa hoàn tất J8a (nếu không chỉ định `video_ids`)."""
     if not _has_table(conn, "discovered_videos"):
         return 0
@@ -278,11 +298,17 @@ def count_pending(conn: sqlite3.Connection, cache_dir: Path, *, video_ids: list[
             video_ids,
         ).fetchall()
     elif _has_table(conn, "video_features"):
-        rows = conn.execute(
-            "SELECT video_id FROM discovered_videos "
-            "WHERE download_status = 'fetched' "
-            "  AND video_id NOT IN (SELECT DISTINCT video_id FROM video_features)"
-        ).fetchall()
+        done_rows = conn.execute("SELECT video_id, features_json FROM video_features").fetchall()
+        done_ids: set[str] = set()
+        for fr in done_rows:
+            try:
+                src = json.loads(fr["features_json"] or "{}").get("storyboard_source")
+            except json.JSONDecodeError:
+                src = None
+            if phase == 1 or src != "transcript":
+                done_ids.add(fr["video_id"])
+        all_rows = conn.execute("SELECT video_id FROM discovered_videos WHERE download_status = 'fetched'").fetchall()
+        rows = [r for r in all_rows if r["video_id"] not in done_ids]
     else:
         rows = conn.execute("SELECT video_id FROM discovered_videos WHERE download_status = 'fetched'").fetchall()
     return sum(1 for r in rows if (cache_dir / r["video_id"]).is_dir())
@@ -296,6 +322,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=20)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     parser.add_argument("--storyboard-dir", type=Path, default=DEFAULT_STORYBOARD_DIR)
+    parser.add_argument("--phase", type=int, choices=[1, 2], default=1)
     parser.add_argument("--no-write", action="store_true", help="Chỉ in ra màn hình, không ghi file")
     parser.add_argument("--count-pending", action="store_true", help="Chỉ in số video đang chờ inspect trong cache")
     args = parser.parse_args(argv)
@@ -311,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
     conn.row_factory = sqlite3.Row
     try:
         if args.count_pending:
-            print(count_pending(conn, args.cache_dir, video_ids=args.video_id))
+            print(count_pending(conn, args.cache_dir, video_ids=args.video_id, phase=args.phase))
             return 0
         items = collect_inspected_videos(conn, video_ids=args.video_id, limit=args.limit)
     finally:

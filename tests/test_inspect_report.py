@@ -243,3 +243,138 @@ def test_makefile_inspect_targets_parse() -> None:
     ):
         res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
         assert res.returncode == 0, f"{cmd} failed: {res.stderr}"
+
+
+def test_phase1_pipeline_cleans_transcript_writes_srt_skips_v3_and_upgrades_phase2(tmp_path: Path) -> None:
+    from src.analysis.reference_analyzer import analyze_batch
+    from src.evaluation.eval_config import load_eval_config
+    from src.evaluation.feature_extractor import extract_features
+    from src.models.config import load_models_config
+    from src.models.gateway import ModelGateway
+    from src.models.providers.base import ProviderResponse
+
+    db_path = tmp_path / "factory.db"
+    cache_dir = tmp_path / "reference_cache"
+    srt_dir = tmp_path / "srt"
+    sdir = tmp_path / "storyboards"
+    vid = "7691614911352343815"
+    vdir = cache_dir / vid
+    vdir.mkdir(parents=True)
+    (vdir / f"{vid}.mp4").write_bytes(b"mp4")
+
+    class Phase1Tools:
+        def extract_audio(self, video: Path, out: Path) -> Path:
+            out.write_bytes(b"wav")
+            return out
+
+        def duration(self, video: Path) -> float:
+            return 18.0
+
+        def extract_frames(self, video: Path, out_dir: Path, max_frames: int) -> list[dict[str, object]]:
+            raise AssertionError("Phase 1 không được gọi extract_frames (V3)")
+
+        def phash(self, path: Path) -> str:
+            raise AssertionError("Phase 1 không được gọi phash")
+
+        def contact_sheets(self, paths: list[Path], max_img: int, max_side: int) -> list[Path]:
+            raise AssertionError("Phase 1 không được gọi contact_sheets")
+
+    cfg = load_models_config()
+    ecfg = load_eval_config()
+
+    class CleanTextProvider:
+        def generate(self, req: object) -> ProviderResponse:
+            return ProviderResponse(
+                text=json.dumps(
+                    {"segments": [{"id": 1, "text": "Sò lạnh hạ nhiệt âm 9 độ C nha anh em"}]},
+                    ensure_ascii=False,
+                )
+            )
+
+    class FakeASRProvider:
+        def transcribe(self, model: str, audio_path: Path) -> dict[str, object]:
+            return {
+                "text": "Sọ lạnh hạ nhiệt âm chính độ xê nha anh em",
+                "language": "vi",
+                "segments": [{"start": 0.0, "end": 3.5, "text": "Sọ lạnh hạ nhiệt âm chính độ xê nha anh em"}],
+                "vocals_separated": True,
+            }
+
+    l2_payload = {
+        "features": {
+            "hook_type": "ket_qua_truoc",
+            "hook_dien_giai": "Nêu ngay khả năng hạ nhiệt sâu ở đầu video.",
+            "format": "review_nhan_vat",
+            "kieu_loi": "chia_se_trai_nghiem",
+            "cta_type": "truc_tiep",
+            "cta_giay": 15.0,
+            "lo_san_pham_giay": None,
+            "nhac_gia": False,
+            "nhac_khuyen_mai": False,
+            "chu_tren_man_hinh": False,
+            "nhac_mood": None,
+            "kich_ban_dien_giai": [
+                {"phan": "hook", "tu_giay": 0.0, "den_giay": 3.5, "y_chinh": "Giới thiệu khả năng làm mát sâu."}
+            ],
+            "storyboard": [],
+            "claims": [],
+            "confidence": 0.8,
+        },
+        "eval": None,
+    }
+
+    conn = open_db(db_path)
+    try:
+        conn.execute(
+            "INSERT INTO discovered_videos (video_id, canonical_url, provider_name, download_status, caption) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (vid, f"https://www.tiktok.com/@demo/video/{vid}", "manual_urls", "fetched", "Sò lạnh gaming"),
+        )
+        conn.commit()
+        gw = ModelGateway(cfg, conn, live=True, allow_trial=True, source_guard=None)
+        gw._providers[gw.spec(cfg.tasks["S1"].model).provider] = FakeASRProvider()
+        gw._providers[gw.spec(cfg.tasks["L1"].model).provider] = CleanTextProvider()
+
+        from types import SimpleNamespace
+
+        gw.json = lambda task_id, schema, variables, **kw: SimpleNamespace(  # type: ignore[method-assign]
+            status="ok",
+            model_ref="fake/qwen3.5:9b",
+            output=l2_payload,
+        )
+
+        res = analyze_batch(
+            conn,
+            gw,
+            Phase1Tools(),  # type: ignore[arg-type]
+            [vid],
+            cache_dir=cache_dir,
+            after_analysis=lambda v: extract_features(
+                conn,
+                gw,
+                v,
+                sample_role="product_lookup",
+                product_context=None,
+                cfg=ecfg,
+                storyboard_dir=sdir,
+                allow_transcript_only=True,
+            ),
+            keep_files=True,
+            phase=1,
+            srt_dir=srt_dir,
+        )
+        assert res["analyzed"] == [vid]
+        assert res["j8a"][vid]["status"] == "done"
+        assert (srt_dir / f"{vid}.srt").is_file()
+        srt_txt = (srt_dir / f"{vid}.srt").read_text(encoding="utf-8")
+        assert "Sò lạnh hạ nhiệt âm 9 độ C nha anh em" in srt_txt
+        assert (vdir / f"{vid}.mp4").is_file()
+
+        assert count_pending(conn, cache_dir, phase=1) == 0
+        assert count_pending(conn, cache_dir, phase=2) == 1
+
+        md = render_markdown(collect_inspected_videos(conn))
+        assert "Có (Demucs)" in md
+        assert "Phase 1: bỏ qua V3" in md
+    finally:
+        conn.close()

@@ -193,10 +193,11 @@ def extract_features(
     product_context: dict[str, Any] | None,
     cfg: dict[str, Any],
     storyboard_dir: Path,
+    allow_transcript_only: bool = False,
 ) -> dict[str, Any]:
     schema_version = str(cfg["j8a"]["schema_version"])
     cached = cached_features(conn, video_id, schema_version)
-    if cached is not None:
+    if cached is not None and (allow_transcript_only or cached.get("storyboard_source") != "transcript"):
         return {"status": "cached", "features": cached, "flags": cached.get("review_flags") or []}
 
     inputs = storyboard_inputs(conn, video_id)
@@ -216,17 +217,20 @@ def extract_features(
         return {"status": "done", "features": features, "flags": features["review_flags"]}
 
     media = inputs["transcript_has_timestamps"] and bool(inputs["scenes"])
+    transcript_only = allow_transcript_only and inputs["transcript_has_timestamps"] and not media
+    has_story_input = media or transcript_only
+    mode = "media" if media else ("transcript" if transcript_only else "metadata_only")
     variables: dict[str, Any] = {
-        "mode": "media" if media else "metadata_only",
+        "mode": mode,
         "video_id": video_id,
         "metadata": json.dumps(inputs["metadata"], ensure_ascii=False, default=str),
         "product_context": json.dumps(product_context or {}, ensure_ascii=False, default=str),
-        "transcript": json.dumps(inputs["transcript_segments"], ensure_ascii=False) if media else "",
+        "transcript": json.dumps(inputs["transcript_segments"], ensure_ascii=False) if has_story_input else "",
         "scenes": json.dumps(inputs["scenes"], ensure_ascii=False) if media else "",
         "operator_notes": "",
         "max_verbatim_words": int(cfg["anti_copy"]["max_verbatim_words"]),
     }
-    if not media:
+    if not has_story_input:
         reason = (
             f"download_status = {inputs['download_status']}"
             if inputs["download_status"] in ("blocked", "failed")
@@ -239,16 +243,17 @@ def extract_features(
         return {"status": "failed", "features": None, "flags": [], "error": res.status}
     raw = res.output.get("features") if isinstance(res.output, dict) else None
     eval_block = res.output.get("eval") if isinstance(res.output, dict) else None  # khối J8b, cho `pipeline run`
+    source = "media" if media else ("transcript" if transcript_only else None)
     features, _ = _finalize(
         dict(raw or {}),
         inputs,
-        source="media" if media else None,
+        source=source,
         sample_role=sample_role,
         cfg=cfg,
         sources_text=sources_text,
         allow=allow,
     )
-    if not media:
+    if not has_story_input:
         cap = float(cfg["j8a"]["metadata_only_confidence_max"])
         conf = features.get("confidence")
         features["confidence"] = None if conf is None else min(float(conf), cap)  # thiếu thì giữ null
