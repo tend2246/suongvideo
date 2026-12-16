@@ -112,7 +112,7 @@ class GoogleChirpBackend:
 def _load_vieneu() -> Any:
     from vieneu import Vieneu  # type: ignore[import-not-found]  # gói tùy chọn, cài lúc chạy bằng `uv run --with vieneu` (D-061)
 
-    return Vieneu()
+    return Vieneu(backend="onnx")  # có GPU thì mặc định là PyTorch, cần thêm torch + transformers
 
 
 class VieNeuBackend:

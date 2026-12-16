@@ -178,3 +178,18 @@ def test_cleaner_prompt_does_not_rename_other_games_to_PUBG() -> None:
     from src.analysis.transcript_cleaner import _build_cleaning_prompt
 
     assert "-> 'PUBG'" not in _build_cleaning_prompt([], {})
+
+
+def test_vieneu_is_forced_onto_onnx_even_when_a_gpu_is_present(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Có CUDA thì VieNeu mặc định chọn bản PyTorch, cần torch + transformers ngoài gói lõi (lỗi trên Colab A100).
+    import sys
+    from types import ModuleType
+
+    from src.adapters.tts_backend import _load_vieneu
+
+    seen: dict[str, Any] = {}
+    fake = ModuleType("vieneu")
+    fake.Vieneu = lambda **kwargs: seen.update(kwargs)  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "vieneu", fake)
+    _load_vieneu()
+    assert seen == {"backend": "onnx"}
