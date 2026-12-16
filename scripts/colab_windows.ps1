@@ -72,7 +72,8 @@ function Ensure-DriveConnection {
     if ($choice -ne "2") {
         if (-not (Get-Command rclone -ErrorAction SilentlyContinue)) {
             if (Get-Command winget -ErrorAction SilentlyContinue) {
-                winget install --id Rclone.Rclone -e
+                # Start-Process: gọi trần trong hàm thì stdout bị thu vào giá trị trả về, người dùng không thấy gì
+                Start-Process -FilePath winget -ArgumentList "install","--id","Rclone.Rclone","-e" -NoNewWindow -Wait
                 Refresh-EnvPath
             } else {
                 Write-Host "Máy thiếu winget. Cài rclone hoặc Google Drive for Desktop rồi chạy lại." -ForegroundColor Red
@@ -81,7 +82,7 @@ function Ensure-DriveConnection {
         }
         if (Get-Command rclone -ErrorAction SilentlyContinue) {
             Write-Host "Mở rclone config - đặt tên remote là '$Remote', chọn Google Drive (drive), rồi đăng nhập trình duyệt." -ForegroundColor Cyan
-            rclone config
+            Start-Process -FilePath rclone -ArgumentList "config" -NoNewWindow -Wait
             $remotes = rclone listremotes 2>$null
             if ($remotes -contains "${Remote}:") {
                 return $true

@@ -15,7 +15,14 @@ from typing import Any, Literal
 
 from src.production.approval import ready_for_queue
 from src.publishing.channels import get_channel
-from src.publishing.duplicate import DuplicateReport, Embedder, check_duplicates, edit_plan_texts, source_video_ids
+from src.publishing.duplicate import (
+    DuplicateReport,
+    Embedder,
+    check_duplicates,
+    edit_plan_texts,
+    similar_queued_items,
+    source_video_ids,
+)
 from src.publishing.matching import match_channel
 
 STAMP = "%Y-%m-%d %H:%M:%S"
@@ -74,10 +81,14 @@ def enqueue(
     if mismatch:
         return EnqueueResult("refused", "channel_mismatch:" + ",".join(mismatch))
     old = conn.execute(
-        "SELECT publish_id, status FROM publish_items WHERE production_run_id = ?", (run["run_id"],)
+        "SELECT publish_id, status, channel_id, tiktok_video_id, duplicate_check_json FROM publish_items "
+        "WHERE production_run_id = ?",
+        (run["run_id"],),
     ).fetchone()
-    if old is not None and old["status"] in ("queued", "posted"):
-        return EnqueueResult("refused", "already_queued", old["publish_id"])
+    if old is not None:
+        refusal = _refuse_requeue(old, channel_id)
+        if refusal:
+            return EnqueueResult("refused", refusal, old["publish_id"])
     edit_plan = _read_json(run["edit_plan_path"])
     manifest = _read_json(run["manifest_path"]) or {}
     video = Path(run["output_mp4_path"]) if run["output_mp4_path"] else None
@@ -101,6 +112,15 @@ def enqueue(
     status = "blocked_duplicate" if report.blocked else "queued"
     check = json.loads(report.to_json())
     check["fingerprint"] = report.checks.get("fingerprint")
+    if not report.blocked:
+        check["similar_queued"] = similar_queued_items(
+            conn,
+            run_id=run["run_id"],
+            product_id=run["product_id"],
+            fingerprint=check["fingerprint"],
+            embedder=embedder,
+            cfg=cfg,
+        )
     conn.execute(
         "INSERT OR REPLACE INTO publish_items (publish_id, production_run_id, channel_id, product_id, status, "
         "aigc_label_required, duplicate_check_json, approved_by, caption, block_reason, source_video_id, created_at) "
@@ -127,6 +147,22 @@ def enqueue(
     if report.blocked:
         return EnqueueResult("blocked_duplicate", report.reasons[0], publish_id, report)
     return EnqueueResult("queued", None, publish_id, report)
+
+
+def _refuse_requeue(old: sqlite3.Row, channel_id: str) -> str | None:
+    """Lý do không cho ghi đè mục cũ của cùng video; None nếu được enqueue lại."""
+    status = old["status"]
+    if status == "posted" or old["tiktok_video_id"]:
+        return "already_queued" if status == "posted" else "already_posted"
+    if status == "queued":
+        return "already_queued"
+    if status == "blocked_duplicate":
+        stored = json.loads(old["duplicate_check_json"] or "{}")
+        if stored.get("status") != "unverified":
+            return "blocked_duplicate_final"  # 17.6: quay lại Evolution
+        if old["channel_id"] != channel_id:
+            return "blocked_duplicate_other_channel"  # 17.6: không đổi kênh để lách
+    return None
 
 
 def _is_ai_pipeline(conn: sqlite3.Connection, genome_id: str | None) -> bool:

@@ -93,7 +93,7 @@ def test_clean_transcript_live_gateway_provider_and_error_fallback() -> None:
                 )
             )
 
-    gw = ModelGateway(cfg, live=True, source_guard=None)
+    gw = ModelGateway(cfg, live=True, allow_trial=True, source_guard=None)
     gw._providers[gw.spec(cfg.tasks["L1"].model).provider] = FakeTextProvider()
 
     out = clean_transcript_segments(
@@ -110,7 +110,7 @@ def test_clean_transcript_live_gateway_provider_and_error_fallback() -> None:
         def generate(self, req: Any) -> ProviderResponse:
             raise RuntimeError("timeout")
 
-    gw_broken = ModelGateway(cfg, live=True, source_guard=None)
+    gw_broken = ModelGateway(cfg, live=True, allow_trial=True, source_guard=None)
     gw_broken._providers[gw_broken.spec(cfg.tasks["L1"].model).provider] = BrokenProvider()
     orig = [{"start": 0.0, "end": 2.0, "text": "Câu gốc giữ nguyên"}]
     out_err = clean_transcript_segments(gw_broken, "vid3", orig)

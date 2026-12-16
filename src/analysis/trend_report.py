@@ -26,8 +26,6 @@ from pydantic import BaseModel, Field
 
 from src.evaluation.anti_copy import words
 from src.models.gateway import ModelGateway
-from src.models.providers.base import ProviderRequest
-from src.models.repair import OutputInvalid, parse_output
 
 DEFAULT_TREND_OUT_DIR = Path("data/trend_reports")
 
@@ -305,10 +303,7 @@ def _counter_list(items: list[dict[str, Any]], field: str) -> list[dict[str, Any
         if val:
             counts[str(val)] += 1
     total = sum(counts.values()) or 1
-    return [
-        {"value": k, "count": v, "pct": round(v * 100 / total, 1)}
-        for k, v in counts.most_common()
-    ]
+    return [{"value": k, "count": v, "pct": round(v * 100 / total, 1)} for k, v in counts.most_common()]
 
 
 def summarize_trend_stats(
@@ -450,32 +445,27 @@ def analyze_trends_with_llm(
     if gateway is None or not gateway.live:
         return None, None, "skipped"
 
-    task_cfg = gateway.config.tasks.get("L3") or gateway.config.tasks.get("L1")
     task_id = "L3" if "L3" in gateway.config.tasks else "L1"
-    model_key = task_cfg.model if task_cfg else next(iter(gateway.config.models))
-    spec = gateway.spec(model_key)
-    provider = gateway.provider(spec.provider)
-    req = ProviderRequest(
-        task_id=task_id,
-        model=spec.model,
-        prompt=_build_trend_prompt(summary, unique_videos),
-        json_schema=TrendInsightsOutput.model_json_schema(),
-        temperature=0.2,
-        max_tokens=3000,
-        num_ctx=task_cfg.num_ctx if task_cfg else 16384,
-        think=False,
-        timeout_s=max(180, int(task_cfg.timeout_s if task_cfg else 240)),
-        keep_alive=gateway.keep_alive,
-        subject_ref="trend_batch",
-    )
+    model_ref: str | None = None
     try:
-        resp = provider.generate(req)
-        parsed = parse_output(resp.text, TrendInsightsOutput)
-        out = parsed if isinstance(parsed, dict) else parsed.model_dump()
-        return out, gateway.model_ref(model_key), "ok"
-    except (OutputInvalid, Exception) as exc:
+        task_cfg = gateway.task(task_id)
+        model_ref = gateway.model_ref(task_cfg.model)
+        res = gateway.json_prompt(
+            task_id,
+            TrendInsightsOutput,
+            _build_trend_prompt(summary, unique_videos),
+            subject_ref="trend_batch",
+            temperature=0.2,
+            max_tokens=3000,
+            num_ctx=task_cfg.num_ctx,
+            timeout_s=max(180, task_cfg.timeout_s),
+        )
+        if res.output is None:
+            raise RuntimeError(f"{task_id} {res.status}")
+        return res.output, res.model_ref, "ok"
+    except Exception as exc:
         print(f"[trend-analyze] Lỗi gọi LLM tổng hợp xu hướng ({type(exc).__name__}: {exc})", file=sys.stderr)
-        return None, gateway.model_ref(model_key), "failed"
+        return None, model_ref, "failed"
 
 
 def _fmt_dist(rows: list[dict[str, Any]]) -> str:
@@ -626,9 +616,7 @@ def run_trend_analysis(
     videos = collect_batch_videos(conn, video_ids=video_ids, product_id=product_id, limit=limit)
     clusters, unique_videos = cluster_duplicate_scripts(videos, similarity_threshold=similarity_threshold)
     summary = summarize_trend_stats(videos, unique_videos, clusters)
-    insights, model_ref, llm_status = analyze_trends_with_llm(
-        gateway, summary, unique_videos, analyzer_fn=analyzer_fn
-    )
+    insights, model_ref, llm_status = analyze_trends_with_llm(gateway, summary, unique_videos, analyzer_fn=analyzer_fn)
     today = date.today().isoformat()
     report = {
         "generated_date": today,

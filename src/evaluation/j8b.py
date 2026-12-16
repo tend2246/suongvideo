@@ -262,7 +262,8 @@ def load_profile(conn: sqlite3.Connection, profile_id: str, version: str) -> Eva
     )
 
 
-def _insert_eval(conn: sqlite3.Connection, ev: VideoEval, g7_review: bool) -> None:
+def _insert_eval(conn: sqlite3.Connection, ev: VideoEval, g7_review: bool, *, guard_review: bool = False) -> None:
+    flags = {key: True for key, on in (("g7_review", g7_review), ("guard_review", guard_review)) if on}
     conn.execute(
         "INSERT INTO video_evals (eval_id, subject_type, video_id, genome_id, production_run_id, profile_id, "
         "profile_version, profile_status, "
@@ -278,7 +279,7 @@ def _insert_eval(conn: sqlite3.Connection, ev: VideoEval, g7_review: bool) -> No
             ev.profile_id,
             ev.profile_version,
             ev.profile_status,
-            json.dumps({**ev.gates, **({"g7_review": True} if g7_review else {})}),
+            json.dumps({**ev.gates, **flags}),
             json.dumps(ev.gates_failed),
             json.dumps({k: v.model_dump() for k, v in ev.scores.items()}, ensure_ascii=False),
             ev.A,

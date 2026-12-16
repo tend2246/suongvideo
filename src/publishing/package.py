@@ -16,6 +16,21 @@ class PublishError(ValueError):
     pass
 
 
+def _similar_already_out(conn: sqlite3.Connection, item: sqlite3.Row) -> str | None:
+    """publish_id của một video giống video này đã đăng hoặc đã xuất gói cho người đăng (mục 17.6)."""
+    mine = set(json.loads(item["duplicate_check_json"] or "{}").get("similar_queued") or [])
+    for r in conn.execute(
+        "SELECT publish_id, status, duplicate_check_json FROM publish_items "
+        "WHERE publish_id != ? AND status IN ('queued', 'posted') ORDER BY publish_id",
+        (item["publish_id"],),
+    ).fetchall():
+        other = json.loads(r["duplicate_check_json"] or "{}")
+        similar = r["publish_id"] in mine or item["publish_id"] in (other.get("similar_queued") or [])
+        if similar and (r["status"] == "posted" or other.get("packaged")):
+            return str(r["publish_id"])
+    return None
+
+
 def build_package(conn: sqlite3.Connection, publish_id: str, out_dir: Path, cfg: dict[str, Any]) -> dict[str, Any]:
     item = conn.execute("SELECT * FROM publish_items WHERE publish_id = ?", (publish_id,)).fetchone()
     if item is None:
@@ -25,6 +40,9 @@ def build_package(conn: sqlite3.Connection, publish_id: str, out_dir: Path, cfg:
     run = conn.execute("SELECT * FROM production_runs WHERE run_id = ?", (item["production_run_id"],)).fetchone()
     if not ready_for_queue(conn, run["variant_code"], t4=run_t4(conn, run["run_id"])):
         raise PublishError(f"{publish_id} chưa qua duyệt bắt buộc (mục 16.6)")
+    twin = _similar_already_out(conn, item)
+    if twin:
+        raise PublishError(f"own_video_similar: {publish_id} giống {twin} đã đăng hoặc đã xuất gói (mục 17.6)")
     video = Path(run["output_mp4_path"] or "")
     if not video.is_file():
         raise PublishError(f"không thấy video {video}")
@@ -60,4 +78,10 @@ def build_package(conn: sqlite3.Connection, publish_id: str, out_dir: Path, cfg:
     (out_dir / f"publish_{publish_id}.json").write_text(
         json.dumps(package, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    check = json.loads(item["duplicate_check_json"] or "{}")
+    conn.execute(
+        "UPDATE publish_items SET duplicate_check_json = ? WHERE publish_id = ?",
+        (json.dumps({**check, "packaged": True}, ensure_ascii=False), publish_id),
+    )
+    conn.commit()
     return package

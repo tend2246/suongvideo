@@ -211,7 +211,7 @@ Theo [cấu hình hiện tại](../configs/discovery_sources.yaml), bộ tải d
 
 ### 5a. Inspect nội dung từng video (`make inspect`)
 
-Sau khi tải xong video vào `data/reference_cache/`, dùng lệnh sau để tự động phân tích nội dung từng video (**lời thoại S1 → mô tả cảnh V3 → cấu trúc & storyboard J8a/L2**, giữ nguyên file `.mp4` bằng `--keep-files`) và xuất báo cáo dễ đọc:
+Sau khi tải xong video vào `data/reference_cache/`, dùng lệnh sau để tự động phân tích nội dung từng video (**lời thoại S1 → mô tả cảnh V3 → cấu trúc & storyboard J8a/L2**, `PHASE=1` mặc định giữ file `.mp4` cho Phase 2; `PHASE=2` xóa file sau khi phân tích xong theo D-014) và xuất báo cáo dễ đọc:
 
 ```bash
 # 1. Xem kế hoạch inspect (không chạy model, không xóa MP4):

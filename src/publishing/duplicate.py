@@ -131,6 +131,43 @@ def _mean_nearest(mine: list[str], other: list[str]) -> float | None:
     return sum(min(hamming(a, b) for b in other) for a in mine) / len(mine)
 
 
+def similar_queued_items(
+    conn: sqlite3.Connection,
+    *,
+    run_id: str,
+    product_id: str,
+    fingerprint: dict[str, Any],
+    embedder: Embedder | None,
+    cfg: dict[str, Any],
+) -> list[str]:
+    """publish_id của các mục `queued` cùng sản phẩm mà video này giống (cùng phép so với video đã đăng).
+
+    Mục 17.6 chỉ chặn khi giống video ĐÃ ĐĂNG, nên danh sách này không chặn enqueue; `build_package` dùng nó để
+    chặn khi một trong hai video đã ra khỏi hệ thống. Không so được thì tính là giống (không đoán)."""
+    dcfg = cfg["duplicate"]
+    lines, hashes = fingerprint.get("lines") or [], fingerprint.get("phashes") or []
+    out: list[str] = []
+    for r in conn.execute(
+        "SELECT publish_id, duplicate_check_json FROM publish_items "
+        "WHERE status = 'queued' AND product_id = ? AND production_run_id != ?",
+        (product_id, run_id),
+    ).fetchall():
+        fp = json.loads(r["duplicate_check_json"] or "{}").get("fingerprint")
+        if not fp or not fp.get("lines") or not lines or embedder is None:
+            out.append(str(r["publish_id"]))
+            continue
+        avg = _mean_nearest(hashes, fp.get("phashes") or [])
+        if avg is not None and avg > float(dcfg["own_avg_hash_hamming_max"]):
+            continue
+        try:
+            similar = avg is None or _max_cos(embedder, lines, fp["lines"]) >= float(dcfg["own_text_similarity_max"])
+        except Exception:
+            similar = True
+        if similar:
+            out.append(str(r["publish_id"]))
+    return out
+
+
 def check_duplicates(
     conn: sqlite3.Connection,
     *,
