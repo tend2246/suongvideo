@@ -109,6 +109,29 @@ class GoogleChirpBackend:
         return str(path)
 
 
+def _load_vieneu() -> Any:
+    from vieneu import Vieneu  # type: ignore[import-not-found]  # gói tùy chọn, cài lúc chạy bằng `uv run --with vieneu` (D-061)
+
+    return Vieneu()
+
+
+class VieNeuBackend:
+    """VieNeu-TTS chạy local, miễn phí (D-061). `voice_id` là tên giọng có sẵn, ví dụ "Hải Đăng"."""
+
+    def __init__(self, out_dir: Path, *, factory: Callable[[], Any] = _load_vieneu) -> None:
+        self.out_dir = Path(out_dir)
+        self.factory = factory
+        self._model: Any = None
+
+    def synthesize(self, text: str, voice_id: str, style: str | None = None) -> str:
+        if self._model is None:
+            self._model = self.factory()
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        path = self.out_dir / f"vieneu_{_digest(text, voice_id)[:16]}.wav"
+        self._model.save(self._model.infer(text, voice=voice_id), str(path))
+        return str(path)
+
+
 class CachedTTS:
     def __init__(self, backend: TTSBackend, cache_dir: Path, model_version: str) -> None:
         self.backend = backend
