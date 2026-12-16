@@ -9,6 +9,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from src.assets import channel_fetch
 from src.assets.pool_indexer import RightsError, RightsInfo, index_asset, register_asset
 from src.core.db import DEFAULT_DB_PATH, open_db
 from src.core.schemas import PRODUCTION_RIGHTS
@@ -25,6 +26,8 @@ def add_parser(sub: Any) -> None:
     i.add_argument("--db", default=str(DEFAULT_DB_PATH))
     i.add_argument("--live", action="store_true", help="đăng ký asset và gọi V1 thật qua Model Gateway")
     i.add_argument("--allow-trial", action="store_true")
+    i.add_argument("--no-face", action="store_true", help="loại cảnh có mặt người (theo tag V1)")
+    channel_fetch.add_parser(ss)
 
 
 def cmd_index(args: argparse.Namespace) -> int:
@@ -59,7 +62,7 @@ def cmd_index(args: argparse.Namespace) -> int:
         gw = ModelGateway(
             load_models_config(), conn, live=True, allow_trial=args.allow_trial, cost_guard=block_paid_calls
         )
-        ids = index_asset(conn, asset_id, gw, load_production_config())
+        ids = index_asset(conn, asset_id, gw, load_production_config(), reject_faces=args.no_face)
         counts: dict[str, int] = {}
         for cid in ids:
             row = conn.execute("SELECT review_status FROM clips WHERE clip_id = ?", (cid,)).fetchone()
@@ -71,4 +74,4 @@ def cmd_index(args: argparse.Namespace) -> int:
 
 
 def run(args: argparse.Namespace) -> int:
-    return {"index": cmd_index}[args.assets_cmd](args)
+    return {"index": cmd_index, "fetch": channel_fetch.cmd_fetch}[args.assets_cmd](args)

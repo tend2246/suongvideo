@@ -329,7 +329,11 @@ def index_asset(
     gateway: ModelGateway,
     cfg: dict[str, Any],
     tools: FootageTools | None = None,
+    *,
+    reject_faces: bool = False,
 ) -> list[str]:
+    """`reject_faces`: clip V1 thấy mặt người nhận `reject`; clip V1 không gắn tag được thì không ghi (chưa kiểm
+    được mặt), để lần chạy sau thử lại. Clip đã ghi từ trước mà có mặt hoặc chưa có tag cũng chuyển `reject`."""
     asset = conn.execute("SELECT * FROM media_assets WHERE asset_id = ?", (asset_id,)).fetchone()
     if asset is None:
         raise RightsError(f"Asset {asset_id} chưa đăng ký (register_asset)")
@@ -349,8 +353,14 @@ def index_asset(
         for s, e in segments:
             start_ms, end_ms = round(s * 1000), round(e * 1000)
             clip_id = _clip_id(asset_id, start_ms, end_ms)
-            ids.append(clip_id)
             if conn.execute("SELECT 1 FROM clips WHERE clip_id = ?", (clip_id,)).fetchone():
+                ids.append(clip_id)
+                if reject_faces:
+                    conn.execute(
+                        "UPDATE clips SET review_status = 'reject' "
+                        "WHERE clip_id = ? AND (has_human_face = 1 OR tag_confidence IS NULL)",
+                        (clip_id,),
+                    )
                 continue
             work = Path(tmp) / clip_id
             metrics = _frame_metrics(
@@ -374,6 +384,12 @@ def index_asset(
             status = decision if tag is not None or decision == "reject" else "review"
             if tag is None and decision == "usable":
                 status = "review"
+            if reject_faces and decision != "reject":
+                if tag is None:
+                    continue
+                if tag.has_human_face:
+                    status = "reject"
+            ids.append(clip_id)
             conn.execute(
                 "INSERT INTO clips (clip_id, asset_id, product_id, file_path, start_ms, end_ms, duration_sec, width, "
                 "height, fps, action_vi, shot_type, role_tags_json, objects_json, blur_score, focus_region_json, "
