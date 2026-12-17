@@ -32,3 +32,25 @@ weights:
   pacing_syllables: 0.20
   structure_completeness: 0.15
   policy_claims: 0.10
+
+learning_set:                    # D-063: bộ video đầu vào để tìm gen trội
+  size: 100
+  groups:                        # số video: bán tốt / bán kém
+    ho_van:             {tot: 10, kem: 5}
+    tai_nghe_bluetooth: {tot: 33, kem: 17}
+    tai_nghe_khac:      {tot: 10, kem: 5}
+    cong_nghe_1_3tr:    {tot: 13, kem: 7}
+  max_videos_per_product: 10
+  max_videos_per_creator: null   # không giới hạn; báo số kênh mà gen thắng khi phân tích
+  duration_mix_target: {under_30s: 0.3, from_30_to_60s: 0.5, over_60s: 0.2}
+  success_metric: units_per_view
+  gene_sources:
+    any_group: [mo_dau, nhip, cau_truc, kieu_demo]
+    same_price_band_only: [noi_gia, chot]
+    never_from_video: [thong_so, pin, chong_on, bao_hanh]
+  dominance:                     # [GĐ] ngưỡng khởi điểm, chỉnh sau khi xem bảng đầu tiên
+    min_videos: 5                # số video tối thiểu mang gen ở nhóm được kết luận
+    min_gap: 0.15                # chênh lệch tỷ lệ xuất hiện giữa nhóm tốt và kém
+    min_creators: 3              # thắng ở ít hơn mức này → chỉ "nên thử"
+    same_price_band_groups: [ho_van, cong_nghe_1_3tr]
+    same_price_band_genes: [noi_gia, chot]
