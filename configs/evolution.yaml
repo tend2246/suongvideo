@@ -54,3 +54,11 @@ learning_set:                    # D-063: bộ video đầu vào để tìm gen 
     min_creators: 3              # thắng ở ít hơn mức này → chỉ "nên thử"
     same_price_band_groups: [ho_van, cong_nghe_1_3tr]
     same_price_band_genes: [noi_gia, chot]
+
+gene_discovery:                  # D-064: khám phá gen mới khi đánh giá lại; [GĐ] ngưỡng khởi điểm
+  min_generation: 1              # thế hệ 0 là bộ video học (vòng đời đầu): không chạy
+  outlier_ratio: 2.0             # thắng bất thường = đơn/lượt xem ≥ 2 lần trung vị của thế hệ
+  min_views: 1000                # dưới mức này không tính vào trung vị và không xét
+  min_orders: 3                  # ít đơn hơn coi là may
+  min_videos_in_generation: 5    # ít video đủ số liệu hơn thì chưa gọi gì là bất thường
+  max_videos: 3                  # số video cho AI xem mỗi lần, lấy từ cao xuống
