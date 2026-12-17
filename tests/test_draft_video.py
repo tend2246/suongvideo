@@ -193,3 +193,10 @@ def test_vieneu_is_forced_onto_onnx_even_when_a_gpu_is_present(monkeypatch: pyte
     monkeypatch.setitem(sys.modules, "vieneu", fake)
     _load_vieneu()
     assert seen == {"backend": "onnx"}
+
+
+def test_make_video_keeps_tokenizers_below_1() -> None:
+    # tokenizers 1.0 bỏ Tokenizer.encode, VieNeu còn gọi hàm đó nhưng chỉ khai tokenizers>=0.20 (lỗi trên Colab).
+    makefile = (Path(__file__).resolve().parents[1] / "Makefile").read_text(encoding="utf-8")
+    line = next(x for x in makefile.splitlines() if "--with vieneu" in x)
+    assert '--with "tokenizers<1"' in line

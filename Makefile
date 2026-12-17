@@ -177,7 +177,7 @@ VIDEO_OUT ?= data/videos
 video: ## Dựng MP4 nháp: kịch bản + kho cảnh + giọng VieNeu-TTS miễn phí (D-061)
 	@[ -n "$(PRODUCT)" ] || { \
 		echo "Cách dùng: make video PRODUCT=tainghe DB=data/tainghe.db SCRIPTS_OUT=data/tainghe/scripts [KB=KB03] [GIONG='Ngọc Linh']" >&2; exit 2; }
-	@uv run --with vieneu python -X utf8 -m src.orchestrator production draft \
+	@uv run --with vieneu --with "tokenizers<1" python -X utf8 -m src.orchestrator production draft \
 		--db "$(DB)" --scripts "$(SCRIPTS_OUT)/latest.json" --product-id "$(PRODUCT)" \
 		--voice "$(GIONG)" --out-root "$(VIDEO_OUT)" \
 		$(if $(KB),--script "$(KB)",) $(if $(filter 1,$(REVIEW)),--include-review,)
