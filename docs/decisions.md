@@ -91,4 +91,5 @@ Claude Code đọc file này ở mọi phiên. Ghi quyết định mới theo m�
 
 ## Mẫu ghi quyết định
 
+| D-068 | 17/12/2026 | Bỏ hướng 3D của D-067 (texture lỗi nhiều). Giữ nhất quán nhân vật `vn-bob-01` bằng LoRA train trên Z-Image (Apache 2.0) với ai-toolkit (MIT), bộ 23 ảnh do người dùng tạo bằng Gemini; ảnh train và LoRA để ngoài repo vì repo công khai; chưa nối vào quy trình dựng video (người dùng yêu cầu trong phiên Claude Code) | 9.4, 13.1, D-004, D-048, D-049, D-067; notebooks/colab_train_lora_vy.ipynb |
 | D-xxx | dd/mm/yyyy | Quyết định một câu | Mục đặc tả hoặc nguồn |
