@@ -92,4 +92,5 @@ Claude Code đọc file này ở mọi phiên. Ghi quyết định mới theo m�
 ## Mẫu ghi quyết định
 
 | D-068 | 17/12/2026 | Bỏ hướng 3D của D-067 (texture lỗi nhiều). Giữ nhất quán nhân vật `vn-bob-01` bằng LoRA train trên Z-Image (Apache 2.0) với ai-toolkit (MIT), bộ 23 ảnh do người dùng tạo bằng Gemini; ảnh train và LoRA để ngoài repo vì repo công khai; chưa nối vào quy trình dựng video (người dùng yêu cầu trong phiên Claude Code) | 9.4, 13.1, D-004, D-048, D-049, D-067; notebooks/colab_train_lora_vy.ipynb |
+| D-069 | 18/12/2026 | LoRA nhân vật train trên Z-Image bản thường (3000 bước) không ra mặt `vn-bob-01`, kể cả ở độ mạnh 1,6. Đổi sang Z-Image-Turbo kèm `zimage_turbo_training_adapter_v2` của Ostris (đều Apache 2.0), train chặng 1000 bước để xem mặt trước khi train tiếp tới 3000. Thay phần model nền của D-068 (người dùng gửi kết quả thử trong phiên Claude Code) | D-068; notebooks/colab_train_lora_vy.ipynb |
 | D-xxx | dd/mm/yyyy | Quyết định một câu | Mục đặc tả hoặc nguồn |
