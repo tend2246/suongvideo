@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from src.assets.pool_indexer import RightsInfo, index_asset, register_asset
+from src.assets.short_links import resolve_csv
 from src.core.db import DEFAULT_DB_PATH, open_db
 from src.discovery import reference_fetcher as rf
 from src.discovery.manual_import import normalize_tiktok_url
@@ -164,6 +165,8 @@ def cmd_fetch(
         if not args.index_only:
             if args.csv is None:
                 raise ValueError("Thiếu --csv")
+            if args.live:
+                resolve_csv(args.csv, interval=float(rf.fetcher_cfg()["min_interval_sec"]), sleep=sleep)
             _check_links(args.csv, channel)
         if args.live and not args.index_only and downloader is None and find_spec("videodl") is None:
             raise ValueError("Cần cài videodl bằng uv sync --extra videodl")
