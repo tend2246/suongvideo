@@ -75,6 +75,8 @@ def run_pipeline(args: argparse.Namespace, runner: Runner) -> int:
 
     scripts_dir = work / "scripts"
     scripts_json = scripts_dir / "latest.json"
+    if args.scripts_json is not None:  # kịch bản từ nơi khác (vòng tiến hóa, D-065): luôn lấy bản mới
+        _copy_if_exists(args.scripts_json, scripts_json)
     for name in ("latest.json", "latest.md"):
         if not (scripts_dir / name).exists():
             _copy_if_exists(out / "scripts" / name, scripts_dir / name)
@@ -162,6 +164,7 @@ def main(argv: Sequence[str] | None = None, *, runner: Runner = run_command) -> 
     p.add_argument("--kb", default="", help="mã kịch bản muốn dựng, cách nhau bằng dấu phẩy")
     p.add_argument("--voice", default="Hải Đăng")
     p.add_argument("--review", action="store_true", help="dùng cả cảnh đang ở trạng thái review")
+    p.add_argument("--scripts-json", type=Path, default=None, help="dựng từ file kịch bản này thay vì tự viết")
     p.add_argument("--new-scripts", action="store_true", help="viết lại kịch bản dù đã có")
     args = p.parse_args(argv)
     try:

@@ -62,3 +62,37 @@ gene_discovery:                  # D-064: khám phá gen mới khi đánh giá l
   min_orders: 3                  # ít đơn hơn coi là may
   min_videos_in_generation: 5    # ít video đủ số liệu hơn thì chưa gọi gì là bất thường
   max_videos: 3                  # số video cho AI xem mỗi lần, lấy từ cao xuống
+
+generation:                      # D-065: sinh từng thế hệ kịch bản từ gen
+  min_views: 1000                # video dưới mức này chưa dùng để chọn cha mẹ
+  parents: 4
+  next: {keep: 2, crossover: 5, mutation: 2}   # cộng thêm 1 suất khám phá
+  avoid:                         # gen "nên tránh" của bảng gen trội vòng đầu
+    mo_dau: [neu_van_de]
+    kieu_demo: [deo_thu]
+    cau_truc: [review_trai_nghiem]
+    do_dai: [tren_60s]
+  first:                         # thế hệ 1: 6 công thức + 3 đột biến một gen + 1 đối chứng
+    base: {mo_dau: khoe_san_pham, kieu_demo: mo_hop, cau_truc: liet_ke_tinh_nang, do_dai: 30_60s}
+    van_de: [am_thanh, pin, thiet_ke, tien_loi, on_ao, goi_dien]
+    mutants:
+      - {mo_dau: neu_gia}
+      - {do_dai: duoi_30s}
+      - {kieu_demo: test_tinh_nang}
+    control: {kieu_demo: deo_thu, cau_truc: review_trai_nghiem}
+  labels:                        # cách diễn đạt giá trị gen trong prompt viết lời
+    khoe_san_pham: khoe sản phẩm ngay câu đầu
+    neu_gia: nói giá ngay câu đầu
+    mo_hop: mở hộp
+    deo_thu: đeo thử
+    test_tinh_nang: thử tính năng trước máy quay
+    liet_ke_tinh_nang: liệt kê từng tính năng
+    review_trai_nghiem: kể trải nghiệm dùng
+    am_thanh: chất âm
+    pin: pin dùng lâu
+    thiet_ke: thiết kế
+    tien_loi: sự tiện lợi
+    on_ao: chỗ ồn ào
+    goi_dien: nghe gọi
+    gia: giá
+    choi_game: chơi game
