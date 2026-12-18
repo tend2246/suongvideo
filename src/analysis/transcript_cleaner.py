@@ -20,8 +20,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from src.models.gateway import ModelGateway
-from src.models.providers.base import ProviderRequest
-from src.models.repair import OutputInvalid, parse_output
+from src.models.repair import OutputInvalid
 
 _WHITESPACE_RE = re.compile(r"\s+")
 _REFUSAL_RE = re.compile(r"^(xin lỗi|tôi không thể|i cannot|i'm sorry|as an ai)\b", re.IGNORECASE)
@@ -98,13 +97,14 @@ def _build_cleaning_prompt(batch: list[dict[str, Any]], metadata: dict[str, Any]
         "'cho anh em nhờ' / 'nhờn' cuối câu -> 'cho anh em nhé' / 'nhé', 'ô kê chơi' -> 'ok chưa', "
         "'đưa điện thoại' -> 'lưng điện thoại', 'giật lãng' -> 'giật lag', 'hăng chính hãng' -> 'hàng chính hãng').\n"
         "2. Chuẩn hóa số đo, nhiệt độ, mã sản phẩm, tên game và từ tiếng Anh theo ngữ cảnh caption/hashtags "
-        "(ví dụ: 'ca năm mươi hai' -> 'K52', 'âm chín độ xê' -> 'âm 9 độ C', 'Genshin, Liên Quân, Battery, Free Fire' -> 'PUBG', "
+        "(ví dụ: 'ca năm mươi hai' -> 'K52', 'âm chín độ xê' -> 'âm 9 độ C', "
+        "giữ đúng tên game người nói nhắc tới (Liên Quân, Free Fire, PUBG...), không đổi game này sang game khác; "
         "'a di bi' -> 'RGB', 'ghê minh' -> 'gaming'). Nếu một cụm bị cắt đôi qua 2 dòng (dòng trước 'âm 9', "
         "dòng sau 'độ C'), sửa tương ứng từng dòng để ghép lại đọc liền mạch.\n"
         "3. Thêm dấu phẩy (`,`) và dấu chấm (`.`) nhẹ nhàng đúng nhịp ngắt nghỉ để đọc TTS tự nhiên hơn. "
         "GIỮ NGUYÊN khẩu ngữ, đại từ ('anh em ơi', 'mình', 'con này', 'nha', 'nhé') và thứ tự từ; không viết lại văn phong trang trọng.\n"
         "4. Giữ nguyên đúng `id` của từng dòng, không gộp dòng và không bỏ sót dòng nào.\n"
-        "5. Trả về đúng JSON theo schema `{\"segments\": [{\"id\": 1, \"text\": \"...\"}]}`.\n\n"
+        '5. Trả về đúng JSON theo schema `{"segments": [{"id": 1, "text": "..."}]}`.\n\n'
         f"Ngữ cảnh video (để tham khảo tên sản phẩm/mã máy/thuật ngữ): {json.dumps(meta_compact, ensure_ascii=False)}\n"
         f"Danh sách câu cần lọc chính tả:\n{json.dumps(payload, ensure_ascii=False)}\n"
     )
@@ -116,34 +116,26 @@ def _call_gateway_cleaner(
     batch: list[dict[str, Any]],
     metadata: dict[str, Any],
 ) -> tuple[dict[int, str], str]:
-    task_cfg = gateway.config.tasks.get("L1")
-    model_key = task_cfg.model if task_cfg else next(iter(gateway.config.models))
-    spec = gateway.spec(model_key)
-    provider = gateway.provider(spec.provider)
-    timeout_s = max(120, int(task_cfg.timeout_s if task_cfg else 180))
-    max_tokens = max(1200, len(batch) * 140)
-    req = ProviderRequest(
-        task_id="L1",
-        model=spec.model,
-        prompt=_build_cleaning_prompt(batch, metadata),
-        json_schema=CleanedTranscriptOutput.model_json_schema(),
-        temperature=0.0,
-        max_tokens=min(max_tokens, 4096),
-        num_ctx=task_cfg.num_ctx if task_cfg else None,
-        think=False,
-        timeout_s=timeout_s,
-        keep_alive=gateway.keep_alive,
+    task_cfg = gateway.task("L1")
+    res = gateway.json_prompt(
+        "L1",
+        CleanedTranscriptOutput,
+        _build_cleaning_prompt(batch, metadata),
         subject_ref=video_id,
+        temperature=0.0,
+        max_tokens=min(max(1200, len(batch) * 140), 4096),
+        num_ctx=task_cfg.num_ctx if task_cfg else None,
+        timeout_s=max(120, int(task_cfg.timeout_s if task_cfg else 180)),
     )
-    resp = provider.generate(req)
-    parsed = parse_output(resp.text, CleanedTranscriptOutput)
-    raw_items = parsed.get("segments") if isinstance(parsed, dict) else getattr(parsed, "segments", [])
+    if res.output is None:
+        raise RuntimeError(f"L1 {res.status}")
+    raw_items = res.output.get("segments")
     mapping: dict[int, str] = {}
     for seg in raw_items or []:
         seg_id = seg["id"] if isinstance(seg, dict) else seg.id
         seg_text = seg["text"] if isinstance(seg, dict) else seg.text
         mapping[int(seg_id)] = _WHITESPACE_RE.sub(" ", str(seg_text).strip())
-    return mapping, gateway.model_ref(model_key)
+    return mapping, res.model_ref
 
 
 def clean_transcript_segments(

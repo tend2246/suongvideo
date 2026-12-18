@@ -72,7 +72,7 @@ define run_fetch
 		--downloader "$(DOWNLOADER)" \
 		$(if $(PRODUCT),--product "$(PRODUCT)",) \
 		$(if $(4),--cache-dir "$(4)",) \
-		$(2)
+		$(2) $(if $(5),|| { rc=$$?; { [ "$$rc" -eq 1 ] && [ -n "$$(find "$(4)" -name '*.mp4' -print -quit 2>/dev/null)" ]; } || exit "$$rc"; echo "Cảnh báo: có video không tải được; vẫn đóng gói các video đã tải." >&2; },)
 endef
 
 .PHONY: help new-day latest preview download colab-download colab-pack colab-push list inspect inspect-plan inspect-report trend-report trend-analyze trend-scripts-plan trend-scripts
@@ -89,7 +89,7 @@ help: ## Hiển thị hướng dẫn các lệnh Make
 	@echo "  make colab-push            Đẩy gói $(COLAB_ZIP) mới nhất lên thư mục Google Drive '$(DRIVE_DIR)'"
 	@echo "  make list                  Liệt kê 20 file MP4 tải về mới nhất"
 	@echo "  make inspect-plan          Xem kế hoạch inspect (mặc định PHASE=1: S1 + Cleaner + SRT + L2, bỏ V3)"
-	@echo "  make inspect               Phân tích video đã tải (PHASE=1 tách nhạc + S1 + lọc chính tả + L2, giữ MP4)"
+	@echo "  make inspect               Phân tích video đã tải (PHASE=1: lời thoại, giữ MP4 cho Phase 2; PHASE=2: thêm V3, xóa MP4)"
 	@echo "  make inspect-report        Xem lại báo cáo nội dung đã inspect từ $(DB)"
 	@echo "  make trend-report          Lọc trùng kịch bản & thống kê xu hướng Hook/Format từ $(DB) (không cần GPU)"
 	@echo "  make trend-analyze         Lọc trùng + dùng AI tổng hợp góc thắng & công thức Hook ra $(TREND_OUT)/"
@@ -129,8 +129,9 @@ preview: ## Xem trước n video sẽ tải từ thư mục ngày mới nhất (
 download: ## Tải thật n video từ thư mục ngày mới nhất
 	$(call run_fetch,download,--live,$(DB),$(CACHE_DIR))
 
-colab-download: ## Tải n video vào gói riêng (không đụng data/factory.db), nén ZIP và tự đẩy Drive nếu có
-	$(call run_fetch,colab-download,--live,$(COLAB_DIR)/factory.db,$(COLAB_DIR)/cache)
+colab-download: ## Tải n video vào cache của gói (dùng chung DB để giữ trần/ngày), nén ZIP và tự đẩy Drive nếu có
+	$(call run_fetch,colab-download,--live,$(DB),$(COLAB_DIR)/cache,allow-partial)
+	@python3 -c "import sqlite3, sys; src = sqlite3.connect(sys.argv[1]); dst = sqlite3.connect(sys.argv[2]); src.backup(dst); dst.close(); src.close()" "$(DB)" "$(COLAB_DIR)/factory.db"
 	@python3 -c "import shutil; out = shutil.make_archive('data/colab_bundles/colab_$(TODAY)', 'zip', '$(COLAB_DIR)'); print('Đã đóng gói Colab:', out)"
 	@python3 scripts/push_to_drive.py --zip "$(COLAB_ZIP)" --drive-dir "$(DRIVE_DIR)" --remote "$(DRIVE_REMOTE)" $(if $(DRIVE_MOUNT),--mount "$(DRIVE_MOUNT)",) --optional
 
@@ -145,6 +146,41 @@ colab-pack: ## Đóng gói cache + DB thành ZIP để đưa lên Google Colab
 
 colab-push: ## Đẩy gói colab_YYYY-MM-DD.zip mới nhất lên thư mục Google Drive 'suongvideo'
 	@python3 scripts/push_to_drive.py $(if $(DATE),--date "$(DATE)",) --drive-dir "$(DRIVE_DIR)" --remote "$(DRIVE_REMOTE)" $(if $(DRIVE_MOUNT),--mount "$(DRIVE_MOUNT)",)
+
+footage: ## Tải video của kênh đã được chủ kênh đồng ý, lọc mặt người, nạp vào kho cảnh (D-060)
+	@[ -n "$(CSV)" ] && [ -n "$(KENH)" ] && [ -n "$(QUYEN)" ] && [ -n "$(PRODUCT)" ] || { \
+		echo "Cách dùng: make footage CSV=data/input/links.csv KENH=@tenkenh PRODUCT=tainghe QUYEN='chủ kênh đồng ý qua Zalo ngày ...'" >&2; exit 2; }
+	@uv run --extra videodl python -X utf8 -m src.orchestrator assets fetch \
+		--db "$(DB)" --csv "$(CSV)" --channel "$(KENH)" --permission "$(QUYEN)" \
+		--product-id "$(PRODUCT)" --top "$(TOP)" --live --allow-trial
+
+FOOTAGE_ZIP = data/colab_bundles/footage_$(PRODUCT).zip
+FOOTAGE_DIR = assets/$(PRODUCT)/$(patsubst @%,%,$(KENH))
+
+footage-download: ## Chỉ tải video của kênh đã đồng ý, nén và đẩy lên Drive cho Colab lọc + dựng (D-062)
+	@[ -n "$(CSV)" ] && [ -n "$(KENH)" ] && [ -n "$(QUYEN)" ] && [ -n "$(PRODUCT)" ] || { \
+		echo "Cách dùng: make footage-download CSV=data/input/links.csv KENH=@tenkenh PRODUCT=tainghe QUYEN='chủ kênh đồng ý qua Zalo ngày ...'" >&2; exit 2; }
+	@uv run --extra videodl python -X utf8 -m src.orchestrator assets fetch \
+		--db "$(DB)" --csv "$(CSV)" --channel "$(KENH)" --permission "$(QUYEN)" \
+		--product-id "$(PRODUCT)" --top "$(TOP)" --live --download-only || { \
+		rc=$$?; [ "$$rc" -eq 1 ] || exit "$$rc"; echo "Cảnh báo: có video không tải được; vẫn đóng gói các video đã tải." >&2; }
+	@[ -n "$$(find "$(FOOTAGE_DIR)" -name '*.mp4' -print -quit 2>/dev/null)" ] || { echo "Lỗi: chưa tải được video nào, không đóng gói." >&2; exit 1; }
+	@mkdir -p data/colab_bundles
+	@python3 -c "import shutil, sys; print('Đã đóng gói:', shutil.make_archive(sys.argv[1].removesuffix('.zip'), 'zip', sys.argv[2]))" "$(FOOTAGE_ZIP)" "$(FOOTAGE_DIR)"
+	@python3 scripts/push_to_drive.py --zip "$(FOOTAGE_ZIP)" --drive-dir suongvideo/footage --remote "$(DRIVE_REMOTE)" $(if $(DRIVE_MOUNT),--mount "$(DRIVE_MOUNT)",) --optional
+
+KB ?=
+GIONG ?= Hải Đăng
+REVIEW ?=
+VIDEO_OUT ?= data/videos
+
+video: ## Dựng MP4 nháp: kịch bản + kho cảnh + giọng VieNeu-TTS miễn phí (D-061)
+	@[ -n "$(PRODUCT)" ] || { \
+		echo "Cách dùng: make video PRODUCT=tainghe DB=data/tainghe.db SCRIPTS_OUT=data/tainghe/scripts [KB=KB03] [GIONG='Ngọc Linh']" >&2; exit 2; }
+	@uv run --with vieneu --with "tokenizers<1" python -X utf8 -m src.orchestrator production draft \
+		--db "$(DB)" --scripts "$(SCRIPTS_OUT)/latest.json" --product-id "$(PRODUCT)" \
+		--voice "$(GIONG)" --out-root "$(VIDEO_OUT)" \
+		$(if $(KB),--script "$(KB)",) $(if $(filter 1,$(REVIEW)),--include-review,)
 
 list: ## Liệt kê 20 file MP4 tải về mới nhất
 	@if [ -d "data/reference_cache" ]; then \
@@ -161,9 +197,9 @@ inspect-plan: ## Xem kế hoạch inspect (không chạy model, không xóa file
 		$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",) \
 		--phase "$(PHASE)" \
 		--srt-dir "$(SRT_DIR)" \
-		--keep-files
+		$(if $(filter 1,$(PHASE)),--keep-files,)
 
-inspect: ## Inspect nội dung video đã tải (PHASE=1 mặc định: S1 + lọc chính tả + SRT + L2, giữ nguyên MP4)
+inspect: ## Inspect nội dung video đã tải (PHASE=1: lời thoại + SRT + L2, giữ MP4 cho Phase 2; PHASE=2: thêm V3, xóa MP4)
 	@PENDING=$$(python3 scripts/inspect_report.py --db "$(DB)" \
 		$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",) \
 		$(if $(VIDEO_ID),--video-id "$(VIDEO_ID)",) \
@@ -190,7 +226,7 @@ inspect: ## Inspect nội dung video đã tải (PHASE=1 mặc định: S1 + l�
 			$(if $(CACHE_DIR),--cache-dir "$(CACHE_DIR)",) \
 			--phase "$(PHASE)" \
 			--srt-dir "$(SRT_DIR)" \
-			--live --allow-trial --keep-files; \
+			--live --allow-trial $(if $(filter 1,$(PHASE)),--keep-files,); \
 	else \
 		echo "[inspect] Không có video mới chờ phân tích trong cache; xuất báo cáo từ $(DB)."; \
 	fi

@@ -206,7 +206,7 @@ def analyze_batch(
         for idx, (vid, w) in enumerate(work.items(), start=1):
             duration = tools.duration(w["video"])
             clean_info = w.get("clean_info") or {}
-            analysis = {
+            analysis: dict[str, Any] = {
                 "pass": "1-text",
                 "phase": 1,
                 "do_dai_giay": duration,
@@ -258,7 +258,7 @@ def analyze_batch(
                 del work[vid]
                 continue
             n_scenes = _scene_count(frames)
-            analysis: dict[str, Any] = {
+            analysis = {
                 "pass": "2-3",
                 "scenes": scenes,
                 "so_canh": n_scenes,

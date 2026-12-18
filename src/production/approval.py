@@ -3,7 +3,8 @@
 Blueprint duyệt 100% (ghi `review_status` vào `blueprint_json`, S-021). Video đầu tiên của mỗi blueprint duyệt 100%;
 phần còn lại lấy mẫu tất định theo `sha256(variant_code)` so với `random_sample_pct`; một video bị loại thì mọi video
 còn lại của blueprint đó bắt buộc duyệt. Ngành đặc biệt (T4 = dac_biet), claim nhạy cảm, quyền chưa rõ, nghi G-7,
-`cqi_completeness < 0,7`, ảnh AI có cờ review: bắt buộc duyệt. Người duyệt phải có vai `reviewer` trong team.yaml.
+`cqi_completeness < 0,7`, ảnh AI có cờ review, QA sau render ở mức `review`: bắt buộc duyệt.
+Người duyệt phải có vai `reviewer` trong team.yaml.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ def required_review_reasons(
     sensitive_claim: bool,
     rights_unclear: bool,
     ai_image_flags: list[str],
+    qa_review: bool = False,
 ) -> list[str]:
     reasons: list[str] = []
     floor = float(load_eval_config()["scoring"]["completeness_review_below"])
@@ -44,6 +46,8 @@ def required_review_reasons(
         reasons.append("rights_unclear")
     if ai_image_flags:
         reasons.append("ai_image_review")
+    if qa_review:
+        reasons.append("qa_review")
     return reasons
 
 
@@ -137,7 +141,7 @@ def ready_for_queue(
 ) -> bool:
     """Chỉ DANG và đã qua duyệt (khi bắt buộc) mới vào hàng chờ đăng (EVAL-07, APPR-01)."""
     row = conn.execute("SELECT * FROM production_runs WHERE variant_code = ?", (variant_code,)).fetchone()
-    if row is None or row["review_status"] == "rejected":
+    if row is None or row["review_status"] == "rejected" or row["qa_status"] == "fail":
         return False
     if team_cfg is None:
         from src.production.review_cli import load_team
@@ -162,21 +166,25 @@ def ready_for_queue(
 def stored_review_reasons(conn: sqlite3.Connection, variant_code: str) -> list[str]:
     """Lý do bắt buộc duyệt tính từ phiếu chấm đã lưu của video (cqi_completeness, g7_review, T4 của hồ sơ)."""
     row = conn.execute(
-        "SELECT e.cqi_completeness, e.gates_json, p.axes_json FROM production_runs r "
+        "SELECT e.cqi_completeness, e.gates_json, p.axes_json, r.qa_status FROM production_runs r "
         "LEFT JOIN video_evals e ON e.production_run_id = r.run_id "
         "LEFT JOIN eval_profiles p ON p.profile_id = e.profile_id AND p.version = e.profile_version "
         "WHERE r.variant_code = ? ORDER BY e.scored_at DESC, e.rowid DESC LIMIT 1",
         (variant_code,),
     ).fetchone()
-    if row is None or row["gates_json"] is None:
+    if row is None:
         return []
+    qa_review = row["qa_status"] == "review"
+    if row["gates_json"] is None:
+        return ["qa_review"] if qa_review else []
     gates = json.loads(row["gates_json"])
     axes = json.loads(row["axes_json"]) if row["axes_json"] else {}
     return required_review_reasons(
         t4=str(axes.get("T4") or ""),
         cqi_completeness=row["cqi_completeness"],
         g7_review=bool(gates.get("g7_review")),
-        sensitive_claim=False,
+        sensitive_claim=bool(gates.get("guard_review")),
         rights_unclear=False,
         ai_image_flags=[],
+        qa_review=qa_review,
     )

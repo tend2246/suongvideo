@@ -298,9 +298,13 @@ class ModelGateway:
         subject_ref: str | None,
         images: list[bytes] | None,
         shrink: Shrink | None,
+        inline_prompt: str | None = None,
+        overrides: dict[str, Any] | None = None,
     ) -> ModelResult:
         self._check_allowed(task_id)
         task = self.task(task_id)
+        if overrides:
+            task = task.model_copy(update=overrides)
         if task.mode == "batch":
             raise ConfigError(f"{task_id}: mode batch (Batch API) chưa dựng; đặt mode: sync trong models.yaml")
         images = list(images or [])
@@ -312,9 +316,11 @@ class ModelGateway:
             if max_images and len(images) > int(max_images):
                 raise ConfigError(f"{task_id}: {len(images)} ảnh vượt max_images_per_call = {max_images}")
 
-        prompt, pv = self._render(task_id, variables)
+        prompt, pv = (inline_prompt, "inline") if inline_prompt is not None else self._render(task_id, variables)
         limit = self.context_limit(task_id)
-        while self.estimate_tokens(prompt, len(images)) > limit and shrink is not None:
+        # prompt dựng sẵn: chưa chặn theo ước tính ngữ cảnh (các lô hiện tại được cỡ theo provider)
+        check_context = inline_prompt is None
+        while check_context and self.estimate_tokens(prompt, len(images)) > limit and shrink is not None:
             smaller = shrink(variables)
             if smaller is None:
                 break
@@ -329,7 +335,7 @@ class ModelGateway:
             }
         )
         primary_ref = self.model_ref(task.model)
-        if self.estimate_tokens(prompt, len(images)) > limit:
+        if check_context and self.estimate_tokens(prompt, len(images)) > limit:
             self.log.record(
                 task_id=task_id,
                 model_ref=primary_ref,
@@ -479,6 +485,44 @@ class ModelGateway:
     ) -> ModelResult:
         """Tác vụ JSON: `output` là dict đã kiểm schema, hoặc None khi failed/context_overflow."""
         return self._run(task_id, variables, schema=schema, subject_ref=subject_ref, images=images, shrink=shrink)
+
+    def json_prompt(
+        self,
+        task_id: str,
+        schema: type[BaseModel],
+        prompt: str,
+        *,
+        subject_ref: str | None = None,
+        images: list[bytes] | None = None,
+        temperature: float,
+        max_tokens: int,
+        num_ctx: int | None,
+        timeout_s: int,
+    ) -> ModelResult:
+        """Tác vụ JSON với prompt do module tự dựng. Cùng chuỗi kiểm với `json`: trial, REF-06, cost guard,
+        `model_calls`. Gọi một lần, không tự thử lại (nơi gọi có fallback riêng)."""
+        overrides = {
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "num_ctx": num_ctx,
+            "timeout_s": timeout_s,
+            "think": False,
+            "retries": 0,
+        }
+        return self._run(
+            task_id,
+            {},
+            schema=schema,
+            subject_ref=subject_ref,
+            images=images,
+            shrink=None,
+            inline_prompt=prompt,
+            overrides=overrides,
+        )
+
+    def contains_source_text(self, task_id: str, text: str) -> bool:
+        """True nếu `text` sẽ bị REF-06 chặn khi nằm trong prompt của `task_id` (để nơi dựng prompt lược trước)."""
+        return self._source_leak(task_id, text) is not None
 
     def text(
         self,

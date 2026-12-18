@@ -272,7 +272,8 @@ def build_gene_pool(
     all_candidates = [*history, *trend_seeds]
     cards = [_gene_card_text(g) for g in all_candidates]
     vecs = embed_texts_safe(gateway, cards)
-    for g, vec in zip(all_candidates, vecs or [None] * len(all_candidates)):
+    vec_list: list[list[float] | None] = [*vecs] if vecs else [None] * len(all_candidates)
+    for g, vec in zip(all_candidates, vec_list):
         g["card_text"] = _gene_card_text(g)
         if vec is not None:
             g["embedding"] = vec
@@ -349,9 +350,9 @@ def plan_evolved_generation(
     next_gen = int(pool.get("max_generation") or 0) + 1
     max_share = max(1, int(count * float(scfg["max_lineage_share"])))
 
-    parents = list(retrieved_parents or pool["all_candidates"])
+    parents: list[dict[str, Any]] = list(retrieved_parents or pool["all_candidates"])
     if not parents:
-        parents = list(BASE_GENE_ARCHETYPES)
+        parents = [dict(g) for g in BASE_GENE_ARCHETYPES]
 
     lineage_counts: dict[str, int] = {}
     plans: list[dict[str, Any]] = []

@@ -420,3 +420,68 @@ def test_retrieve_clips_ties_prefer_less_used(pool: sqlite3.Connection, tmp_path
 
 def test_retrieve_clips_no_match_returns_empty(pool: sqlite3.Connection) -> None:
     assert retrieve_clips(pool, PILOT_PRODUCT, "unboxing") == []
+
+
+# ---------------------------------------------------------------- bộ lọc mặt người (--no-face)
+
+
+def index_with(
+    conn: sqlite3.Connection, footage: Path, cfg: dict[str, Any], tmp_path: Path, v1: Any, **kwargs: Any
+) -> list[str]:
+    use_v1_prompt(cfg, tmp_path)
+    write_fake(cfg, "V1", "default", [v1])
+    gw, _ = make_gateway(cfg, conn)
+    return index_asset(conn, setup_asset(conn, footage), gw, prod_cfg(), tools=FakeFootageTools(), **kwargs)
+
+
+def test_no_face_rejects_clips_with_a_face(
+    conn: sqlite3.Connection, footage: Path, fake_cfg: dict[str, Any], tmp_path: Path
+) -> None:
+    ids = index_with(conn, footage, fake_cfg, tmp_path, v1_payload(has_human_face=True), reject_faces=True)
+    assert len(ids) == 3
+    assert {r["review_status"] for r in clip_rows(conn)} == {"reject"}
+    assert retrieve_clips(conn, PILOT_PRODUCT, "demo_action", include_review=True) == []
+
+
+def test_no_face_keeps_clips_without_a_face(
+    conn: sqlite3.Connection, footage: Path, fake_cfg: dict[str, Any], tmp_path: Path
+) -> None:
+    index_with(conn, footage, fake_cfg, tmp_path, V1_OK, reject_faces=True)
+    assert {r["review_status"] for r in clip_rows(conn)} == {"usable"}
+
+
+def test_face_clips_stay_usable_without_the_filter(
+    conn: sqlite3.Connection, footage: Path, fake_cfg: dict[str, Any], tmp_path: Path
+) -> None:
+    index_with(conn, footage, fake_cfg, tmp_path, v1_payload(has_human_face=True))
+    assert {r["review_status"] for r in clip_rows(conn)} == {"usable"}
+
+
+def test_no_face_does_not_admit_clips_that_could_not_be_checked(
+    conn: sqlite3.Connection, footage: Path, fake_cfg: dict[str, Any], tmp_path: Path
+) -> None:
+    """V1 lỗi thì chưa biết có mặt hay không: không ghi clip, để lần chạy sau kiểm lại."""
+    ids = index_with(conn, footage, fake_cfg, tmp_path, "không phải JSON", reject_faces=True)
+    assert ids == [] and clip_rows(conn) == []
+
+
+def test_no_face_applies_to_clips_indexed_earlier(
+    conn: sqlite3.Connection, footage: Path, fake_cfg: dict[str, Any], tmp_path: Path
+) -> None:
+    face = v1_payload(has_human_face=True)
+    index_with(conn, footage, fake_cfg, tmp_path, face)
+    ids = index_with(conn, footage, fake_cfg, tmp_path, face, reject_faces=True)
+    assert len(ids) == 3
+    assert {r["review_status"] for r in clip_rows(conn)} == {"reject"}
+
+
+def test_assets_index_cli_has_no_face_flag() -> None:
+    import argparse
+
+    from src.assets.cli import add_parser
+
+    parser = argparse.ArgumentParser()
+    add_parser(parser.add_subparsers())
+    base = ["assets", "index", "--product-id", "p", "--file", "f.mp4", "--rights-file", "r.json"]
+    assert parser.parse_args([*base, "--no-face"]).no_face is True
+    assert parser.parse_args(base).no_face is False

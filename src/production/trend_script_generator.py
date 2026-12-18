@@ -36,22 +36,70 @@ from src.evolution.gene_bank import (
 )
 from src.evolution.verifier import load_evolution_config, verify_script_candidate
 from src.models.gateway import ModelGateway
-from src.models.providers.base import ProviderRequest
-from src.models.repair import OutputInvalid, parse_output
 
 DEFAULT_SCRIPTS_OUT_DIR = Path("data/generated_scripts")
 
 CREATIVE_ARCHETYPES: list[dict[str, str]] = [
-    {"id": "G01", "hook_type": "ket_qua_truoc", "name": "Kết quả/Con số mạnh ngay 3s đầu", "desc": "Mở bằng kết quả thực tế hoặc thông số nổi bật nhất, sau đó giải thích cơ chế và chốt."},
-    {"id": "G02", "hook_type": "noi_dau", "name": "Đánh thẳng nỗi đau người dùng", "desc": "Mở bằng tình huống gây ức chế quen thuộc mà khách hàng đang gặp mỗi ngày."},
-    {"id": "G03", "hook_type": "canh_bao", "name": "Phản biện / Bóc sự thật", "desc": "Phá vỡ hiểu lầm phổ biến hoặc chỉ ra sai lầm khi chọn mua sản phẩm giá rẻ kém chất lượng."},
-    {"id": "G04", "hook_type": "cau_hoi", "name": "Câu hỏi gãi đúng chỗ ngứa", "desc": "Đặt câu hỏi trực diện khiến người xem khựng lại muốn nghe câu trả lời ngay."},
-    {"id": "G05", "hook_type": "demo_dung_thu", "name": "Thực nghiệm / Đo kiểm tận tay", "desc": "Dẫn theo lối test thực tế trước-sau, chứng minh trực quan bằng số liệu/cảm nhận thật."},
-    {"id": "G06", "hook_type": "story", "name": "Kể chuyện tình huống đời thật", "desc": "Mở bằng một mẩu chuyện nhỏ hoặc tình huống vừa gặp rồi dẫn sang giải pháp."},
-    {"id": "G07", "hook_type": "so_sanh", "name": "Bài toán chi phí & Phụ kiện tặng kèm", "desc": "Phân tích mức giá, phụ kiện đi kèm, bảo hành để thấy rõ độ hời so với lựa chọn khác."},
-    {"id": "G08", "hook_type": "hoi_dap", "name": "Giải đáp trọn bộ băn khoăn hay gặp", "desc": "Gom 2–3 câu hỏi khách hay ngại nhất để giải tỏa dứt điểm trước khi CTA."},
-    {"id": "G09", "hook_type": "review_nhanh", "name": "Nhịp nhanh 20–25s đi thẳng trọng tâm", "desc": "Cắt gọn tối đa câu thừa, tốc độ cao: Hook gắt -> 2 điểm mạnh -> CTA."},
-    {"id": "G10", "hook_type": "chia_se_trai_nghiem", "name": "Góc người dùng thật chia sẻ ưu/nhược", "desc": "Giọng tự sự chân thật, nói cả điểm thích lẫn lưu ý nhỏ để tăng độ tin cậy."},
+    {
+        "id": "G01",
+        "hook_type": "ket_qua_truoc",
+        "name": "Kết quả/Con số mạnh ngay 3s đầu",
+        "desc": "Mở bằng kết quả thực tế hoặc thông số nổi bật nhất, sau đó giải thích cơ chế và chốt.",
+    },
+    {
+        "id": "G02",
+        "hook_type": "noi_dau",
+        "name": "Đánh thẳng nỗi đau người dùng",
+        "desc": "Mở bằng tình huống gây ức chế quen thuộc mà khách hàng đang gặp mỗi ngày.",
+    },
+    {
+        "id": "G03",
+        "hook_type": "canh_bao",
+        "name": "Phản biện / Bóc sự thật",
+        "desc": "Phá vỡ hiểu lầm phổ biến hoặc chỉ ra sai lầm khi chọn mua sản phẩm giá rẻ kém chất lượng.",
+    },
+    {
+        "id": "G04",
+        "hook_type": "cau_hoi",
+        "name": "Câu hỏi gãi đúng chỗ ngứa",
+        "desc": "Đặt câu hỏi trực diện khiến người xem khựng lại muốn nghe câu trả lời ngay.",
+    },
+    {
+        "id": "G05",
+        "hook_type": "demo_dung_thu",
+        "name": "Thực nghiệm / Đo kiểm tận tay",
+        "desc": "Dẫn theo lối test thực tế trước-sau, chứng minh trực quan bằng số liệu/cảm nhận thật.",
+    },
+    {
+        "id": "G06",
+        "hook_type": "story",
+        "name": "Kể chuyện tình huống đời thật",
+        "desc": "Mở bằng một mẩu chuyện nhỏ hoặc tình huống vừa gặp rồi dẫn sang giải pháp.",
+    },
+    {
+        "id": "G07",
+        "hook_type": "so_sanh",
+        "name": "Bài toán chi phí & Phụ kiện tặng kèm",
+        "desc": "Phân tích mức giá, phụ kiện đi kèm, bảo hành để thấy rõ độ hời so với lựa chọn khác.",
+    },
+    {
+        "id": "G08",
+        "hook_type": "hoi_dap",
+        "name": "Giải đáp trọn bộ băn khoăn hay gặp",
+        "desc": "Gom 2–3 câu hỏi khách hay ngại nhất để giải tỏa dứt điểm trước khi CTA.",
+    },
+    {
+        "id": "G09",
+        "hook_type": "review_nhanh",
+        "name": "Nhịp nhanh 20–25s đi thẳng trọng tâm",
+        "desc": "Cắt gọn tối đa câu thừa, tốc độ cao: Hook gắt -> 2 điểm mạnh -> CTA.",
+    },
+    {
+        "id": "G10",
+        "hook_type": "chia_se_trai_nghiem",
+        "name": "Góc người dùng thật chia sẻ ưu/nhược",
+        "desc": "Giọng tự sự chân thật, nói cả điểm thích lẫn lưu ý nhỏ để tăng độ tin cậy.",
+    },
 ]
 
 
@@ -150,9 +198,7 @@ def _build_script_prompt(
         "khuyen_nghi": insights.get("khuyen_nghi_buoc_sau") or [],
         "phan_bo_hook_type": summary.get("hook_types") or [],
         "thoi_luong_trung_vi_giay": (summary.get("duration_stats") or {}).get("median_sec"),
-        "sample_captions_top": [
-            h.get("caption") for h in (summary.get("top_hooks") or [])[:8] if h.get("caption")
-        ],
+        "sample_captions_top": [h.get("caption") for h in (summary.get("top_hooks") or [])[:8] if h.get("caption")],
     }
     return (
         "Bạn là Creative Director & Scriptwriter chuyên viết kịch bản TikTok Shop bán hàng tự nhiên, tỷ lệ chuyển đổi cao.\n"
@@ -167,7 +213,7 @@ def _build_script_prompt(
         "tổng thời lượng khoảng 22–40 giây tùy góc). Mỗi beat có `phan` là `hook`, `body`, `proof`, hoặc `cta`.\n"
         "4. KHÔNG bịa thông số sai sự thật ngoài ngữ cảnh sản phẩm/claims được cung cấp; giải quyết được ít nhất 1–2 băn khoăn khách hay hỏi.\n"
         "5. Gán đúng `script_id` theo trường `slot` (`KB01`, `KB02`...) trong danh sách yêu cầu bên dưới.\n"
-        "6. Trả về đúng JSON theo schema `{\"scripts\": [...]}`.\n\n"
+        '6. Trả về đúng JSON theo schema `{"scripts": [...]}`.\n\n'
         f"Giọng đọc / Persona mục tiêu: {persona}\n"
         f"Thông tin sản phẩm từ DB: {json.dumps(product_ctx, ensure_ascii=False)}\n"
         f"Ghi chú thêm của chủ shop: {product_note or 'không có'}\n"
@@ -188,7 +234,7 @@ def _normalize_script(
 ) -> dict[str, Any]:
     s = dict(raw)
     s["script_id"] = str(s.get("script_id") or fallback_slot)
-    beats = []
+    beats: list[dict[str, Any]] = []
     cursor = 0.0
     for b in s.get("beats") or []:
         if not isinstance(b, dict):
@@ -196,8 +242,9 @@ def _normalize_script(
         text = str(b.get("loi_thoai") or "").strip()
         if not text:
             continue
-        start = float(b.get("tu_giay") if b.get("tu_giay") is not None else cursor)
-        end = float(b.get("den_giay") if b.get("den_giay") is not None else max(start + 2.0, start + len(text.split()) / 3.2))
+        raw_start, raw_end = b.get("tu_giay"), b.get("den_giay")
+        start = float(raw_start) if raw_start is not None else cursor
+        end = float(raw_end) if raw_end is not None else max(start + 2.0, start + len(text.split()) / 3.2)
         if end <= start:
             end = round(start + max(2.0, len(text.split()) / 3.2), 1)
         beats.append(
@@ -224,6 +271,18 @@ def _normalize_script(
     return s
 
 
+def _without_source_text(gateway: ModelGateway, task_id: str, value: Any) -> Any:
+    """Bản sao của `value` đã lược mọi chuỗi trùng lời thoại video gốc (REF-06), trước khi đưa vào prompt viết."""
+    if isinstance(value, str):
+        return None if gateway.contains_source_text(task_id, value) else value
+    if isinstance(value, list):
+        cleaned = [_without_source_text(gateway, task_id, v) for v in value]
+        return [c for c, v in zip(cleaned, value, strict=True) if c is not None or v is None]
+    if isinstance(value, dict):
+        return {k: _without_source_text(gateway, task_id, v) for k, v in value.items()}
+    return value
+
+
 def _source_sentences(sources_text: list[str], *, limit: int = 80) -> list[str]:
     out: list[str] = []
     for txt in sources_text:
@@ -244,11 +303,10 @@ def _repair_script_with_gateway(
     *,
     persona: str,
 ) -> dict[str, Any] | None:
-    task_cfg = gateway.config.tasks.get("L9") or gateway.config.tasks.get("L7") or gateway.config.tasks.get("L1")
     task_id = "L9" if "L9" in gateway.config.tasks else ("L7" if "L7" in gateway.config.tasks else "L1")
-    model_key = task_cfg.model if task_cfg else next(iter(gateway.config.models))
-    spec = gateway.spec(model_key)
-    provider = gateway.provider(spec.provider)
+    script = _without_source_text(gateway, task_id, script)
+    safe_issues = _without_source_text(gateway, task_id, issues)
+    already_hooks = _without_source_text(gateway, task_id, already_hooks)
     prompt = (
         "Bạn là biên tập viên sửa lỗi kịch bản TikTok Shop theo kết quả kiểm định (Verifier).\n"
         "Hãy viết lại đúng 1 kịch bản này để khắc phục TRIỆT ĐỂ mọi lỗi được chỉ ra bên dưới:\n"
@@ -256,33 +314,32 @@ def _repair_script_with_gateway(
         "- Nếu lỗi trùng kịch bản trong lô: đổi hook và cách triển khai khác hẳn các hook đã dùng.\n"
         "- Nếu lỗi nhịp đọc âm tiết/giây: điều chỉnh độ dài lời thoại hoặc thời lượng beat cho nằm gọn trong 2.5–4.5 âm tiết/giây.\n"
         "- Nếu lỗi chính sách: xóa bỏ các cụm từ cấm.\n"
-        "Trả về đúng JSON schema `{\"scripts\": [...]}` chứa đúng 1 phần tử có `script_id` giữ nguyên.\n\n"
+        "- Trường có giá trị null đã bị lược vì trùng lời video gốc: viết mới hoàn toàn cho trường đó.\n"
+        'Trả về đúng JSON schema `{"scripts": [...]}` chứa đúng 1 phần tử có `script_id` giữ nguyên.\n\n'
         f"Giọng đọc: {persona}\n"
         f"Các hook đã dùng trong lô (tránh trùng): {json.dumps(already_hooks, ensure_ascii=False)}\n"
-        f"Lỗi cần sửa: {json.dumps(issues, ensure_ascii=False)}\n"
+        f"Lỗi cần sửa: {json.dumps(safe_issues, ensure_ascii=False)}\n"
         f"Kịch bản hiện tại:\n{json.dumps(script, ensure_ascii=False)}\n"
     )
-    req = ProviderRequest(
-        task_id=task_id,
-        model=spec.model,
-        prompt=prompt,
-        json_schema=ScriptBatchOutput.model_json_schema(),
-        temperature=0.6,
-        max_tokens=2048,
-        num_ctx=max(int(task_cfg.num_ctx or 8192), 8192) if task_cfg else 8192,
-        think=False,
-        timeout_s=max(180, int(task_cfg.timeout_s if task_cfg else 240)),
-        keep_alive=gateway.keep_alive,
-        subject_ref=f"repair_{script.get('script_id')}",
-    )
     try:
-        resp = provider.generate(req)
-        parsed = parse_output(resp.text, ScriptBatchOutput)
-        dumped = parsed if isinstance(parsed, dict) else parsed.model_dump()
-        repaired = list(dumped.get("scripts") or [])
-        return repaired[0] if repaired else None
-    except (OutputInvalid, Exception):
+        task_cfg = gateway.task(task_id)
+        res = gateway.json_prompt(
+            task_id,
+            ScriptBatchOutput,
+            prompt,
+            subject_ref=f"repair_{script.get('script_id')}",
+            temperature=0.6,
+            max_tokens=2048,
+            num_ctx=max(task_cfg.num_ctx or 8192, 8192),
+            timeout_s=max(180, task_cfg.timeout_s),
+        )
+    except Exception as exc:
+        print(
+            f"[trend-scripts] Không sửa được {script.get('script_id')} ({type(exc).__name__}: {exc})", file=sys.stderr
+        )
         return None
+    repaired = list((res.output or {}).get("scripts") or [])
+    return repaired[0] if repaired else None
 
 
 def generate_scripts_from_trends(
@@ -365,47 +422,52 @@ def generate_scripts_from_trends(
                 model_ref = model_ref or "custom-script-generator"
             else:
                 assert gateway is not None
-                task_cfg = gateway.config.tasks.get("L7") or gateway.config.tasks.get("L3") or gateway.config.tasks.get("L1")
                 task_id = "L7" if "L7" in gateway.config.tasks else ("L3" if "L3" in gateway.config.tasks else "L1")
-                model_key = task_cfg.model if task_cfg else next(iter(gateway.config.models))
-                spec = gateway.spec(model_key)
-                provider = gateway.provider(spec.provider)
+                task_cfg = gateway.task(task_id)
                 prompt = _build_script_prompt(
-                    trend_report=trend_report,
+                    trend_report=_without_source_text(gateway, task_id, trend_report),
                     archetypes_batch=batch_arch,
-                    already_used=already_used,
+                    already_used=_without_source_text(gateway, task_id, already_used),
                     product_ctx=product_ctx,
                     product_note=product_note,
                     persona=persona,
                     max_verbatim_words=min_verbatim,
                 )
-                req = ProviderRequest(
-                    task_id=task_id,
-                    model=spec.model,
-                    prompt=prompt,
-                    json_schema=ScriptBatchOutput.model_json_schema(),
+                res = gateway.json_prompt(
+                    task_id,
+                    ScriptBatchOutput,
+                    prompt,
+                    subject_ref=f"trend_scripts_{offset // max(1, batch_size) + 1}",
                     temperature=0.7,
                     max_tokens=4096,
-                    num_ctx=max(int(task_cfg.num_ctx or 8192), 12288) if task_cfg else 12288,
-                    think=False,
-                    timeout_s=max(240, int(task_cfg.timeout_s if task_cfg else 300)),
-                    keep_alive=gateway.keep_alive,
-                    subject_ref=f"trend_scripts_{offset // max(1, batch_size) + 1}",
+                    num_ctx=max(task_cfg.num_ctx or 8192, 12288),
+                    timeout_s=max(240, task_cfg.timeout_s),
                 )
-                resp = provider.generate(req)
-                parsed = parse_output(resp.text, ScriptBatchOutput)
-                dumped = parsed if isinstance(parsed, dict) else parsed.model_dump()
-                raw_scripts = list(dumped.get("scripts") or [])
-                model_ref = gateway.model_ref(model_key)
+                if res.output is None:
+                    raise RuntimeError(f"{task_id} {res.status}")
+                raw_scripts = list(res.output.get("scripts") or [])
+                model_ref = res.model_ref
 
             for i, raw in enumerate(raw_scripts):
-                meta = batch_arch[i] if i < len(batch_arch) else {"slot": f"KB{len(raw_candidates) + 1:02d}", "genome_id": f"GEN-G{next_gen:03d}-KB{len(raw_candidates) + 1:02d}", "generation": next_gen, "operation": "seed", "parent_ids": [], "mutation_history": [], "genes": {}}
+                meta: dict[str, Any] = (
+                    batch_arch[i]
+                    if i < len(batch_arch)
+                    else {
+                        "slot": f"KB{len(raw_candidates) + 1:02d}",
+                        "genome_id": f"GEN-G{next_gen:03d}-KB{len(raw_candidates) + 1:02d}",
+                        "generation": next_gen,
+                        "operation": "seed",
+                        "parent_ids": [],
+                        "mutation_history": [],
+                        "genes": {},
+                    }
+                )
                 norm = _normalize_script(raw, meta["slot"], meta)
                 raw_candidates.append((norm, meta))
                 already_used.append(
                     {"slot": norm["script_id"], "title": norm.get("tieu_de", ""), "hook": norm.get("hook_3s_dau", "")}
                 )
-        except (OutputInvalid, Exception) as exc:
+        except Exception as exc:
             failed_batches += 1
             print(
                 f"[trend-scripts] Lô {offset + 1}-{offset + len(batch_arch)} lỗi ({type(exc).__name__}: {exc})",
@@ -488,9 +550,7 @@ def generate_scripts_from_trends(
         persist_generation(conn, genome_records, product_id=product_id, bank_path=bank_path)
 
     status = "ok" if failed_batches == 0 and all_scripts else ("partial" if all_scripts else "failed")
-    counts_by_label = {
-        lbl: sum(1 for sc in all_scripts if sc.get("status") == lbl) for lbl in ("DANG", "SUA", "HUY")
-    }
+    counts_by_label = {lbl: sum(1 for sc in all_scripts if sc.get("status") == lbl) for lbl in ("DANG", "SUA", "HUY")}
     result: dict[str, Any] = {
         "generated_date": today,
         "status": status,
@@ -517,8 +577,7 @@ def generate_scripts_from_trends(
         (out_dir / "latest.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         for sc in all_scripts:
             srt_segs = [
-                {"start": b["tu_giay"], "end": b["den_giay"], "text": b["loi_thoai"]}
-                for b in sc.get("beats") or []
+                {"start": b["tu_giay"], "end": b["den_giay"], "text": b["loi_thoai"]} for b in sc.get("beats") or []
             ]
             srt_txt = segments_to_srt(srt_segs)
             if srt_txt:

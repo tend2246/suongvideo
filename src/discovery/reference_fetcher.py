@@ -31,7 +31,12 @@ from src.discovery.sources import REPO_ROOT, load_sources
 from src.discovery.timeutil import utc_now_iso
 
 DEFAULT_CACHE_DIR = REPO_ROOT / "data" / "reference_cache"
-_BLOCK_PATTERN = re.compile(r"\b(403|429)\b|forbidden|too many requests|captcha|verify|xác minh", re.IGNORECASE)
+# Không khớp chữ "verify" trần: lỗi TLS `certificate verify failed` là lỗi mạng, không phải trang xác minh.
+_BLOCK_PATTERN = re.compile(
+    r"\b(403|429)\b|forbidden|too many requests|captcha|xác minh"
+    r"|verify (that )?you|verify to continue|please verify|verification (required|page)",
+    re.IGNORECASE,
+)
 
 
 class DownloadBlocked(Exception):
@@ -175,10 +180,13 @@ def default_downloader() -> Downloader:
 def select_csv(
     conn: sqlite3.Connection, path: Path, *, product: str | None, top: int, live: bool
 ) -> list[dict[str, Any]]:
-    """Đọc theo thứ tự CSV. Chỉ ghi các video được chọn khi chạy thật."""
+    """Đọc theo thứ tự CSV; video đã tải lỗi xếp sau video chưa thử, để vài video chết không chặn mọi lô sau.
+
+    Chỉ ghi các video được chọn khi chạy thật."""
     if top < 1:
         raise ValueError("--top phải lớn hơn 0")
-    selected: dict[str, dict[str, Any]] = {}
+    fresh: dict[str, dict[str, Any]] = {}
+    failed: dict[str, dict[str, Any]] = {}
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         if "tiktok_url" not in (reader.fieldnames or []):
@@ -193,11 +201,13 @@ def select_csv(
             state = conn.execute("SELECT download_status FROM discovered_videos WHERE video_id=?", (vid,)).fetchone()
             if state and state[0] not in (None, "none", "failed"):
                 continue
-            item = selected.setdefault(vid, {"video_id": vid, "url": url, "product_ids": []})
+            bucket = failed if state and state[0] == "failed" else fresh
+            item = bucket.setdefault(vid, {"video_id": vid, "url": url, "product_ids": []})
             if pid and pid not in item["product_ids"]:
                 item["product_ids"].append(pid)
-            if len(selected) == top:
+            if len(fresh) == top:
                 break
+    selected = dict([*fresh.items(), *failed.items()][:top])
     if live:
         for item in selected.values():
             upsert_video(
@@ -244,6 +254,8 @@ def select_videos(
         rows.sort(key=lambda r: (_latest_gmv(conn, r["video_id"]) is None, -(_latest_gmv(conn, r["video_id"]) or 0)))
     else:
         raise ValueError("cần product_id hoặc video_ids")
+    if not video_ids:
+        rows.sort(key=lambda r: r["download_status"] == "failed")  # sort ổn định: giữ thứ tự GMV trong từng nhóm
     out = [
         {"video_id": r["video_id"], "url": r["canonical_url"]}
         for r in rows

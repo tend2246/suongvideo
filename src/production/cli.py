@@ -21,9 +21,10 @@ def add_parser(sub: Any) -> None:
     r.add_argument("--live", action="store_true", help="TTS Google Chirp 3: HD và ASR thật (cần voice_id và khóa)")
     r.add_argument("--allow-trial", action="store_true")
     r.add_argument("--include-review", action="store_true", help="cho phép clip đang chờ duyệt chất lượng")
-    from src.production import make_cli
+    from src.production import draft_video, make_cli
 
     make_cli.add_args(ss)
+    draft_video.add_parser(ss)
 
 
 PLAN_KEYS = ("genome_id", "variant_code", "product_id", "blueprint_ids", "title_internal", "music_mood", "slots")
@@ -133,4 +134,8 @@ def run(args: argparse.Namespace) -> int:
         from src.production import make_cli
 
         return make_cli.run(args)
+    if args.production_cmd == "draft":
+        from src.production.draft_video import cmd_draft
+
+        return cmd_draft(args)
     return {"render": cmd_render}[args.production_cmd](args)

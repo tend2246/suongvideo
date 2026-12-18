@@ -258,6 +258,7 @@ def make_video(
             sensitive_claim=verdict.review_required,
             rights_unclear=False,
             ai_image_flags=[],
+            qa_review=res["status"] == "needs_review",
         )
         need = review_requirement(
             conn, variant_code=variant_code, blueprint_id=blueprint_id, team_cfg=team_cfg, reasons=reasons

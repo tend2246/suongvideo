@@ -34,7 +34,7 @@ Chọn **1 trong 3 cách** đưa video ngày mới vào thư mục **`suongvideo
      ```bash
      make colab-download 20
      ```
-     Lệnh này tải 20 video vào gói riêng `data/colab_bundles/<YYYY-MM-DD>/` (**không chạm `data/factory.db` chính**), nén thành `data/colab_bundles/colab_<YYYY-MM-DD>.zip`, và tự đẩy lên `suongvideo/batches` trên Drive (nếu đã cấu hình Cách A hoặc B).
+     Lệnh này tải 20 video vào gói riêng `data/colab_bundles/<YYYY-MM-DD>/` (**dùng chung `data/factory.db`** để giữ trần 200 video/ngày; bản sao DB được đóng kèm trong gói), nén thành `data/colab_bundles/colab_<YYYY-MM-DD>.zip`, và tự đẩy lên `suongvideo/batches` trên Drive (nếu đã cấu hình Cách A hoặc B).
 - **Cách 3 — Trên Windows (bấm đúp file `.bat`, mặc định 100 video/ngày):**
   1. Đặt file CSV FastMoss hôm nay vào `data\input\YYYY-MM-DD\`.
   2. Bấm đúp **[TAI_100_VIDEO_DRIVE.bat](../TAI_100_VIDEO_DRIVE.bat)** (hoặc chạy `.\TAI_100_VIDEO_DRIVE.bat 20` nếu muốn đổi số lượng). File sẽ tự kiểm tra `uv`, tự nhận/khởi động Google Drive for Desktop (hoặc hướng dẫn cài `rclone`), tải tối đa 100 video (dùng `data\factory.db` chung để tránh tải trùng ngày cũ), nén `colab_<ngày>.zip` và đẩy thẳng lên `suongvideo/batches` trên Drive.
@@ -49,7 +49,7 @@ Chọn **1 trong 3 cách** đưa video ngày mới vào thư mục **`suongvideo
 3. Bấm **Runtime → Run all**. Notebook sẽ tự động:
    - Cài môi trường GPU qua [setup_colab.sh](../scripts/setup_colab.sh) (tự chọn `qwen3.5:27b` + `PhoWhisper-large` cho L4, hoặc `qwen3.5:9b` + `PhoWhisper-small` cho T4, kèm `demucs` tách nhạc nền).
    - Mount Google Drive và **tự tìm gói ngày mới nhất có video** trong `MyDrive/suongvideo/batches/` (hoặc fallback `MyDrive/suongvideo/`), copy sang `/content/colab_bundle/` (không bao giờ xóa file gốc trên Drive).
-   - Chạy `make inspect` (mặc định **`PHASE=1`**: tách lời khỏi nhạc nền bằng Demucs -> `S1` tách câu ngắn -> Agent lọc chính tả & xuất `.srt` -> `L2` phân tích storytelling text-only, **bỏ qua V3**, **giữ nguyên file `.mp4`**; dùng `PHASE=2` khi cần bóc tách khung hình).
+   - Chạy `make inspect` (mặc định **`PHASE=1`**: tách lời khỏi nhạc nền bằng Demucs -> `S1` tách câu ngắn -> Agent lọc chính tả & xuất `.srt` -> `L2` phân tích storytelling text-only, **bỏ qua V3**, **giữ nguyên file `.mp4`**; dùng `PHASE=2` khi cần bóc tách khung hình; Phase 2 xóa `.mp4` sau khi phân tích xong).
    - Chạy `make trend-analyze` để lọc trùng kịch bản và tổng hợp báo cáo xu hướng toàn lô.
    - Chạy `make trend-scripts` để sinh **10 kịch bản khác nhau** kèm file `.srt` sẵn cho TTS (kiểm tra anti-copy).
    - Hiển thị báo cáo xu hướng, 10 kịch bản mới & báo cáo inspect ngay trong notebook và lưu ngược lại vào Google Drive:
