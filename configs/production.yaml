@@ -97,3 +97,28 @@ critic:                         # mục 11.7: điểm kỹ thuật 0–10 = 0,55
 
 repair:                         # mục 11.4 bước 6
   max_rounds: 2
+
+# ---- Clip người dùng tự quay (D-079): src/assets/own_*.py, src/production/scene_script.py ----
+own_source:
+  segment:
+    cutoff_hz: 1.0              # MMM 2018 (Apostolidis và cộng sự): lọc thông thấp chuyển động máy
+    min_displacement: 2.5       # đo lại trên 15 clip mẫu của bài: 1,5–3 cho F 0,87–0,88; số gốc 12 cho 0,75
+    min_sec: 1.0
+    hard_cut: 0.6               # [GĐ] khác biệt màu giữa hai mẫu liền nhau: file có điểm cắt sẵn
+  empty:                        # khúc chỉ có nền
+    still_below: 0.003          # [GĐ] chuyển động riêng của vật thấp hơn mức này là hình đứng yên
+    same_look: 0.06             # [GĐ] khác biệt màu so với khung trống
+    edge_sec: 0.3
+  shake_review_above: 1.0       # [GĐ] rung trung bình, đơn vị 5% khung mỗi 0,1 giây
+  agree_min: 0.7                # [GĐ] hai lần nhìn giống nhau dưới mức này thì để người duyệt
+  script:
+    count: 3
+    words_per_sec: 4.0          # trong khoảng speech.syllables_per_sec; tiếng Việt mỗi từ một âm tiết
+    min_beats: 5                # đủ dài để qua campaign.duration_sec
+    max_beats: 9
+    tries: 3
+    banned: ["cam kết 100%", "chữa khỏi", "vĩnh viễn", "tốt nhất", "rẻ nhất", "duy nhất hôm nay"]
+    needs_fact:                 # người mua sẽ tin là thật: chỉ được nói khi có trong thông tin đã khai
+      ["chống ồn", "chống nước", "chống bụi", "chống sốc", "kháng nước", "bảo hành", "chính hãng", "miễn phí", "freeship",
+       "giảm giá", "khuyến mãi", "quà tặng", "tặng kèm", "đổi trả", "hoàn tiền", "sạc nhanh", "không dây", "bluetooth",
+       "độ trễ", "cao cấp", "bền", "chắc chắn", "pin trâu", "auth", "hi-res", "bán chạy"]

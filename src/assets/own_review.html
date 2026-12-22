@@ -1,0 +1,17 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Duyệt nhãn source</title><style>
+body{font:15px system-ui;margin:0;background:#f4f4f2;color:#222}header{position:sticky;top:0;background:#fff;padding:12px 16px;
+border-bottom:1px solid #ddd;z-index:1}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;padding:16px}
+article{background:#fff;border:1px solid #ddd;border-top:4px solid #3a8f5c;border-radius:6px;padding:10px}article.review{border-top-color:#d08a1d}
+article.reject{border-top-color:#b44;opacity:.6}img{width:100%;border-radius:4px}p{margin:6px 0;overflow-wrap:anywhere}.why{color:#9a5b00}
+textarea,select{width:100%;box-sizing:border-box;font:inherit;margin:4px 0;padding:6px}label{display:inline-block;margin:2px 8px 2px 0;font-size:13px}
+button{font:inherit;padding:8px 14px}</style>
+<header><button id="save">Tải duyet.json</button> Cam: cần bạn xem. Sửa nhãn nếu sai, chọn <b>Dùng được</b> hoặc <b>Loại</b>, rồi bấm nút.</header>
+<main>@@CARDS@@</main><script>
+const touched=new Set();document.querySelectorAll('article').forEach(a=>{a.addEventListener('input',()=>{touched.add(a.dataset.id);
+a.className=a.querySelector('select').value})});
+document.getElementById('save').onclick=()=>{const out={};document.querySelectorAll('article').forEach(a=>{if(!touched.has(a.dataset.id))return;
+out[a.dataset.id]={status:a.querySelector('select').value,action_vi:a.querySelector('textarea').value.trim(),
+role_tags:[...a.querySelectorAll('input:checked')].map(i=>i.value)}});
+const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:'application/json'}));
+l.download='duyet.json';l.click()};</script></html>

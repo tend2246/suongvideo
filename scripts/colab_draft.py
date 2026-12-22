@@ -73,18 +73,23 @@ class Workspace:
 
 
 def open_workspace(args: argparse.Namespace) -> Workspace:
-    channel = args.channel.strip().lstrip("@")
     archive = args.drive_dir / "footage" / f"footage_{args.product}.zip"
     if not archive.is_file():
         raise StepFailed(
             f"chưa có {archive}. Ở máy của bạn chạy `make footage-download ...` rồi đợi Drive đồng bộ xong."
         )
+    ws = restore_workspace(args, args.channel.strip().lstrip("@"))
+    with zipfile.ZipFile(archive) as zf:
+        zf.extractall(ws.footage_dir)
+    return ws
+
+
+def restore_workspace(args: argparse.Namespace, folder: str) -> Workspace:
+    """Thư mục làm việc của sản phẩm, lấy lại database và kịch bản đã lưu trên Drive."""
     work = args.work_root / args.product
     out = args.drive_dir / "out" / args.product
-    footage_dir = work / "assets" / args.product / channel
+    footage_dir = work / "assets" / args.product / folder
     footage_dir.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(archive) as zf:
-        zf.extractall(footage_dir)
     ws = Workspace(
         work, out, work / "assets", footage_dir, work / "inspect.db", work / "footage.db", work / "scripts"
     )

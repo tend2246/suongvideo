@@ -23,6 +23,12 @@ dev = [
 videodl = [
     "videofetch==0.9.1",
 ]
+# Tách và dán nhãn clip người dùng tự quay (src/assets/own_*.py, D-079)
+footage = [
+    "opencv-python-headless>=4.9",
+    "numpy>=1.26",
+    "scipy>=1.11",
+]
 
 [dependency-groups]
 dev = [
@@ -63,6 +69,6 @@ packages = ["src"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-# thư viện tải video D7 là extra tùy chọn, không có stub; chỉ reference_fetcher.py import
-module = ["yt_dlp", "yt_dlp.*", "videodl.*"]
+# extra tùy chọn, không có stub hoặc không cài sẵn: tải video D7 (reference_fetcher.py), xử lý hình (assets/own_*.py)
+module = ["yt_dlp", "yt_dlp.*", "videodl.*", "cv2", "cv2.*", "scipy.*", "numpy", "numpy.*"]
 ignore_missing_imports = true

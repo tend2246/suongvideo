@@ -180,10 +180,33 @@ def test_font_is_downloaded_once_and_failure_is_clear(tmp_path: Path) -> None:
 
 def test_missing_inputs_are_reported(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     base = ["--drive-dir", str(tmp_path), "--work-root", str(tmp_path / "w"), "--product", "p", "--channel", "@k"]
+    assert pa.main(["nap-canh", *base, "--permission", "x"]) == 2
+    out = capsys.readouterr().out
+    assert "source" in out and "footage-download" in out
+    (tmp_path / "footage").mkdir()
+    (tmp_path / "footage" / "footage_p.zip").write_bytes(b"")
     assert pa.main(["nap-canh", *base, "--permission", " "]) == 2
     assert "QUYEN" in capsys.readouterr().out
-    assert pa.main(["nap-canh", *base, "--permission", "x"]) == 2
-    assert "footage-download" in capsys.readouterr().out
+
+
+def test_line_keeps_the_scene_it_was_written_for(env: tuple[Path, list[str]]) -> None:
+    drive, common = env
+    beats = [b | {"clip_id": c} for b, c in zip(SCRIPT["beats"], ("c_more", "c_near", "c_hook"), strict=True)]
+    write_scripts_file(drive, [{**SCRIPT, "beats": beats}])
+    assert pa.main(["ke-hoach", *common], tts_factory=FakeTTSBackend) == 0
+    assert [s["clip_id"] for s in plans(common)[0]["slots"]] == ["c_more", "c_near", "c_hook"]
+
+
+def test_line_that_does_not_fit_its_scene_moves_and_says_so(
+    env: tuple[Path, list[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    drive, common = env
+    beats = [b | {"clip_id": c} for b, c in zip(SCRIPT["beats"], ("c_near", "c_near", "mat_roi"), strict=True)]
+    write_scripts_file(drive, [{**SCRIPT, "beats": beats}])
+    assert pa.main(["ke-hoach", *common], tts_factory=FakeTTSBackend) == 0
+    used = [s["clip_id"] for s in plans(common)[0]["slots"]]
+    assert used[0] == "c_near" and len(set(used)) == 3
+    assert capsys.readouterr().out.count("Đổi cảnh") == 2
 
 
 # ---------------------------------------------------------------- notebook
@@ -219,6 +242,7 @@ def test_notebook_runs_top_to_bottom_with_valid_commands(tmp_path: Path, monkeyp
 
     colab = types.ModuleType("google.colab")
     colab.drive = types.SimpleNamespace(mount=lambda _p: None)  # type: ignore[attr-defined]
+    colab.userdata = types.SimpleNamespace(get=lambda _k: "bi-mat")  # type: ignore[attr-defined]
     display = types.ModuleType("IPython.display")
     for name in ("HTML", "Markdown", "display"):
         setattr(display, name, lambda *_a: None)
@@ -226,20 +250,28 @@ def test_notebook_runs_top_to_bottom_with_valid_commands(tmp_path: Path, monkeyp
     for name, mod in fakes.items():
         monkeypatch.setitem(sys.modules, name, mod)
     monkeypatch.setattr(subprocess, "Popen", FakeProc)
-    monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: None)
+    ran: list[list[str]] = []
+
+    def fake_run(cmd: Sequence[str], **_: Any) -> Any:
+        ran.append(list(cmd))
+        return types.SimpleNamespace(stdout="22500\n")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
     monkeypatch.setattr("os.chdir", lambda _p: None)
     for var in ("PATH", "PYTHONUNBUFFERED", "SVF_MODELS_CONFIG"):
         monkeypatch.setenv(var, "")
-    scripts = tmp_path / "out" / "tainghe" / "scripts"
+    scripts = tmp_path / "out" / "hopsac" / "scripts"
     scripts.mkdir(parents=True)
     (scripts / "latest.md").write_text("kịch bản", encoding="utf-8")
 
     ns: dict[str, Any] = {}
     for c in notebook():
         if c["cell_type"] == "code":
-            src = "".join(c["source"]).replace('QUYEN = ""', 'QUYEN = "Zalo 16/12"')
+            src = "".join(c["source"])
             exec(src.replace("/content/drive/MyDrive/suongvideo", tmp_path.as_posix()), ns)
     assert cmds[0] == ["bash", "scripts/setup_colab.sh"]
+    assert any(c[:2] == ["git", "clone"] for c in ran)
+    assert not any("bi-mat" in part for c in [*ran, *cmds] for part in c)  # token không nằm trong dòng lệnh
     steps = [pa.build_parser().parse_args(c[c.index("scripts/colab_plan_a.py") + 1 :]) for c in cmds[1:]]
     assert [s.step for s in steps] == ["nap-canh", "kich-ban", "ke-hoach", "dung"]
     assert steps[2].voice == "Hải Đăng" and steps[2].videos == 1

@@ -1,7 +1,7 @@
 """Chạy Plan A (Pipeline A: cảnh quay thật + giọng AI) trên Google Colab, mỗi nhiệm vụ một lệnh (D-078).
 
-    nap-canh   giải nén ZIP trên Drive, cắt cảnh, bỏ cảnh có mặt người
-    kich-ban   nghe lời, phân tích xu hướng, viết kịch bản (đã có thì dùng lại)
+    nap-canh   tách và dán nhãn clip tự quay trong `source/<sản phẩm>/` (D-079); không có thì dùng ZIP footage của kênh
+    kich-ban   viết lời từ thông tin đã khai và các cảnh; với ZIP thì nghe lời video của kênh (đã có thì dùng lại)
     ke-hoach   đọc lời bằng VieNeu, chia lời thành slot, chọn cho mỗi slot một cảnh đủ dài
     dung       chạy `run_pipeline_a`: kiểm trước render, phụ đề, render, QA sau render
 
@@ -36,12 +36,14 @@ from colab_draft import (  # noqa: E402
     Workspace,
     index_footage,
     open_workspace,
+    restore_workspace,
     run_command,
     write_scripts,
 )
 
 from src.adapters.tts_backend import CachedTTS, TTSBackend  # noqa: E402
 from src.assets.clip_retriever import retrieve_clips  # noqa: E402
+from src.assets.own_normalize import list_videos, prepare  # noqa: E402
 from src.assets.pool_indexer import ROLE_TAXONOMY  # noqa: E402
 from src.core.db import open_db  # noqa: E402
 from src.production.audio_engine import probe_duration, trim_silence  # noqa: E402
@@ -73,6 +75,7 @@ class Segment:
     duration: float
     refs: list[str]
     options: dict[str, str] = field(default_factory=dict)
+    clip_id: str | None = None  # cảnh mà câu này được viết cho (D-079)
 
 
 # ---------------------------------------------------------------- thông tin thật của sản phẩm
@@ -169,6 +172,25 @@ def clip_options(
     return out
 
 
+def keep_written_scenes(segments: list[Segment]) -> list[str]:
+    """Câu viết cho cảnh nào thì giữ đúng cảnh đó, câu khác không được lấy. Trả về các câu không giữ được."""
+    taken: set[str] = set()
+    moved: list[str] = []
+    for s in segments:
+        if s.clip_id is None:
+            continue
+        if s.clip_id in s.options and s.clip_id not in taken:
+            taken.add(s.clip_id)
+            s.options = {s.clip_id: s.options[s.clip_id]}
+        else:
+            moved.append(s.text)
+            s.clip_id = None
+    for s in segments:
+        if s.clip_id is None:
+            s.options = {c: r for c, r in s.options.items() if c not in taken}
+    return moved
+
+
 def build_plan(
     conn: sqlite3.Connection,
     script: dict[str, Any],
@@ -192,14 +214,14 @@ def build_plan(
     problems: list[str] = []
     segments: list[Segment] = []
 
-    def add(phan: str, text: str) -> None:
+    def add(phan: str, text: str, clip_id: str | None) -> None:
         refs, _ = refs_for(text, facts)
-        seg = Segment(phan, text, measure(text), refs)
+        seg = Segment(phan, text, measure(text), refs, clip_id=clip_id)
         seg.options = clip_options(seg, pool, claims, planned, cfg)
         halves = None if seg.options else split_text(text)
         if halves:
             for half in halves:
-                add(phan, half)
+                add(phan, half, clip_id)
             return
         if not seg.options:
             problems.append(f"câu “{text}” ({seg.duration:.1f}s): không có cảnh nào đủ dài và hợp nội dung")
@@ -213,11 +235,13 @@ def build_plan(
         if missing:
             problems.append(f"câu “{text}” có số {', '.join(missing)} chưa khai ở ô THONG_TIN")
             continue
-        add(str(beat.get("phan") or "body"), text)
+        add(str(beat.get("phan") or "body"), text, beat.get("clip_id"))
     if not segments and not problems:
         problems.append("kịch bản không có lời thoại")
     if len(segments) > MAX_SLOTS:
         problems.append(f"lời bị chia thành {len(segments)} đoạn, tối đa {MAX_SLOTS}: cần cảnh dài hơn")
+    for text in keep_written_scenes(segments):
+        print(f"  Đổi cảnh: câu “{text}” không vừa cảnh đã viết cho nó, lấy cảnh khác")
     picked = assign_clips({i: list(s.options) for i, s in enumerate(segments, start=1)})
     lacking = [i for i, s in enumerate(segments, start=1) if s.options and i not in picked]
     if lacking:
@@ -247,6 +271,66 @@ def build_plan(
             for i, s in enumerate(segments, start=1)
         ],
     }
+
+
+# ---------------------------------------------------------------- clip tự quay (D-079)
+
+
+def own_source(args: argparse.Namespace) -> Path:
+    return Path(args.drive_dir) / "source" / str(args.product)
+
+
+def step_scan_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callable[[sqlite3.Connection], Any]) -> int:
+    from src.assets import own_scan
+
+    print(f"Dùng clip tự quay trong {own_source(args)}")
+    clips = prepare(own_source(args), ws.footage_dir)
+    if not clips:
+        raise StepFailed("không đọc được clip nào. Kiểm tra lại các file trên Drive.")
+    labels = ws.out / "nhan"
+    cfg = load_production_config()
+    product = args.product_name.strip() or args.product
+    conn = open_db(ws.footage_db)
+    try:
+        data = own_scan.scan_with_gateway(clips, labels, cfg, make_gateway(conn), product=product)
+        edits = own_scan.read_edits(labels)
+        count = own_scan.load_pool(
+            conn, clips, data, edits, product_id=args.product, product_name=product,
+            permission=args.permission.strip() or "người dùng tự quay, tự đưa lên Drive",
+        )  # fmt: skip
+    finally:
+        conn.close()
+        ws.save(ws.footage_db)
+    ready = count.get("usable", 0) + count.get("approved", 0)
+    print(f"Kho cảnh: {ready} dùng được, {count.get('review', 0)} cần xem, {count.get('reject', 0)} loại")
+    print(f"Sửa nhãn: tải {labels / 'duyet.html'} về, mở bằng trình duyệt, để duyet.json vào cùng thư mục rồi chạy lại.")
+    return 0 if ready else 1
+
+
+def step_write_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callable[[sqlite3.Connection], Any]) -> int:
+    from src.assets import own_scan
+    from src.production import scene_script
+
+    if not args.new_scripts and ws.scripts_json.is_file():
+        print(f"Dùng lại kịch bản đã có trong {ws.out / 'scripts'} (tick KICH_BAN_MOI để viết lại).")
+        return 0
+    labels = ws.out / "nhan"
+    cfg = load_production_config()
+    scenes = scene_script.scenes_from(own_scan.read_labels(labels), own_scan.read_edits(labels), cfg)
+    conn = open_db(ws.footage_db)
+    try:
+        scripts = scene_script.write_scripts(
+            scenes, product=args.product_name.strip() or args.product, facts=args.facts, cfg=cfg,
+            write=scene_script.gateway_writer(make_gateway(conn)),
+        )  # fmt: skip
+    finally:
+        conn.close()
+    text = json.dumps({"scripts": scripts}, ensure_ascii=False, indent=1)
+    for folder in (ws.scripts_dir, ws.out / "scripts"):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "latest.json").write_text(text, encoding="utf-8")
+        (folder / "latest.md").write_text(scene_script.to_markdown(scripts), encoding="utf-8")
+    return 0
 
 
 # ---------------------------------------------------------------- các nhiệm vụ
@@ -389,8 +473,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--drive-dir", type=Path, default=Path("/content/drive/MyDrive/suongvideo"))
     p.add_argument("--work-root", type=Path, default=Path("/content/svf_work"))
     p.add_argument("--product", required=True)
-    p.add_argument("--channel", required=True)
-    p.add_argument("--permission", required=True)
+    p.add_argument("--channel", default="", help="kênh của ZIP footage; clip tự quay thì không cần")
+    p.add_argument("--permission", default="", help="bằng chứng quyền dùng; bắt buộc với ZIP của kênh")
     p.add_argument("--product-name", default="")
     p.add_argument("--facts", default="", help="thông tin đúng với hàng thật, cách nhau bằng ;")
     p.add_argument("--videos", type=int, default=1, help="số kịch bản DANG đầu tiên sẽ dựng")
@@ -407,13 +491,32 @@ def main(
     *,
     runner: Runner = run_command,
     tts_factory: Callable[[Path], TTSBackend] = make_tts,
+    gateway_factory: Callable[[sqlite3.Connection], Any] | None = None,
 ) -> int:
     args = build_parser().parse_args(argv)
     args.product_note = "; ".join(x for x in (args.product_name.strip(), args.facts.strip()) if x)
     try:
-        if not args.permission.strip():
+        if own_source(args).is_dir() and list_videos(own_source(args)):
+            from src.assets.own_label import LabelError
+            from src.production.scene_script import SceneScriptError
+
+            ws = restore_workspace(args, "tu_quay")
+            try:
+                if args.step == "nap-canh":
+                    return step_scan_own(ws, args, gateway_factory or _gateway)
+                if args.step == "kich-ban":
+                    return step_write_own(ws, args, gateway_factory or _gateway)
+            except (LabelError, SceneScriptError) as exc:
+                raise StepFailed(str(exc)) from exc
+        elif not (args.drive_dir / "footage" / f"footage_{args.product}.zip").is_file():
+            raise StepFailed(
+                f"chưa có clip nào trong {own_source(args)}. Chép clip tự quay vào đó "
+                "(hoặc dùng ZIP của kênh, tạo bằng `make footage-download`)."
+            )
+        elif not args.permission.strip():
             raise StepFailed("điền ô QUYEN: chủ kênh đồng ý cho dùng video ở đâu, ngày nào.")
-        ws = open_workspace(args)
+        else:
+            ws = open_workspace(args)
         if args.step == "nap-canh":
             index_footage(ws, args, runner)
         elif args.step == "kich-ban":
