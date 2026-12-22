@@ -28,10 +28,10 @@ Cách quay: mỗi động tác một clip, 5–8 giây, quay dọc, sản phẩm
 | **A1** | Cài đặt | Điền các ô |
 | **A2** | Nối Drive và cài máy | Đồng ý cho vào Drive |
 | **A3** | Tách clip thành đoạn, dán nhãn, bỏ khúc trống và cảnh có mặt người | Nên duyệt nhãn (xem dưới) |
-| **A4** | Viết kịch bản | Không. Lần đầu lâu, lần sau dùng lại |
+| **A4** | Viết kịch bản, kiểm từng câu, chấm điểm | Không. Lần đầu lâu, lần sau dùng lại |
 | **A5** | Đọc và chọn kịch bản | Đọc, muốn đổi thì điền mã kịch bản |
 | **A6** | Đọc giọng, ghép mỗi câu với một cảnh | **Đọc lại từng câu**, nhất là con số |
-| **A7** | Dựng video và kiểm lỗi (QA) | Xem các dòng `Cảnh báo:` và `QA:` |
+| **A7** | Dựng video, kiểm lỗi (QA), chấm điểm | Xem các dòng `Cảnh báo:`, `QA:` và `Nên xem lại câu` |
 | **A8** | Xem video | Xem hết video, bật tiếng |
 
 **Run all chạy thẳng tới A8, không dừng cho bạn chọn.** Muốn tự chọn kịch bản thì đợi chạy xong, điền mã ở A5 rồi chạy lại từ A5.
@@ -53,18 +53,23 @@ Cách quay: mỗi động tác một clip, 5–8 giây, quay dọc, sản phẩm
 | `NHANH_CODE` | Để `fix/plan-a`. Đổi thành `main` khi nhánh này đã gộp |
 
 **Về `THONG_TIN`:**
-- Câu nào có con số không khai ở đây thì kịch bản đó không được dựng. Tên sản phẩm có số (ví dụ `1571AM`) cũng cần khai.
+- Câu nào có con số không khai ở đây thì kịch bản đó không được dựng. Đơn vị cũng phải đúng: khai `pin 6 giờ` thì câu "6 ngày" bị trả lại. Số nằm trong `TEN_SAN_PHAM` thì không cần khai.
 - Viết số giống cách kịch bản viết: khai `1.709.000đ` thì câu ghi `1709000đ` vẫn bị chặn.
-- Số viết bằng chữ ("sáu giờ") và lời khen không có số không bị kiểm. Bạn phải tự đọc.
+- Tính năng, lời khen không thấy được trên hình ("bass sâu", "đeo êm") cũng phải khai thì máy mới được nói.
+- Đổi `THONG_TIN` thì chạy lại A1 rồi A4 trở đi, để kịch bản có sẵn được kiểm lại theo thông tin mới.
 - Mỗi lần chạy đều phải điền lại, vì lần sau để trống thì thông tin cũ hết hiệu lực.
 
 ## 4. Chọn kịch bản ở phần A5
 
-- **DANG**: dùng được. Ô `KICH_BAN` để trống thì notebook lấy các kịch bản DANG đầu tiên.
-- **SUA**: cần xem lại. Bạn đọc thấy ổn thì điền mã, ví dụ `KB03`.
+- **DANG**: không có lỗi lời và điểm kỹ thuật từ 7/10. Bản tốt nhất đứng đầu; ô `KICH_BAN` để trống thì notebook lấy bản đó.
+- **SUA**: có lỗi lời, hoặc điểm thấp. Không có bản DANG nào thì notebook lấy bản chỉ bị điểm thấp; bản có lỗi lời không bao giờ tự dựng. Bạn đọc thấy ổn thì điền mã, ví dụ `KB03`.
 - **HUY**: không dựng được (chỉ có ở kịch bản viết từ video của kênh).
 
-Mỗi kịch bản SUA có ghi lý do ngay bên dưới. Máy bắt được số chưa khai, từ cấm và một số tính năng hay bị bịa; lời khen chung chung hoặc tính năng nói vòng thì **không** bắt được, nên bạn vẫn phải đọc.
+Mỗi kịch bản có lỗi thì lý do ghi ngay bên dưới. Máy kiểm hai lớp: quy tắc cứng (số, đơn vị, từ cấm, độ dài) rồi một model đọc từng câu xem có ý nào không thấy trên hình và chưa khai. Model có thể sót hoặc bắt nhầm, nên bạn vẫn phải đọc.
+
+**Điểm máy chấm chỉ để tham khảo**: chưa được đối chiếu với điểm người chấm. Kịch bản được chấm từ lời và mô tả cảnh; video được chấm lại từ khung hình ở A7.
+
+Sửa tay `scripts/latest.json` thì chạy lại A4 để kiểm lại câu đã sửa.
 
 Chọn nhiều kịch bản: `KB03,KB07`. Sau đó chạy lại **A5, A6, A7, A8**.
 
@@ -77,9 +82,10 @@ Trên Drive, trong `suongvideo/out/<mã>/plan_a/`:
 | `videos/*.mp4` | Video đạt QA, hoặc có cảnh báo cần xem kỹ. Khổ dọc 1080×1920 |
 | `videos/*_qa.json` | Báo cáo kiểm lỗi |
 | `videos/*_ke_hoach.json` | Câu nào đi với cảnh nào |
+| `videos/*_diem.json` | Điểm máy chấm video, chỉ để tham khảo |
 | `qa_khong_dat/` | Video không đạt QA, không nên đăng |
 
-**Trước khi đăng, tự kiểm:** giá và thông số đúng chưa, giọng đọc có sai chữ không, hình có hợp với lời không, phụ đề có che sản phẩm không. Notebook không chấm điểm nội dung và không tự đăng.
+**Trước khi đăng, tự kiểm:** giá và thông số đúng chưa, giọng đọc có sai chữ không, hình có hợp với lời không, phụ đề có che sản phẩm không. Điểm máy chấm không thay được bước này. Notebook không tự đăng.
 
 ## 6. Khi bị dừng
 
@@ -92,7 +98,7 @@ Nhìn dòng `Dừng:` hoặc dòng `KHÔNG lập được kế hoạch` phía tr
 | A3 | `chưa có clip nào trong …` | Kiểm tra thư mục trên Drive và ô `SAN_PHAM` | A1 rồi A3 |
 | A4 | `mới có … cảnh dùng được` | Quay thêm, hoặc duyệt thêm cảnh | A3 |
 | A6 | `không có kịch bản nhãn DANG` | Điền một mã SUA ở A5, hoặc tick `KICH_BAN_MOI` | A5, hoặc A1 rồi A4 |
-| A6 | `có số … chưa khai ở ô THONG_TIN` | Số đúng thì khai thêm. Số sai thì chọn kịch bản khác | A1 rồi A6 |
+| A6 | `có số … chưa khai ở ô THONG_TIN` | Số đúng thì khai thêm. Số sai thì chọn kịch bản khác | A1 rồi A4 |
 | A6 | `kho cảnh chưa có cảnh nào dùng được` | Tick `DUNG_CA_CANH_REVIEW`, hoặc tải thêm video | A1 rồi A6 |
 | A6 | `không có cảnh nào đủ dài và hợp nội dung` | Như trên, hoặc chọn kịch bản khác | A1 rồi A6 |
 | A6 | `thiếu cảnh khác nhau` | Như trên. Mỗi câu cần một cảnh riêng | A1 rồi A6 |

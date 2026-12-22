@@ -6,7 +6,8 @@
     dung       chạy `run_pipeline_a`: kiểm trước render, phụ đề, render, QA sau render
 
 Khác `colab_draft.py` (bản nháp D-061): đi qua đủ kiểm tra quyền, claim, trùng cảnh và QA của Pipeline A.
-Không chấm điểm L6–L8, không đưa vào hàng chờ đăng. Kết quả lưu ở `suongvideo/out/<sản phẩm>/plan_a/`.
+L10 kiểm lời theo nghĩa, L8 chấm kịch bản và video (D-081); điểm chỉ để tham khảo.
+Không đưa vào hàng chờ đăng. Kết quả lưu ở `suongvideo/out/<sản phẩm>/plan_a/`.
 """
 
 from __future__ import annotations
@@ -46,6 +47,7 @@ from src.assets.clip_retriever import retrieve_clips  # noqa: E402
 from src.assets.own_normalize import list_videos, prepare  # noqa: E402
 from src.assets.pool_indexer import ROLE_TAXONOMY  # noqa: E402
 from src.core.db import open_db  # noqa: E402
+from src.production import facts as fx  # noqa: E402
 from src.production.audio_engine import probe_duration, trim_silence  # noqa: E402
 from src.production.config import REPO_ROOT as SVF_ROOT  # noqa: E402
 from src.production.config import font_problem, load_production_config  # noqa: E402
@@ -63,7 +65,6 @@ FONT_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro
 MAX_SLOTS = 20  # EditSlot.slot_id
 MIN_WORDS_TO_SPLIT = 8
 BLOCKS = {"hook": "HOOK", "cta": "CTA"}
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
 
 @dataclass
@@ -104,15 +105,18 @@ def save_facts(conn: sqlite3.Connection, product: str, facts: str) -> dict[str, 
     return out
 
 
-def refs_for(text: str, facts: dict[str, str]) -> tuple[list[str], list[str]]:
-    """(claim có số trùng với số trong lời, các số không có trong thông tin nào)."""
+def refs_for(text: str, facts: dict[str, str], product_name: str = "") -> tuple[list[str], list[str]]:
+    """(claim đúng số và đơn vị trong lời, các số không có trong thông tin nào). Số trong tên sản phẩm thì bỏ qua."""
     refs: list[str] = []
     missing: list[str] = []
-    for num in _NUMBER.findall(text):
-        found = [cid for cid, fact in facts.items() if num in _NUMBER.findall(fact)]
+    names = set(fx.NUMBER.findall(product_name))
+    for num, unit in fx.pairs(text):
+        if num in names:
+            continue
+        found = [cid for cid, fact in facts.items() if fx.supports(fact, num, unit)]
         refs += [c for c in found if c not in refs]
         if not found:
-            missing.append(num)
+            missing.append(fx.show(num, unit))
     return refs, missing
 
 
@@ -201,6 +205,7 @@ def build_plan(
     cfg: dict[str, Any],
     planned: dict[str, int],
     include_review: bool = False,
+    product_name: str = "",
     stamp: str,
 ) -> dict[str, Any]:
     """Kế hoạch `run_pipeline_a` cho một kịch bản. Không dựng được thì `StepFailed` nói rõ câu nào, vì sao."""
@@ -215,7 +220,7 @@ def build_plan(
     segments: list[Segment] = []
 
     def add(phan: str, text: str, clip_id: str | None) -> None:
-        refs, _ = refs_for(text, facts)
+        refs, _ = refs_for(text, facts, product_name)
         seg = Segment(phan, text, measure(text), refs, clip_id=clip_id)
         seg.options = clip_options(seg, pool, claims, planned, cfg)
         halves = None if seg.options else split_text(text)
@@ -231,7 +236,7 @@ def build_plan(
         text = str(beat.get("loi_thoai") or "").strip()
         if not text:
             continue
-        missing = refs_for(text, facts)[1]
+        missing = refs_for(text, facts, product_name)[1]
         if missing:
             problems.append(f"câu “{text}” có số {', '.join(missing)} chưa khai ở ô THONG_TIN")
             continue
@@ -303,7 +308,9 @@ def step_scan_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callabl
         ws.save(ws.footage_db)
     ready = count.get("usable", 0) + count.get("approved", 0)
     print(f"Kho cảnh: {ready} dùng được, {count.get('review', 0)} cần xem, {count.get('reject', 0)} loại")
-    print(f"Sửa nhãn: tải {labels / 'duyet.html'} về, mở bằng trình duyệt, để duyet.json vào cùng thư mục rồi chạy lại.")
+    print(
+        f"Sửa nhãn: tải {labels / 'duyet.html'} về, mở bằng trình duyệt, để duyet.json vào cùng thư mục rồi chạy lại."
+    )
     return 0 if ready else 1
 
 
@@ -311,18 +318,27 @@ def step_write_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callab
     from src.assets import own_scan
     from src.production import scene_script
 
-    if not args.new_scripts and ws.scripts_json.is_file():
-        print(f"Dùng lại kịch bản đã có trong {ws.out / 'scripts'} (tick KICH_BAN_MOI để viết lại).")
-        return 0
     labels = ws.out / "nhan"
     cfg = load_production_config()
     scenes = scene_script.scenes_from(own_scan.read_labels(labels), own_scan.read_edits(labels), cfg)
+    product = args.product_name.strip() or args.product
     conn = open_db(ws.footage_db)
     try:
-        scripts = scene_script.write_scripts(
-            scenes, product=args.product_name.strip() or args.product, facts=args.facts, cfg=cfg,
-            write=scene_script.gateway_writer(make_gateway(conn)),
-        )  # fmt: skip
+        if not args.new_scripts and ws.scripts_json.is_file():
+            print(f"Dùng lại kịch bản đã có trong {ws.out / 'scripts'} (tick KICH_BAN_MOI để viết lại).")
+            old = json.loads(ws.scripts_json.read_text(encoding="utf-8"))["scripts"]
+            reviewed = scene_script.review_existing(
+                old, scenes, product=product, facts=args.facts, cfg=cfg, gateway=lambda: make_gateway(conn)
+            )
+            if reviewed is None:
+                return 0
+            scripts = reviewed
+        else:
+            gateway = make_gateway(conn)
+            scripts = scene_script.write_scripts(
+                scenes, product=product, facts=args.facts, cfg=cfg,
+                write=scene_script.gateway_writer(gateway), gateway=gateway,
+            )  # fmt: skip
     finally:
         conn.close()
     text = json.dumps({"scripts": scripts}, ensure_ascii=False, indent=1)
@@ -349,6 +365,10 @@ def step_plan(ws: Workspace, args: argparse.Namespace, factory: Callable[[Path],
     wanted: list[str] = [s.strip() for s in args.kb.split(",") if s.strip()]
     if not wanted:
         wanted = [str(s["script_id"]) for s in scripts if s.get("status") == "DANG"][: args.videos]
+    if not wanted:  # điểm máy chấm mới là tham khảo: điểm thấp vẫn dựng được, còn lỗi lời thì không tự dựng
+        wanted = [str(s["script_id"]) for s in scripts if s.get("da_kiem") and not s["loi_can_sua"]][: args.videos]
+        if wanted:
+            print(f"Chưa có bản DANG. Lấy {', '.join(wanted)}: lời không có lỗi nhưng điểm máy chấm còn thấp.")
     if not wanted:
         labels = ", ".join(f"{s.get('script_id')}={s.get('status')}" for s in scripts) or "không có kịch bản nào"
         raise StepFailed(f"không có kịch bản nhãn DANG ({labels}). Chọn mã SUA bạn thấy ổn ở ô KICH_BAN.")
@@ -375,7 +395,7 @@ def step_plan(ws: Workspace, args: argparse.Namespace, factory: Callable[[Path],
                 script = pick_script(scripts, sid)
                 plan = build_plan(
                     conn, script, args.product, facts=facts, measure=measure, cfg=cfg, planned=planned,
-                    include_review=args.review, stamp=stamp,
+                    include_review=args.review, product_name=args.product_name, stamp=stamp,
                 )  # fmt: skip
             except (StepFailed, DraftError) as exc:
                 print(f"\n{sid}: KHÔNG lập được kế hoạch: {exc}")
@@ -417,6 +437,26 @@ def _gateway(conn: sqlite3.Connection) -> Any:
     return ModelGateway(load_models_config(), conn, live=True, allow_trial=True, cost_guard=block_paid_calls)
 
 
+def show_score(gateway: Any, video: Path, plan: dict[str, Any], cfg: dict[str, Any], out: Path) -> None:
+    """L8 xem khung hình video và chấm (11.7). Chỉ báo điểm: lỗi chấm không được làm mất video đã dựng."""
+    from src.production import scene_review
+
+    slots = [{k: s[k] for k in ("slot_id", "role", "voiceover_vi")} for s in plan["slots"]]
+    try:
+        score = scene_review.score_video(gateway, video, slots, cfg=cfg, ref=plan["genome_id"])
+    except Exception as exc:
+        print(f"  Chưa chấm được điểm video: {type(exc).__name__}: {exc}")
+        return
+    print(f"  Điểm máy chấm video, chỉ để tham khảo: {scene_review.describe(score)}")
+    if score is None:
+        return
+    out.write_text(json.dumps(score, ensure_ascii=False, indent=2), encoding="utf-8")
+    if not score["dat"]:
+        print("  Điểm kỹ thuật dưới mức đạt: xem kỹ độ khớp hình và lời trước khi dùng.")
+    for n in score["cau_yeu"]:
+        print(f"    Nên xem lại câu {n}: {slots[n - 1]['voiceover_vi']}")
+
+
 def step_render(
     ws: Workspace,
     factory: Callable[[Path], TTSBackend],
@@ -436,9 +476,10 @@ def step_render(
         for path in plans:
             data = json.loads(path.read_text(encoding="utf-8"))
             print(f"\n===== Dựng {path.stem}", flush=True)
+            gateway = gateway_factory(conn)
             res = run_pipeline_a(
                 conn, plan_input=data["plan_input"], out_root=ws.work / "plan_a" / "runs", tts=tts,
-                voice_id=data["voice"], gateway=gateway_factory(conn), cfg=cfg, styles=load_style(),
+                voice_id=data["voice"], gateway=gateway, cfg=cfg, styles=load_style(),
                 lexicon=load_lexicon(), include_review=data["include_review"],
             )  # fmt: skip
             for v in res["preflight"]["violations"]:
@@ -460,6 +501,8 @@ def step_render(
             notes = {"complete": "đạt QA", "needs_review": "có cảnh báo QA, cần xem kỹ"}
             note = notes.get(res["status"], "KHÔNG đạt QA")
             print(f"  {note}: {dest / (run_dir.name + '.mp4')}")
+            if passed and gateway is not None:
+                show_score(gateway, run_dir / "final.mp4", data["plan_input"], cfg, dest / f"{run_dir.name}_diem.json")
     finally:
         conn.close()
         ws.save(ws.footage_db)  # giữ usage_count để lần sau chọn cảnh khác

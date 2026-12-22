@@ -117,6 +117,9 @@ own_source:
     min_beats: 5                # đủ dài để qua campaign.duration_sec
     max_beats: 9
     tries: 3
+    preset: dien_tu             # hồ sơ đánh giá mẫu (7.8) để L8 chấm; đổi khi bán nhóm hàng khác
+    text_criteria: [A-1, A-3, A-4, C-1, C-3, C-4, C-6, C-7, C-8]   # tiêu chí chấm được khi mới có lời
+    self_use: ["mình dùng", "mình xài", "mình đeo", "mình đã", "mình từng", "tôi dùng", "em dùng", "em xài"]   # G-5
     banned: ["cam kết 100%", "chữa khỏi", "vĩnh viễn", "tốt nhất", "rẻ nhất", "duy nhất hôm nay"]
     needs_fact:                 # người mua sẽ tin là thật: chỉ được nói khi có trong thông tin đã khai
       ["chống ồn", "chống nước", "chống bụi", "chống sốc", "kháng nước", "bảo hành", "chính hãng", "miễn phí", "freeship",

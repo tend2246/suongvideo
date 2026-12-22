@@ -27,6 +27,8 @@ from src.assets.clip_retriever import retrieve_clips  # noqa: E402
 from src.assets.pool_indexer import ROLE_TAXONOMY  # noqa: E402
 from src.core.db import open_db  # noqa: E402
 from src.models.config import ModelResult, load_models_config  # noqa: E402
+from src.production import facts as fx  # noqa: E402
+from src.production import scene_review as sr  # noqa: E402
 from src.production import scene_script as ss  # noqa: E402
 from src.production.config import load_production_config  # noqa: E402
 from tests.t7_helpers import prod_cfg  # noqa: E402
@@ -238,6 +240,9 @@ GOOD = script((1, "Trong hộp có gì nhỉ?"), (2, "Pin 6 giờ, cầm gọn t
         ((2, "Pin dùng tám giờ luôn"), "tám giờ"),
         ((2, "Có chống ồn nữa nha"), "chống ồn"),
         ((2, "Loa tốt nhất luôn"), "từ cấm"),
+        ((2, "Pin dùng 6 ngày liền"), "số 6 ngày"),
+        ((2, "Có tận 6 màu nhé"), "số 6 màu"),
+        ((2, "Mình dùng cả tháng rồi"), "tự nhận đã dùng"),
         ((9, "Cầm gọn"), "không có cảnh số 9"),
         ((1, "Cầm gọn"), "cảnh 1 bị dùng 2 lần"),
         ((2, " ".join(["gọn"] * 17)), "chỉ vừa 16 từ"),
@@ -265,6 +270,113 @@ def test_errors_go_back_to_the_model_and_unfixed_scripts_are_marked() -> None:
     assert out[1]["status"] == "SUA" and "chống nước" in ss.to_markdown(out)
 
 
+def test_number_in_the_product_name_is_not_a_spec() -> None:
+    line = {"canh": 1, "loi_thoai": "JBL 510 màu xanh đây"}
+    by_no = {s["so"]: s for s in SCENES}
+    assert ss.check_line(line, by_no, "giá 900.000đ", CFG, "tai nghe JBL 510") == []
+    assert pa.refs_for("JBL 510 đây", {"c1": "giá 900.000đ"}, "tai nghe JBL 510") == ([], [])
+
+
+def test_units_are_compared_with_their_synonyms() -> None:
+    assert fx.supports("pin 6 giờ", "6", "giờ") and not fx.supports("pin 6 giờ", "6", "ngày")
+    assert fx.pairs("6 tiếng, 1.709.000 đồng, 6 lắm") == [("6", "giờ"), ("1.709.000", "đ"), ("6", "")]
+    assert pa.refs_for("Pin 6 ngày", {"c1": "pin 6 giờ"}) == ([], ["6 ngày"])
+
+
+# ---------------------------------------------------------------- kiểm theo nghĩa và chấm điểm (D-081)
+
+
+def verdicts(*kinds: str) -> dict[str, Any]:
+    return {"cau": [{"so": i, "ly_do": "lý do", "loai": k} for i, k in enumerate(kinds, 1)]}
+
+
+def grades(tech: float = 8, hook: int = 2, weak: tuple[int, ...] = ()) -> dict[str, Any]:
+    found = {"A-1": {"score": hook}, "C-1": {"score": 1}, "C-2": {"score": 2}}
+    return {"criteria": found, "visual_audio_alignment": tech, "naturalness_pacing": tech, "weak_slots": list(weak)}
+
+
+FINE = verdicts("cau_dan", "thay_tren_hinh", "cau_dan")
+
+
+def write_with(answers: dict[str, Any], **script_cfg: Any) -> tuple[list[dict[str, Any]], FakeGateway]:
+    cfg = load_production_config()
+    cfg["own_source"]["script"].update(script_cfg)
+    gw = FakeGateway({"SceneScript": GOOD, "LineVerdicts": FINE, "L8Output": grades()} | answers)
+    write = ss.gateway_writer(gw)  # type: ignore[arg-type]
+    return ss.write_scripts(SCENES, product="hộp", facts=FACTS, cfg=cfg, write=write, gateway=gw), gw
+
+
+def test_claim_without_ground_goes_back_to_the_writer() -> None:
+    seq = iter([verdicts("cau_dan", "khong_co_can_cu", "cau_dan")])
+    out, gw = write_with({"LineVerdicts": lambda _p: next(seq, FINE)}, count=1)
+    assert out[0]["status"] == "DANG" and out[0]["diem"]["dat"]
+    again = [p for p in gw.prompts if "Lần trước bạn viết" in p]
+    assert len(again) == 1 and "câu 2: nói điều hình không cho thấy" in again[0]
+
+
+@pytest.mark.parametrize("answer", [None, verdicts("cau_dan", "thay_tren_hinh"), verdicts(*["tu_nhan_da_dung"] * 3)])
+def test_unchecked_or_rejected_lines_never_pass(answer: Any) -> None:
+    out, _ = write_with({"LineVerdicts": answer}, count=1)
+    assert out[0]["status"] == "SUA" and out[0]["loi_can_sua"]
+
+
+def test_best_script_comes_first_and_low_score_is_not_ready() -> None:
+    seq = iter([grades(hook=0), grades(hook=2), grades(tech=4, weak=(2, 9))])
+    out, _ = write_with({"L8Output": lambda _p: next(seq)}, count=3)
+    assert [s["script_id"] for s in out] == ["KB02", "KB01", "KB03"]
+    assert [s["status"] for s in out] == ["DANG", "DANG", "SUA"]
+    assert out[2]["loi_can_sua"] == [] and out[2]["diem"]["cau_yeu"] == [2]
+    assert "C-2" not in out[0]["diem"]["tieu_chi"]  # chưa có video thì không chấm chứng minh bằng hình
+    assert "chỉ để tham khảo: kỹ thuật 8.0/10" in ss.to_markdown(out)
+
+
+def test_existing_scripts_are_checked_once_until_something_changes() -> None:
+    lines = zip(("N-1", "N-2", "N-3"), ("Trong hộp có gì?", "Pin 6 giờ nhé.", "Xem giỏ hàng nhé."), strict=True)
+    old = {"script_id": "KB01", "status": "DANG", "tieu_de": "cũ", "loi_can_sua": [],
+           "beats": [{"phan": "body", "clip_id": c, "loi_thoai": t} for c, t in lines]}  # fmt: skip
+    cfg = load_production_config()
+    cfg["own_source"]["script"]["min_beats"] = 3
+    gw = FakeGateway({"LineVerdicts": FINE, "L8Output": grades()})
+
+    def again(facts: str) -> list[dict[str, Any]] | None:
+        return ss.review_existing([old], SCENES, product="hộp", facts=facts, cfg=cfg, gateway=lambda: gw)
+
+    assert again(FACTS) is not None and old["status"] == "DANG"
+    calls = len(gw.prompts)
+    assert again(FACTS) is None and len(gw.prompts) == calls
+    assert again("giá 1.709.000đ") is not None and old["status"] == "SUA"
+    assert any("số 6 giờ" in str(e) for e in old["loi_can_sua"])
+
+
+def test_scoring_failure_keeps_the_video(tmp_path: Path, capsys: pytest.CaptureFixture[str], pan: Path) -> None:
+    slots = [{"slot_id": 1, "role": "closeup_detail", "voiceover_vi": "Cầm gọn trong tay."}]
+    plan = {"genome_id": "g", "slots": slots}
+
+    class Watcher:
+        def __init__(self, answer: Any) -> None:
+            self.answer = answer
+
+        def json(self, _task: str, _schema: Any, variables: dict[str, Any], **kw: Any) -> ModelResult:
+            assert kw["images"] and variables["slots"] == slots
+            if self.answer is None:
+                raise RuntimeError("mất kết nối")
+            return ModelResult(task_id="L8", status="ok", output=self.answer, model_ref="x", latency_ms=1)
+
+    target = tmp_path / "diem.json"
+    pa.show_score(Watcher(None), pan, plan, CFG, target)
+    assert "Chưa chấm được điểm video" in capsys.readouterr().out and not target.exists()
+    pa.show_score(Watcher(grades(tech=5, weak=(1,))), pan, plan, CFG, target)
+    out = capsys.readouterr().out
+    assert "dưới mức đạt" in out and "Nên xem lại câu 1: Cầm gọn" in out
+    assert json.loads(target.read_text(encoding="utf-8"))["ky_thuat"] == 5.0
+
+
+def test_ranking_never_lets_a_score_cover_an_error() -> None:
+    bad = {"loi_can_sua": ["x"], "diem": {"dat": True, "cqi": 1.0, "ky_thuat": 10}}
+    low = {"loi_can_sua": [], "diem": {"dat": False, "cqi": 0.1, "ky_thuat": 3}}
+    assert sorted([bad, low], key=sr.rank) == [low, bad]
+
+
 def test_too_few_scenes_stops() -> None:
     with pytest.raises(ss.SceneScriptError, match="ít nhất 3"):
         ss.write_scripts(SCENES[:2], product="x", facts="", cfg=CFG, write=lambda _v: GOOD)
@@ -282,7 +394,14 @@ def test_own_clips_become_a_video(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         frames = [img[300:940, 100 + 2 * (n % 60) : 460 + 2 * (n % 60)] for n in range(150)]
         write_video(source / f"{i}.mp4", frames)
     lines = script((1, "Trong hộp này có gì nhỉ?"), (2, "Cầm gọn trong tay."), (3, "Bạn xem giỏ hàng nhé."))
-    gw = FakeGateway({"OwnTag": TAG, "EmptyFrame": None, "SceneScript": lines})
+    answers = {
+        "OwnTag": TAG,
+        "EmptyFrame": None,
+        "SceneScript": lines,
+        "LineVerdicts": FINE,
+        "L8Output": grades(tech=5),
+    }
+    gw = FakeGateway(answers)
     common = ["--drive-dir", str(drive), "--work-root", str(tmp_path / "w"), "--product", "hop"]
 
     def run(step: str) -> int:
@@ -294,6 +413,7 @@ def test_own_clips_become_a_video(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(pa, "load_production_config", lambda: cfg)
     assert run("kich-ban") == 0
     scripts = json.loads((drive / "out" / "hop" / "scripts" / "latest.json").read_text(encoding="utf-8"))["scripts"]
+    assert {s["status"] for s in scripts} == {"SUA"}  # điểm thấp nhưng lời không có lỗi thì vẫn dựng được
     assert run("ke-hoach") == 0
     plan = json.loads((tmp_path / "w" / "hop" / "plan_a" / "ke_hoach" / "KB01.json").read_text(encoding="utf-8"))
     want = [b["clip_id"] for b in scripts[0]["beats"]]

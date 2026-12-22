@@ -75,6 +75,34 @@ def _sheets(video_path: Path, cfg: dict[str, Any], media: Any) -> list[bytes]:
         )
 
 
+def watch_video(
+    gateway: Any,
+    video_path: Path,
+    slots: list[dict[str, Any]],
+    *,
+    profile: EvalProfile,
+    cfg: dict[str, Any],
+    ref: str,
+    media: Any = None,
+) -> L8Output | None:
+    """L8 xem khung hình kèm lời từng slot; lỗi thì None."""
+    variables = {
+        "criteria": [{"id": c.id, "group": c.group, "anchors": c.anchors} for c in profile.criteria],
+        "slots": slots,
+    }
+    res = gateway.json("L8", L8Output, variables, subject_ref=ref, images=_sheets(video_path, cfg, media))
+    return None if res.output is None else L8Output.model_validate(res.output)
+
+
+def criterion_scores(out: L8Output, profile: EvalProfile) -> dict[str, CriterionScore]:
+    known = {c.id for c in profile.criteria}
+    return {
+        cid: CriterionScore(score=cs.score, evidence=cs.evidence or "không có", by="llm")
+        for cid, cs in out.criteria.items()
+        if cid in known
+    }
+
+
 def grade_own_video(
     conn: sqlite3.Connection,
     *,
@@ -105,20 +133,10 @@ def grade_own_video(
             {"slot_id": s.get("slot_id"), "role": s.get("role"), "voiceover_vi": s.get("text") or s.get("voiceover_vi")}
             for s in edit_plan.get("slots", [])
         ]
-        variables = {
-            "criteria": [{"id": c.id, "group": c.group, "anchors": c.anchors} for c in profile.criteria],
-            "slots": slots,
-        }
-        res = gateway.json("L8", L8Output, variables, subject_ref=genome_id, images=_sheets(video_path, cfg, media))
-        if res.output is not None:
-            out = L8Output.model_validate(res.output)
+        out = watch_video(gateway, video_path, slots, profile=profile, cfg=cfg, ref=genome_id, media=media)
+        if out is not None:
             l8_ok = True
-            known = {c.id for c in profile.criteria}
-            scores = {
-                cid: CriterionScore(score=cs.score, evidence=cs.evidence or "không có", by="llm")
-                for cid, cs in out.criteria.items()
-                if cid in known
-            }
+            scores = criterion_scores(out, profile)
             technical = technical_score(out.visual_audio_alignment, out.naturalness_pacing, cfg)
             valid_ids = {int(x.get("slot_id", -1)) for x in edit_plan.get("slots", [])}
             weak = [w for w in out.weak_slots if not valid_ids or w in valid_ids]

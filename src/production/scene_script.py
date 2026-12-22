@@ -17,6 +17,8 @@ from pydantic import BaseModel, Field
 
 from src.assets.own_scan import CLIP_PREFIX, merge_review
 from src.models.gateway import ModelGateway
+from src.production import facts as fx
+from src.production import scene_review as sr
 
 PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "L7" / "scene_script_v1.md"
 ANGLES = [
@@ -27,7 +29,6 @@ ANGLES = [
 ]
 BUDGET = 0.8  # báo cho model 80% số từ thật vì nó hay viết quá tay
 _JUNK = re.compile(r"^\s*(?:\[[^\]]*\]|cảnh \d+\s*:)\s*|[\"“”]+", re.IGNORECASE)
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _WORD_NUMBER = re.compile(
     r"\b(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|trăm|nghìn|ngàn|triệu|vài|nửa)\s+"
     r"(?:giờ|tiếng|phút|giây|ngày|tháng|năm|nghìn|ngàn|triệu|trăm|mét|phần trăm|đồng|lần)\b"
@@ -85,10 +86,10 @@ def clean(script: dict[str, Any]) -> dict[str, Any]:
 
 
 def check_line(
-    beat: dict[str, Any], scenes: dict[int, dict[str, Any]], known_text: str, cfg: dict[str, Any]
+    beat: dict[str, Any], scenes: dict[int, dict[str, Any]], facts: str, cfg: dict[str, Any], product: str = ""
 ) -> list[str]:
     text = str(beat["loi_thoai"]).strip()
-    low, known = text.lower(), known_text.lower()
+    low, known = text.lower(), f"{product}; {facts}".lower()
     out = [] if text else ["lời trống"]
     scene = scenes.get(beat["canh"])
     if scene is None:
@@ -96,12 +97,13 @@ def check_line(
     elif len(text.split()) > scene["words"]:
         out.append(f"{len(text.split())} từ, cảnh {beat['canh']} chỉ vừa {scene['words']} từ")
     # Pipeline A chặn thông số khi cảnh không có vai trò chứng minh; giá thì không cần (validate_slot_text)
-    specs = {n for f in known.split(";") if not f.strip().startswith("giá") for n in _NUMBER.findall(f)}
-    said = [n for n in _NUMBER.findall(text) if n in specs]
+    specs = [f for f in facts.lower().split(";") if not f.strip().startswith("giá")]
+    names = set(fx.NUMBER.findall(product))  # số trong tên sản phẩm không phải thông số
+    numbers = [(n, u) for n, u in fx.pairs(text) if n not in names]
+    said = [n for n, u in numbers if any(fx.supports(f, n, u) for f in specs)]
     if scene and said and not scene["proof"]:
         out.append(f"thông số {', '.join(said)} phải nói ở cảnh khác, cảnh {beat['canh']} không chứng minh được")
-    numbers = set(_NUMBER.findall(known))
-    out += [f"số {n} không có trong thông tin" for n in _NUMBER.findall(text) if n not in numbers]
+    out += [f"số {fx.show(n, u)} không có trong thông tin" for n, u in numbers if not fx.supports(facts, n, u)]
     out += [f"“{m}” là con số viết bằng chữ" for m in _WORD_NUMBER.findall(low) if m not in known]
     rules = cfg["own_source"]["script"]
     out += [
@@ -110,13 +112,17 @@ def check_line(
         if re.search(rf"\b{re.escape(w)}\b", low) and w not in known
     ]
     out += [f"từ cấm “{w}”" for w in rules["banned"] if w in low]
+    if any(re.search(rf"\b{re.escape(w)}\b", low) for w in rules["self_use"]):
+        out.append("tự nhận đã dùng sản phẩm")
     return out
 
 
-def check(script: dict[str, Any], scenes: list[dict[str, Any]], known: str, cfg: dict[str, Any]) -> list[str]:
+def check(
+    script: dict[str, Any], scenes: list[dict[str, Any]], facts: str, cfg: dict[str, Any], product: str = ""
+) -> list[str]:
     by_no = {s["so"]: s for s in scenes}
     beats = script["beats"]
-    out = [f"câu {i}: {e}" for i, b in enumerate(beats, 1) for e in check_line(b, by_no, known, cfg)]
+    out = [f"câu {i}: {e}" for i, b in enumerate(beats, 1) for e in check_line(b, by_no, facts, cfg, product)]
     used = [b["canh"] for b in beats]
     out += [f"cảnh {n} bị dùng {used.count(n)} lần" for n in sorted(set(used)) if used.count(n) > 1]
     least = min(cfg["own_source"]["script"]["min_beats"], len(scenes))
@@ -126,14 +132,20 @@ def check(script: dict[str, Any], scenes: list[dict[str, Any]], known: str, cfg:
 
 
 def write_scripts(
-    scenes: list[dict[str, Any]], *, product: str, facts: str, cfg: dict[str, Any], write: Write
+    scenes: list[dict[str, Any]],
+    *,
+    product: str,
+    facts: str,
+    cfg: dict[str, Any],
+    write: Write,
+    gateway: Any = None,
 ) -> list[dict[str, Any]]:
+    """Có `gateway` thì lời phải qua cả kiểm theo nghĩa (L10) và được chấm điểm (L8); bản tốt nhất đứng đầu."""
     rules = cfg["own_source"]["script"]
     if len(scenes) < 3:
         raise SceneScriptError(f"mới có {len(scenes)} cảnh dùng được, cần ít nhất 3. Quay thêm hoặc duyệt thêm cảnh.")
-    known = f"{product}; {facts}"
     fact_list = [f.strip() for f in facts.split(";") if f.strip()]
-    specs = [f for f in fact_list if _NUMBER.search(f) and not f.lower().startswith("giá")]
+    specs = [f for f in fact_list if fx.NUMBER.search(f) and not f.lower().startswith("giá")]
     if specs and not any(s["proof"] for s in scenes):
         print(f"Chưa có cảnh chứng minh cho: {'; '.join(specs)}. Quay thêm cận cảnh hoặc cảnh đang dùng.")
     base = {
@@ -141,6 +153,7 @@ def write_scripts(
         "min_beats": min(rules["min_beats"], len(scenes)), "max_beats": min(rules["max_beats"], len(scenes)),
     }  # fmt: skip
     clip_of = {s["so"]: s["clip_id"] for s in scenes}
+    seen = {s["clip_id"]: s["hinh"] for s in scenes}
     out = []
     for n in range(int(rules["count"])):
         best: tuple[dict[str, Any], list[str]] | None = None
@@ -148,7 +161,10 @@ def write_scripts(
         for _ in range(int(rules["tries"])):
             turn = {"number": n + 1, "angle": ANGLES[n % len(ANGLES)], "previous": previous, "errors": errors}
             script = clean(write(base | turn))
-            errors = check(script, scenes, known, cfg)
+            errors = check(script, scenes, facts, cfg, product)
+            if not errors and gateway is not None:
+                lines = [b | {"clip_id": clip_of[b["canh"]]} for b in script["beats"]]
+                errors = sr.check_meaning(gateway, lines, seen, product=product, facts=facts)
             if best is None or len(errors) < len(best[1]):
                 best = (script, errors)
             if not errors:
@@ -167,8 +183,44 @@ def write_scripts(
                 "beats": beats, "loi_can_sua": wrong,
             }
         )  # fmt: skip
+        if gateway is not None:
+            grade(out[-1], seen, product=product, facts=facts, cfg=cfg, gateway=gateway)
         print(f"  {out[-1]['script_id']} [{out[-1]['status']}] {script['tieu_de']}", flush=True)
-    return out
+    return sorted(out, key=sr.rank) if gateway is not None else out
+
+
+def grade(
+    script: dict[str, Any], seen: dict[str, str], *, product: str, facts: str, cfg: dict[str, Any], gateway: Any
+) -> None:
+    """Chấm điểm rồi gắn nhãn: DANG khi hết lỗi và điểm kỹ thuật đạt (11.7)."""
+    script["diem"] = d = sr.score_script(gateway, script["beats"], seen, product=product, cfg=cfg)
+    script["status"] = "DANG" if not script["loi_can_sua"] and d is not None and d["dat"] else "SUA"
+    script["da_kiem"] = sr.fingerprint(script["beats"], seen, product=product, facts=facts)
+
+
+def review_existing(
+    scripts: list[dict[str, Any]],
+    scenes: list[dict[str, Any]],
+    *,
+    product: str,
+    facts: str,
+    cfg: dict[str, Any],
+    gateway: Callable[[], Any],
+) -> list[dict[str, Any]] | None:
+    """Kiểm và chấm kịch bản có sẵn chưa kiểm, hoặc đã đổi lời, cảnh, thông tin. Không có gì mới thì None."""
+    seen = {s["clip_id"]: s["hinh"] for s in scenes}
+    old = [s for s in scripts if s.get("da_kiem") != sr.fingerprint(s["beats"], seen, product=product, facts=facts)]
+    if not old:
+        return None
+    number = {s["clip_id"]: s["so"] for s in scenes}
+    gw = gateway()
+    for s in old:
+        beats = [{"canh": number.get(str(b.get("clip_id")), 0), "loi_thoai": b["loi_thoai"]} for b in s["beats"]]
+        wrong = check({"beats": beats}, scenes, facts, cfg, product)
+        s["loi_can_sua"] = wrong + sr.check_meaning(gw, s["beats"], seen, product=product, facts=facts)
+        grade(s, seen, product=product, facts=facts, cfg=cfg, gateway=gw)
+        print(f"  {s['script_id']} [{s['status']}] {s['tieu_de']}: {sr.describe(s['diem'])}", flush=True)
+    return sorted(scripts, key=sr.rank)
 
 
 def gateway_writer(gateway: ModelGateway) -> Write:
@@ -181,11 +233,13 @@ def to_markdown(scripts: Sequence[dict[str, Any]]) -> str:
     lines = ["# Kịch bản\n"]
     for s in scripts:
         lines.append(f"\n## {s['script_id']} · {s['status']} · {s['tieu_de']}\n\n")
+        if "diem" in s:
+            lines.append(f"Điểm máy chấm, chỉ để tham khảo: {sr.describe(s['diem'])}\n\n")
         lines += [f"- **{b['phan']}**: {b['loi_thoai']}\n" for b in s["beats"]]
         if s.get("loi_can_sua"):
             lines.append("\nCần sửa:\n\n" + "".join(f"- {e}\n" for e in s["loi_can_sua"]))
     return "".join(lines)
 
 
-__all__ = ["SceneScript", "SceneScriptError", "check", "check_line", "clean", "gateway_writer", "scenes_from",
-           "to_markdown", "write_scripts"]  # fmt: skip
+__all__ = ["SceneScript", "SceneScriptError", "check", "check_line", "clean", "gateway_writer", "grade",
+           "review_existing", "scenes_from", "to_markdown", "write_scripts"]  # fmt: skip
