@@ -20,7 +20,7 @@ from src.assets.pool_indexer import ROLE_TAXONOMY
 from src.core.db import DEFAULT_DB_PATH, open_db
 from src.production.alignment import align_slot
 from src.production.audio_engine import build_voice
-from src.production.config import REPO_ROOT, load_production_config
+from src.production.config import REPO_ROOT, font_problem, load_production_config
 from src.production.subtitle_gen import build_ass, build_cues, load_style
 from src.production.text_normalizer import Lexicon, load_lexicon
 from src.production.video_renderer import render_video
@@ -166,6 +166,10 @@ def cmd_draft(args: argparse.Namespace) -> int:
 
     sid = str(script["script_id"])
     out_dir = Path(args.out_root) / f"{sid}_{datetime.now():%Y%m%d-%H%M%S}"
+    cfg = load_production_config()
+    problem = font_problem(cfg)
+    if problem:  # bản nháp vẫn dựng: Colab không có file font này
+        print(f"[video] Cảnh báo: {problem} Phụ đề tạm dùng font khác.")
     conn = open_db(args.db)
     try:
         tts = make_tts(out_dir / "tts")
@@ -177,7 +181,7 @@ def cmd_draft(args: argparse.Namespace) -> int:
             tts=tts,
             voice=args.voice,
             out_dir=out_dir,
-            cfg=load_production_config(),
+            cfg=cfg,
             styles=load_style(),
             lexicon=load_lexicon(),
             include_review=args.include_review,

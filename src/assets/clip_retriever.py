@@ -1,7 +1,8 @@
 """Truy xuất clip hợp lệ cho một slot (đặc tả mục 9.1 bước 6, 9.3, 12.2).
 
 Lọc bằng SQL theo sản phẩm, quyền (chỉ owned | licensed | shop_owned), trạng thái clip và role tag; clip từ video
-tham khảo (`reference_only`, file trong data/reference_cache/) không bao giờ được trả về.
+tham khảo (`reference_only`, file trong data/reference_cache/) không bao giờ được trả về. Clip ít dùng xếp trước để
+các video cùng sản phẩm không lặp lại một nhóm clip (D-077).
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ def retrieve_clips(
         "JOIN media_assets a ON a.asset_id = c.asset_id "
         f"WHERE c.product_id = ? AND c.is_active = 1 AND c.review_status IN ({','.join('?' * len(statuses))}) "
         f"AND a.rights_status IN ({','.join('?' * len(rights))}) "
-        "ORDER BY COALESCE(c.tag_confidence, 0) DESC, COALESCE(c.usage_count, 0) ASC, c.clip_id ASC"
+        "ORDER BY COALESCE(c.usage_count, 0) ASC, COALESCE(c.tag_confidence, 0) DESC, c.clip_id ASC"
     )
     rows = conn.execute(sql, (product_id, *statuses, *rights)).fetchall()
     out: list[dict[str, Any]] = []

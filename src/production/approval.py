@@ -3,7 +3,8 @@
 Blueprint duyệt 100% (ghi `review_status` vào `blueprint_json`, S-021). Video đầu tiên của mỗi blueprint duyệt 100%;
 phần còn lại lấy mẫu tất định theo `sha256(variant_code)` so với `random_sample_pct`; một video bị loại thì mọi video
 còn lại của blueprint đó bắt buộc duyệt. Ngành đặc biệt (T4 = dac_biet), claim nhạy cảm, quyền chưa rõ, nghi G-7,
-`cqi_completeness < 0,7`, ảnh AI có cờ review, QA sau render ở mức `review`: bắt buộc duyệt.
+`cqi_completeness < 0,7`, ảnh AI có cờ review, QA sau render ở mức `review`, dùng clip chờ duyệt chất lượng (D-077):
+bắt buộc duyệt.
 Người duyệt phải có vai `reviewer` trong team.yaml.
 """
 
@@ -31,6 +32,7 @@ def required_review_reasons(
     rights_unclear: bool,
     ai_image_flags: list[str],
     qa_review: bool = False,
+    clip_review: bool = False,
 ) -> list[str]:
     reasons: list[str] = []
     floor = float(load_eval_config()["scoring"]["completeness_review_below"])
@@ -48,6 +50,8 @@ def required_review_reasons(
         reasons.append("ai_image_review")
     if qa_review:
         reasons.append("qa_review")
+    if clip_review:
+        reasons.append("clip_review")
     return reasons
 
 
@@ -187,4 +191,5 @@ def stored_review_reasons(conn: sqlite3.Connection, variant_code: str) -> list[s
         rights_unclear=False,
         ai_image_flags=[],
         qa_review=qa_review,
+        clip_review=bool(gates.get("clip_review")),
     )

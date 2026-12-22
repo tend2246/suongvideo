@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 
 from src.core.db import DEFAULT_DB_PATH, open_db
-from src.production.config import REPO_ROOT, load_cost_config, load_persona, load_production_config
+from src.production.config import REPO_ROOT, font_problem, load_cost_config, load_persona, load_production_config
 
 TASKS = ("L6", "L7", "L8", "L9", "L10", "S1")
 
@@ -78,6 +78,10 @@ def _tts(args: argparse.Namespace, out_root: Path, persona: dict[str, Any]) -> t
     key = get_api_key("SVF_GOOGLE_TTS_API_KEY")
     if not key:
         print("Dừng: thiếu SVF_GOOGLE_TTS_API_KEY trong .env (D-043).")
+        return None
+    problem = font_problem(load_production_config())
+    if problem:
+        print(f"Dừng: {problem}")
         return None
     backend = GoogleChirpBackend(
         out_root / "_tts", api_key=key, language_code=str(persona.get("language_code", "vi-VN"))

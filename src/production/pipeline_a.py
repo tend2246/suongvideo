@@ -108,6 +108,30 @@ def _claims_for(conn: sqlite3.Connection, product_id: str, refs: list[str]) -> d
     return out
 
 
+def assign_clips(options: dict[int, list[str]]) -> dict[int, str]:
+    """Mỗi slot một clip, không trùng. Ưu tiên thứ tự trong danh sách; hết clip trống thì nhờ slot trước đổi clip
+    khác nếu nó còn lựa chọn. Slot không xếp được thì vắng mặt trong kết quả."""
+    owner: dict[str, int] = {}
+
+    def place(sid: int, seen: set[str]) -> bool:
+        for cid in options[sid]:
+            if cid not in owner and cid not in seen:
+                owner[cid] = sid
+                return True
+        for cid in options[sid]:
+            if cid in seen:
+                continue
+            seen.add(cid)
+            if place(owner[cid], seen):
+                owner[cid] = sid
+                return True
+        return False
+
+    for sid in options:
+        place(sid, set())
+    return {sid: cid for cid, sid in owner.items()}
+
+
 def plan_pipeline_a(
     conn: sqlite3.Connection,
     *,
@@ -125,9 +149,8 @@ def plan_pipeline_a(
     aigc: bool = False,
 ) -> dict[str, Any]:
     problems: list[str] = []
-    chosen: dict[int, dict[str, Any]] = {}
     candidates: dict[int, list[dict[str, Any]]] = {}
-    used: set[str] = set()
+    rejected: dict[int, list[str]] = {}
     for slot in slots:
         sid = int(slot["slot_id"])
         pool = retrieve_clips(conn, product_id, str(slot["role"]), limit=50, include_review=include_review)
@@ -146,22 +169,22 @@ def plan_pipeline_a(
                 reasons.append(f"{clip['clip_id']}: {errs[0]}")
             else:
                 valid.append(clip)
-        pick = next((c for c in valid if c["clip_id"] not in used), None)
-        if pick is None:
+        candidates[sid] = valid
+        rejected[sid] = reasons
+    picked = assign_clips({sid: [c["clip_id"] for c in valid] for sid, valid in candidates.items()})
+    for sid, reasons in rejected.items():
+        if sid not in picked:
             why = "; ".join(reasons[:3]) if reasons else "mọi clip đã dùng ở slot khác"
             problems.append(f"slot {sid}: không clip nào qua kiểm lời/claim ({why})")
-            continue
-        used.add(pick["clip_id"])
-        chosen[sid] = pick
-        candidates[sid] = valid
     if problems:
         raise PlanError(problems)
 
+    used = set(picked.values())
     edit_slots: list[EditSlot] = []
     details: list[dict[str, Any]] = []
     for slot in slots:
         sid = int(slot["slot_id"])
-        clip = chosen[sid]
+        clip = next(c for c in candidates[sid] if c["clip_id"] == picked[sid])
         fallbacks = [c["clip_id"] for c in candidates[sid] if c["clip_id"] not in used]
         edit_slots.append(
             EditSlot(
@@ -203,18 +226,30 @@ def plan_pipeline_a(
     return {"edit_plan": plan.model_dump(mode="json"), "slot_details": details}
 
 
+def silent_seconds(plan: dict[str, Any], clips: dict[str, dict[str, Any]]) -> dict[int, float]:
+    """Thời lượng của slot không lời: `target_duration_sec`, không có thì cả clip."""
+    out: dict[int, float] = {}
+    for slot, d in zip(plan["edit_plan"]["slots"], plan["slot_details"], strict=True):
+        if not str(slot["voiceover_vi"]).strip():
+            clip = clips.get(str(d["clip_id"]), {})
+            out[int(d["slot_id"])] = float(slot.get("target_duration_sec") or clip.get("duration_sec") or 0.0)
+    return out
+
+
 def finalize_slot_timing(
     plan: dict[str, Any], voice: VoiceResult, clips: dict[str, dict[str, Any]], cfg: dict[str, Any]
 ) -> dict[str, Any]:
     """Điền thời lượng thoại thật, đoạn cắt clip, kiểu khớp (mục 12.4–12.5); clip thiếu dài thì thử clip dự phòng."""
-    audio = {s.slot_id: s for s in voice.slots}
+    durations = {s.slot_id: float(s.duration_sec) for s in voice.slots} | voice.silences
     ordered = [int(d["slot_id"]) for d in plan["slot_details"]]
     problems: list[str] = []
+    tries: dict[int, list[str]] = {}
+    fits: dict[int, dict[str, dict[str, Any]]] = {}
     for idx, d in enumerate(plan["slot_details"]):
         sid = int(d["slot_id"])
         tried = [str(d["clip_id"]), *[str(c) for c in d.get("fallback_clip_ids") or []]]
-        if sid in audio:
-            dur = float(audio[sid].duration_sec)
+        if sid in durations:
+            dur = durations[sid]
             nxt = ordered[idx + 1] if idx + 1 < len(ordered) else None
             slot_len = float(voice.offsets[nxt]) - float(voice.offsets[sid]) if nxt in voice.offsets else dur
             d["audio_duration_sec"] = dur
@@ -225,20 +260,19 @@ def finalize_slot_timing(
             dur = float(target or first.get("duration_sec") or 0.0)
             d["audio_duration_sec"] = dur
             d["slot_duration_sec"] = dur
-        picked: tuple[str, dict[str, Any]] | None = None
-        for cid in tried:
-            clip = clips.get(cid)
-            if clip is None:
-                continue
-            fit = fit_clip(float(clip["duration_sec"]), dur, cfg["fitting"])
-            if fit["mode"] != "fallback":
-                picked = (cid, fit)
-                break
-        if picked is None:
-            problems.append(f"slot {sid}: không clip nào đủ dài cho thoại {dur:.2f}s (đã thử {tried})")
+        options = {c: fit_clip(float(clips[c]["duration_sec"]), dur, cfg["fitting"]) for c in tried if c in clips}
+        tries[sid] = tried
+        fits[sid] = {c: fit for c, fit in options.items() if fit["mode"] != "fallback"}
+    picked = assign_clips({sid: list(options) for sid, options in fits.items()})
+    for idx, d in enumerate(plan["slot_details"]):
+        sid = int(d["slot_id"])
+        tried = tries[sid]
+        if sid not in picked:
+            why = "clip đủ dài đã dùng ở slot khác" if fits[sid] else "không clip nào đủ dài"
+            problems.append(f"slot {sid}: {why} cho thoại {d['audio_duration_sec']:.2f}s (đã thử {tried})")
             continue
-        cid, fit = picked
-        clip = clips[cid]
+        cid = picked[sid]
+        fit, clip = fits[sid][cid], clips[cid]
         start = float(clip["start_ms"]) / 1000.0
         d["clip_id"] = cid
         d["fallback_clip_ids"] = [c for c in tried if c != cid]
@@ -266,6 +300,15 @@ def _load_clips(conn: sqlite3.Connection, plan: dict[str, Any]) -> dict[str, dic
             d["role_tags"] = json.loads(d.get("role_tags_json") or "[]")
             out[cid] = d
     return out
+
+
+def _count_usage(conn: sqlite3.Connection, clip_ids: list[str]) -> None:
+    conn.executemany(
+        "UPDATE clips SET usage_count = COALESCE(usage_count, 0) + 1, last_used_at = CURRENT_TIMESTAMP "
+        "WHERE clip_id = ?",
+        [(c,) for c in clip_ids],
+    )
+    conn.commit()
 
 
 def _write_json(path: Path, data: Any) -> None:
@@ -326,8 +369,13 @@ def run_pipeline_a(
     if pre1["status"] == "block":
         return blocked(pre1["violations"], pre1["warnings"])
 
+    clips = _load_clips(conn, plan)
+    silent = silent_seconds(plan, clips)
     voice = build_voice(
-        [{"slot_id": s["slot_id"], "voiceover_vi": s["voiceover_vi"]} for s in plan["edit_plan"]["slots"]],
+        [
+            {"slot_id": s["slot_id"], "voiceover_vi": s["voiceover_vi"], "silence_sec": silent.get(int(s["slot_id"]))}
+            for s in plan["edit_plan"]["slots"]
+        ],
         tts,
         voice_id,
         run_dir,
@@ -371,7 +419,6 @@ def run_pipeline_a(
     ass_path = run_dir / "subtitles.ass"
     ass_path.write_text(ass_text, encoding="utf-8")
 
-    clips = _load_clips(conn, plan)
     try:
         plan = finalize_slot_timing(plan, voice, clips, cfg)
     except PlanError as exc:
@@ -395,8 +442,11 @@ def run_pipeline_a(
     final = render_video(full_plan, clips, voice.master_path, ass_path, run_dir, cfg, music_path=music_path)
     log("đã render final.mp4")
     r = cfg["render"]
+    # đếm mỗi clip một lần cho mỗi genome: vòng sửa dựng lại cùng thư mục thì không đếm lại
+    manifest_path = run_dir / "run_manifest.json"
+    counted = json.loads(manifest_path.read_text(encoding="utf-8"))["clip_ids"] if manifest_path.is_file() else []
     manifest = write_manifest(
-        run_dir / "run_manifest.json",
+        manifest_path,
         edit_plan=full_plan,
         clips=clips,
         tts={
@@ -408,6 +458,7 @@ def run_pipeline_a(
         render={k: r[k] for k in ("width", "height", "fps", "pix_fmt", "video_codec", "audio_codec", "crf", "preset")},
         extra={"aigc_label_required": True} if aigc else None,  # G-4, mục 13.5
     )
+    _count_usage(conn, [c for c in manifest["clip_ids"] if c not in counted])
     qa = run_post_render(
         final, cfg, manifest=manifest, ass_text=ass_text, style=styles, out_path=run_dir / "qa_report.json"
     )

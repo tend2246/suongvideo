@@ -262,8 +262,16 @@ def load_profile(conn: sqlite3.Connection, profile_id: str, version: str) -> Eva
     )
 
 
-def _insert_eval(conn: sqlite3.Connection, ev: VideoEval, g7_review: bool, *, guard_review: bool = False) -> None:
-    flags = {key: True for key, on in (("g7_review", g7_review), ("guard_review", guard_review)) if on}
+def _insert_eval(
+    conn: sqlite3.Connection,
+    ev: VideoEval,
+    g7_review: bool,
+    *,
+    guard_review: bool = False,
+    clip_review: bool = False,
+) -> None:
+    marks = (("g7_review", g7_review), ("guard_review", guard_review), ("clip_review", clip_review))
+    flags = {key: True for key, on in marks if on}
     conn.execute(
         "INSERT INTO video_evals (eval_id, subject_type, video_id, genome_id, production_run_id, profile_id, "
         "profile_version, profile_status, "

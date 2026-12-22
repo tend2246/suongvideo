@@ -15,6 +15,7 @@ from src.core.db import DEFAULT_DB_PATH, open_db
 from src.production.character import CharacterNotApproved, load_character
 from src.production.config import (
     REPO_ROOT,
+    font_problem,
     load_cost_config,
     load_image_config,
     load_persona,
@@ -130,6 +131,10 @@ def _run(args: argparse.Namespace, conn: Any, plan: dict[str, Any], shots: list[
         tts_key = get_api_key("SVF_GOOGLE_TTS_API_KEY")
         if not tts_key:
             print("Dừng: thiếu SVF_GOOGLE_TTS_API_KEY trong .env (D-043).")
+            return 2
+        problem = font_problem(load_production_config())
+        if problem:
+            print(f"Dừng: {problem}")
             return 2
         from src.models.cli import block_paid_calls as guard
         from src.models.config import load_models_config

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from src.core.db import DEFAULT_DB_PATH, open_db
-from src.production.config import REPO_ROOT, load_cost_config, load_persona, load_production_config
+from src.production.config import REPO_ROOT, font_problem, load_cost_config, load_persona, load_production_config
 
 
 def add_parser(sub: Any) -> None:
@@ -77,6 +77,10 @@ def cmd_render(args: argparse.Namespace) -> int:
             api_key = get_api_key("SVF_GOOGLE_TTS_API_KEY")
             if not api_key:
                 print("Dừng: thiếu SVF_GOOGLE_TTS_API_KEY trong .env (D-043).")
+                return 2
+            problem = font_problem(cfg)
+            if problem:
+                print(f"Dừng: {problem}")
                 return 2
             from src.models.cli import block_paid_calls as guard
 

@@ -90,6 +90,7 @@ def grade_own_video(
     cost_ok: bool = True,
     sua_rounds: int = 0,
     media: Any = None,
+    clip_review: bool = False,
 ) -> OwnGrade:
     persist_profile(conn, profile)
     verdicts: dict[str, Any] = dict(guard.gates)
@@ -176,8 +177,8 @@ def grade_own_video(
         cqi_advisory=label.cqi_advisory,
         eval_label=label.label,
     )
-    # cờ cần duyệt của guard (claim nhạy cảm, L10) phải còn khi hàng chờ tính lại lý do duyệt (16.6)
-    _insert_eval(conn, ev, outcome.g7_review, guard_review=guard.review_required)
+    # cờ cần duyệt của guard (claim nhạy cảm, L10) và của clip phải còn khi hàng chờ tính lại lý do duyệt (16.6)
+    _insert_eval(conn, ev, outcome.g7_review, guard_review=guard.review_required, clip_review=clip_review)
     if production_run_id is not None:
         conn.execute(
             "UPDATE production_runs SET cqi = ?, technical_score = ?, critic_score = ?, pre_publish_label = ?, "

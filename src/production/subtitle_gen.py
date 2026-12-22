@@ -104,11 +104,14 @@ def build_ass(cues: list[dict[str, Any]], style: dict[str, Any], width: int = 10
     )
     max_chars = int(style.get("max_chars_per_line", 22))
     lines: list[str] = []
+    coloured = "{\\c" + style["highlight_colour"] + "}"
     for cue in cues:
         text = _wrap(str(cue["text"]), max_chars)
         hl = cue.get("highlight")
-        if hl and hl in text:
-            text = text.replace(hl, "{\\c" + style["highlight_colour"] + "}" + hl + "{\\r}", 1)
+        if hl and hl.strip():
+            # không phân biệt hoa thường; cụm có thể bị _wrap ngắt dòng bằng \\N ở giữa
+            pattern = r"(?:\s+|\\N)".join(re.escape(w) for w in hl.split())
+            text = re.sub(pattern, lambda m: coloured + m.group() + "{\\r}", text, count=1, flags=re.IGNORECASE)
         lines.append(f"Dialogue: 0,{_ts(cue['start'])},{_ts(cue['end'])},Default,,0,0,0,,{text}")
     return head + "\n".join(lines) + ("\n" if lines else "")
 

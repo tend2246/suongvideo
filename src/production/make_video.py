@@ -50,6 +50,14 @@ def _set_run(conn: sqlite3.Connection, variant_code: str, **cols: Any) -> None:
     conn.commit()
 
 
+def _clips_in_review(conn: sqlite3.Connection, clip_ids: list[str]) -> list[str]:
+    marks = ",".join("?" * len(clip_ids))
+    rows = conn.execute(
+        f"SELECT clip_id FROM clips WHERE review_status = 'review' AND clip_id IN ({marks}) ORDER BY clip_id", clip_ids
+    ).fetchall()
+    return [str(r["clip_id"]) for r in rows]
+
+
 def _stamp(now: datetime | None) -> str | None:
     return now.strftime("%Y-%m-%d %H:%M:%S") if now else None
 
@@ -190,6 +198,8 @@ def make_video(
             output_mp4_path=str(run_dir / "final.mp4"),
             manifest_path=str(run_dir / "run_manifest.json"),
         )
+        clip_ids = [str(d["clip_id"]) for d in edit_plan["slot_details"]]
+        unreviewed = _clips_in_review(conn, clip_ids)
         grade = grade_own_video(
             conn,
             genome_id=genome_id,
@@ -205,6 +215,7 @@ def make_video(
             eval_cfg=eval_cfg,
             sua_rounds=rounds,
             media=media,
+            clip_review=bool(unreviewed),
         )
         label = grade.label.label
         reason = grade.label.reason
@@ -259,11 +270,14 @@ def make_video(
             rights_unclear=False,
             ai_image_flags=[],
             qa_review=res["status"] == "needs_review",
+            clip_review=bool(unreviewed),
         )
         need = review_requirement(
             conn, variant_code=variant_code, blueprint_id=blueprint_id, team_cfg=team_cfg, reasons=reasons
         )
         warnings = [f"QA sau render: {res['qa']['status']}"] if res["status"] == "needs_review" else []
+        if unreviewed:
+            warnings.append(f"Video dùng clip đang chờ duyệt chất lượng: {', '.join(unreviewed)}")
         return MakeResult(
             cast(Status, label if label in ("DANG", "HUY") else "HUY"),
             reason,

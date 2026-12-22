@@ -104,6 +104,7 @@ class VoiceResult:
     total_duration_sec: float
     offsets: dict[int, float] = field(default_factory=dict)
     chars: int = 0
+    silences: dict[int, float] = field(default_factory=dict)  # slot không lời → giây lặng đã chèn
 
 
 def _concat(paths: list[Path], gap_sec: float, dst: Path, rate: int) -> Path:
@@ -126,6 +127,12 @@ def _concat(paths: list[Path], gap_sec: float, dst: Path, rate: int) -> Path:
     return dst
 
 
+def _silence(dst: Path, seconds: float, rate: int) -> Path:
+    src = f"aevalsrc=0:d={seconds:.3f}:s={rate}"
+    _run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", src, "-ac", "1", "-c:a", "pcm_s16le", str(dst)])
+    return dst
+
+
 def build_voice(
     slots: list[dict[str, Any]],
     tts: TTSBackend,
@@ -134,16 +141,25 @@ def build_voice(
     cfg: dict[str, Any],
     lexicon: Lexicon | None = None,
 ) -> VoiceResult:
+    """Slot không có lời bị bỏ qua, trừ khi có `silence_sec`: chèn đoạn lặng để các slot sau không lệch hình."""
     cfg_audio = cfg["audio"]
     out_dir = Path(out_dir)
     work = out_dir / "slots"
     work.mkdir(parents=True, exist_ok=True)
+    rate = int(cfg_audio["voice_sample_rate"])
     results: list[SlotAudio] = []
+    silences: dict[int, float] = {}
+    timeline: list[tuple[int, Path, float]] = []
     for slot in slots:
         text = str(slot.get("voiceover_vi") or "").strip()
-        if not text:
-            continue
         sid = int(slot["slot_id"])
+        if not text:
+            silence = float(slot.get("silence_sec") or 0.0)
+            if silence > 0:
+                quiet = _silence(work / f"slot_{sid:02d}.wav", silence, rate)
+                silences[sid] = probe_duration(quiet)
+                timeline.append((sid, quiet, silences[sid]))
+            continue
         spoken = normalize_text(text, lexicon)
         raw = Path(tts.synthesize(spoken, voice_id))
         trimmed = trim_silence(raw, work / f"slot_{sid:02d}.wav", cfg_audio)
@@ -157,22 +173,23 @@ def build_voice(
                 syllables=syllable_count(spoken),
             )
         )
+        timeline.append((sid, trimmed, results[-1].duration_sec))
     master = out_dir / "voice_master.wav"
     if not results:
         raise AudioError("Không có slot nào có lời để dựng voice master")
     gap = float(cfg_audio["gap_between_slots_sec"])
-    rate = int(cfg_audio["voice_sample_rate"])
-    joined = _concat([r.path for r in results], gap, work / "joined.wav", rate)
+    joined = _concat([path for _, path, _ in timeline], gap, work / "joined.wav", rate)
     normalize_loudness(joined, master, cfg_audio)
     offsets: dict[int, float] = {}
     cursor = 0.0
-    for r in results:
-        offsets[r.slot_id] = cursor
-        cursor += r.duration_sec + gap
+    for sid, _, duration in timeline:
+        offsets[sid] = cursor
+        cursor += duration + gap
     return VoiceResult(
         slots=results,
         master_path=master,
         total_duration_sec=probe_duration(master),
         offsets=offsets,
         chars=sum(len(r.spoken_text) for r in results),
+        silences=silences,
     )

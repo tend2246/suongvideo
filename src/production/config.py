@@ -30,6 +30,12 @@ def load_cost_config(path: Path = CONFIGS / "production_cost.yaml") -> dict[str,
     return _load(path)
 
 
+def font_problem(cfg: dict[str, Any]) -> str | None:
+    """Thiếu file font phụ đề thì trả lời báo lỗi; chạy thật phải dừng (D-042), không để libass tự thay font."""
+    path = REPO_ROOT / cfg["fonts"]["dir"] / cfg["fonts"]["default_font_file"]
+    return None if path.is_file() else f"thiếu font phụ đề {path}; đặt file vào đó rồi chạy lại (D-042)."
+
+
 def load_pipeline_b_config(path: Path = CONFIGS / "pipeline_b.yaml") -> dict[str, Any]:
     """configs/pipeline_b.yaml làm phẳng: `generate.*`, `motion.*`, `image.resolution` về một dict cho Pipeline B."""
     raw = _load(path)

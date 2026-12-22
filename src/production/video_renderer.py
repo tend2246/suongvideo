@@ -23,8 +23,11 @@ class RenderError(RuntimeError):
 
 
 def _esc_filter_path(path: Path) -> str:
+    """Escape hai lớp của ffmpeg: giá trị option (`:` và `'`), rồi cả filtergraph. Thiếu lớp hai thì `C:/...` hỏng."""
     s = str(path).replace("\\", "/")
-    for ch in ("\\", ":", "'", ",", "[", "]"):
+    for ch in (":", "'"):
+        s = s.replace(ch, "\\" + ch)
+    for ch in ("\\", "'", ",", "[", "]", ";"):
         s = s.replace(ch, "\\" + ch)
     return s
 

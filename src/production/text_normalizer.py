@@ -78,6 +78,8 @@ def _read_number(raw: str) -> str:
     """Đọc chuỗi số: '5000', '3,5', '1.000', '0,05'."""
     if re.fullmatch(r"\d{1,3}(?:\.\d{3})+", raw):
         return number_to_vi(int(raw.replace(".", "")))
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+,\d+", raw):  # '2.500,5': chấm ngăn nghìn, phẩy thập phân
+        raw = raw.replace(".", "")
     m = re.fullmatch(r"(\d+)[.,](\d+)", raw)
     if m:
         frac = m.group(2)
@@ -88,8 +90,8 @@ def _read_number(raw: str) -> str:
 
 _NUM = re.compile(
     r"(?P<neg>(?<![\w])[-−–](?=\d))?"
-    r"(?P<num>\d+(?:\.\d{3})+|\d+(?:[.,]\d+)?)"
-    r"(?:\s?(?P<unit>°C|℃|%|[^\W\d_]+))?"
+    r"(?P<num>\d+(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)"
+    r"(?:\s?(?P<unit>°C|℃|%|₫|[^\W\d_]+))?"
 )
 
 
@@ -109,7 +111,17 @@ def normalize_with_marks(text: str, lexicon: Lexicon | None = None) -> tuple[str
     for brand in sorted(lex.get("brands", {}), key=len, reverse=True):
         out = re.sub(rf"(?<![\w]){re.escape(brand)}(?![\w])", brand_reader(brand), out)
 
+    # chữ dính liền trước số (IPX5, USB3): tách ra, đọc phần chữ theo từ điển nếu có
+    def prefix(m: re.Match[str]) -> str:
+        word = m.group()
+        return (mark(lex["brands"][word]) if word in lex.get("brands", {}) else word) + " "
+
+    out = re.sub(r"(?<![\w])[^\W\d_]+(?=\d)", prefix, out)
+
     units = lex.get("units", {})
+    # khoảng giữa hai số (10-20 giờ, 5W - 10W) đọc là "đến"
+    unit_names = "|".join(re.escape(u) for u in sorted(units, key=len, reverse=True))
+    out = re.sub(rf"(\d(?:\s?(?:{unit_names}))?)\s?[-−–]\s?(?=\d)", r"\1 đến ", out)
 
     def number(m: re.Match[str]) -> str:
         spoken = _read_number(m.group("num"))

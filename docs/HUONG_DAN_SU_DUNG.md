@@ -102,7 +102,7 @@ Nhóm lệnh `evolve` và `metrics` mới là chỗ giữ tên, trả mã thoát
    uv run python -m src.orchestrator --help
    ```
 4. Với chạy khô không cần Ollama đang chạy. Kiểm Ollama và model khi cần chạy thật: `orch models check`.
-5. Font phụ đề: file `assets/fonts/BeVietnamPro-Bold.ttf` đã có trong working tree (D-042). Render thật với font này: chưa xác minh trong tài liệu này (chạy khô dùng pipeline render ffmpeg, đã pass test).
+5. Font phụ đề: đặt file `BeVietnamPro-Bold.ttf` vào `assets/fonts/` (D-042; thư mục này không nằm trong git). Thiếu file thì lệnh `--live` dừng (D-077). Render thật với font này: chưa xác minh trong tài liệu này (chạy khô dùng pipeline render ffmpeg, đã pass test).
 6. Kiểm repo: `uv run pytest -q` (khoảng 13–16 phút, 1402 test, phần lớn là ffmpeg render), `uv run ruff check .`, `uv run mypy src`.
 
 ### 4.1. Hướng dẫn từng bước: `pipeline run --dry-run`
@@ -266,7 +266,7 @@ Lệnh: `orch models qualify --task <T> --model <khóa trong models.yaml> --live
 
 | | |
 |---|---|
-| Cần | `voice_id` trong `configs/personas/default.yaml` (hiện `null`, Q-004, D-055: nghe thử rồi chọn); `SVF_GOOGLE_TTS_API_KEY` trong `.env` (D-043); font Be Vietnam Pro (file đã có trong `assets/fonts/`); hình sản phẩm hợp lệ K52 (Q-010); `models qualify` cho L6–L10 hoặc `--allow-trial`; ASR PhoWhisper cho alignment |
+| Cần | `voice_id` trong `configs/personas/default.yaml` (hiện `null`, Q-004, D-055: nghe thử rồi chọn); `SVF_GOOGLE_TTS_API_KEY` trong `.env` (D-043); font Be Vietnam Pro (tự đặt file vào `assets/fonts/`); hình sản phẩm hợp lệ K52 (Q-010); `models qualify` cho L6–L10 hoặc `--allow-trial`; ASR PhoWhisper cho alignment |
 | Sau khi có đủ | `production make --blueprint-id <id> --live`: ước tính TTS (miễn phí 1 triệu ký tự/tháng, sau đó 30 USD/triệu ký tự), cost guard chặn nếu vượt hạn mức; gọi REST Google TTS (không dùng SDK); ASR căn thời gian; render; Critic L8; sửa tối đa 2 vòng; nhãn. Lệnh `production render --live` cũng dừng nếu thiếu `voice_id` hoặc khóa |
 | Chi phí | Ước tính ở `configs/production_cost.yaml` (`tts.chars_per_video_estimate: 450`, trần 5.000đ/video, `cost_cap_vnd_per_video`) |
 | Rủi ro | Lần đầu phải hỏi Dũng; chất lượng giọng và tốc độ nói (G22); ngưỡng blur, độ sáng, thời lượng (D-045) chưa đo trên footage thật |
