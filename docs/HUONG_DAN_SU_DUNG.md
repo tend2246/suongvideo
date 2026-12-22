@@ -2,6 +2,7 @@
 
 Tài liệu mô tả repo ở trạng thái sau PR #18 (T12 đã merge). Nguồn: `--help` thật của từng lệnh, code trong `src/`, `configs/`, `docs/progress.md`, `docs/decisions.md`.
 Quy ước: "khô/giả" là chạy không mạng, provider `fake`, downloader giả, TTS giả. "Chưa xác minh" là chưa chạy hoặc chưa đọc ra từ code.
+Dựng video Plan A trên Google Colab: xem [HUONG_DAN_PLAN_A.md](HUONG_DAN_PLAN_A.md).
 Toàn bộ lệnh chạy bằng `uv run python -m src.orchestrator <nhóm> <lệnh> ...` (viết tắt `orch` trong tài liệu).
 
 ---
