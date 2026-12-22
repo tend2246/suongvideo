@@ -87,6 +87,13 @@ def check_meaning(
     return [f"câu {i}: {e}" for i, e in found.items()]
 
 
+def _on_ten(align: float, natural: float) -> tuple[float, float]:
+    """Model 9b có lúc chấm theo thang 0–1 (0,75 và 0,8) dù được dặn thang 10. Chỉ đổi khi cả hai ≤ 1 và có số lẻ."""
+    if max(align, natural) <= 1 and (align % 1 or natural % 1):
+        return align * 10, natural * 10
+    return align, natural
+
+
 def _grade(
     align: float,
     natural: float,
@@ -96,6 +103,7 @@ def _grade(
     cfg: dict[str, Any],
     n: int,
 ) -> dict[str, Any]:
+    align, natural = _on_ten(align, natural)
     technical = technical_score(align, natural, cfg)
     cqi = compute_cqi(build_eval_profile(cfg["own_source"]["script"]["preset"], profile_id="plan_a"), scores).cqi
     return {

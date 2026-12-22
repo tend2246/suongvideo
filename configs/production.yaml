@@ -117,12 +117,13 @@ own_source:
     words_per_sec: 4.0          # trong khoảng speech.syllables_per_sec; tiếng Việt mỗi từ một âm tiết
     min_beats: 5                # đủ dài để qua campaign.duration_sec
     max_beats: 9
-    tries: 3
+    tries: 4                    # số lượt viết và sửa mỗi kịch bản
     preset: dien_tu             # hồ sơ đánh giá mẫu (7.8) để L8 chấm; đổi khi bán nhóm hàng khác
+    pace: 4.4                   # từ/giây khi đọc nhanh; thử giọng thật: 44 từ ra 11,1 s, 64 từ ra 15,3 s
     # Lỗi hình thức model nhỏ hay mắc mà điểm chấm không trừ (chạy thử thật 23/12/2026, D-083)
     shape:
       meta: 'như hình|trong hình|trên hình|trống rỗng|trống trải|khoang trống|cảnh này'   # tả video, không phải nói với người xem
-      cta: 'giỏ hàng|đặt mua|mua ngay|bấm|ghé'
+      cta: 'giỏ|đặt mua|mua ngay|bấm|ghé'
       hook: {cau_hoi: '\?', neu_gia: 'giá|\d\s*(đ|k|nghìn|triệu)'}   # câu đầu phải đúng kiểu mở đầu của công thức
     # Câu hỏi có/không để chấm lời, mỗi tiêu chí 2 câu: số câu "có" là điểm 0–2 (CheckEval, EMNLP 2025; D-083)
     questions:

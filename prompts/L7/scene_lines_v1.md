@@ -11,7 +11,7 @@ Công thức: mở đầu {{ genes.mo_dau }}; ý chính là {{ genes.van_de }}; 
 Quy tắc:
 - Câu 1 làm người xem muốn xem tiếp. Câu cuối mời bấm giỏ hàng.
 - Không tả video: đừng nói "như hình", "trong hình", "xoay lại để thấy". Nói với người mua về sản phẩm.
-- Mỗi câu nói về đúng thứ đang thấy ở cảnh đó, không vượt số từ tối đa.
+- Mỗi câu nói về đúng thứ đang thấy ở cảnh đó, dài ít nhất {{ each }} từ và không vượt số từ tối đa.
 - Con số viết bằng chữ số, đúng như trong thông tin.
 - Không thêm tính năng, quà, giảm giá, so sánh, lời khen về âm thanh, pin, độ bền chưa có ở trên.
 - Không nói mình đã dùng sản phẩm. Không tả kiểu "một bàn tay đang cầm". Không lặp lại ý của câu khác.

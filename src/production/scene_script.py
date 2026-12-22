@@ -7,6 +7,7 @@ Kết quả cùng định dạng `scripts/latest.json`, thêm `clip_id` cho mỗ
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -154,7 +155,13 @@ def _matches(value: str, scene: dict[str, Any]) -> bool:
 
 
 def settle(
-    picks: list[dict[str, Any]], scenes: list[dict[str, Any]], demo: str, lo: int, hi: int, avoid: Sequence[int] = ()
+    picks: list[dict[str, Any]],
+    scenes: list[dict[str, Any]],
+    demo: str,
+    lo: int,
+    hi: int,
+    avoid: Sequence[int] = (),
+    need: int = 0,
 ) -> list[dict[str, Any]]:
     """Sửa thứ tự cảnh model chọn cho hợp lệ: cảnh có thật, không lặp, đủ số, có cảnh đúng kiểu hình của công thức,
     cảnh cuối thấy rõ sản phẩm. Model nhỏ hay sai mấy luật này nên code chốt, không hỏi lại."""
@@ -177,7 +184,15 @@ def settle(
             order.insert(min(1, len(order)), {"canh": fit[0], "y": ""})
             if len(order) > hi:
                 order.pop(-2)
-    while len(order) < lo and (free := unused(not_like=by_no[order[-1]["canh"]]["hinh"] if order else "")):
+
+    def enough() -> bool:  # đủ cảnh, và các cảnh đủ dài để chứa số từ tối thiểu của video
+        return len(order) >= lo and sum(by_no[o["canh"]].get("budget", 0) for o in order) >= need
+
+    while (
+        not enough()
+        and len(order) < hi
+        and (free := unused(not_like=by_no[order[-1]["canh"]]["hinh"] if order else ""))
+    ):
         order.insert(max(len(order) - 1, 0), {"canh": free[0], "y": ""})
     if order and "cta_product" not in by_no[order[-1]["canh"]]["roles"]:
         inside = [i for i, o in enumerate(order[1:-1], 1) if "cta_product" in by_no[o["canh"]]["roles"]]
@@ -201,6 +216,9 @@ def _write_one(
     rules, plan_cfg = cfg["own_source"]["script"], load_evolution_config()
     genes = recipe["genes"]
     lo, hi = (min(n, len(scenes)) for n in plan_cfg["plan_a"]["beats"][genes["do_dai"]])
+    need = math.ceil(
+        (cfg["campaign"]["duration_sec"]["min"] or 0) * rules["pace"]
+    )  # dưới mức này A7 sẽ chặn vì quá ngắn
     base = {
         "product": product, "facts": [f.strip() for f in facts.split(";") if f.strip()],
         "genes": {k: gr.label(v) for k, v in genes.items()},
@@ -213,11 +231,13 @@ def _write_one(
         title, picks = got.tieu_de, [p.model_dump() for p in got.canh]
     except LabelError as exc:
         print(f"  {recipe['script_id']}: model chưa chọn được hình ({exc}), lấy thứ tự mặc định")
-    order = settle(picks, scenes, genes["kieu_demo"], lo, hi, openings)
+    order = settle(picks, scenes, genes["kieu_demo"], lo, hi, openings, need)
     openings.append(order[0]["canh"])
     by_no = {s["so"]: s for s in scenes}
     slots = [by_no[o["canh"]] | {"so": i, "canh": o["canh"], "y": o["y"]} for i, o in enumerate(order, 1)]
-    got_lines = ask_json(gateway, "L7", SceneLines, LINES_PROMPT, base | {"slots": slots})
+    got_lines = ask_json(
+        gateway, "L7", SceneLines, LINES_PROMPT, base | {"slots": slots, "each": math.ceil(need / len(slots))}
+    )
     text = {c.so: tidy(c.loi_thoai) for c in got_lines.cau}
     seen = {s["clip_id"]: s["hinh"] for s in scenes}
     verdict: dict[int, tuple[str, list[str]]] = {}  # câu → (lời đã kiểm, lỗi); câu không đổi thì không kiểm lại
@@ -241,7 +261,26 @@ def _write_one(
                 errors[clean_ones[i - 1]["so"]].append(wrong)
         for n, found in errors.items():
             verdict[n] = (text.get(n, ""), found)
-        return {n: e for n, (_, e) in verdict.items() if e}
+        wrong_lines = {n: list(e) for n, (_, e) in verdict.items() if e}
+        for n, why in too_short().items():
+            wrong_lines.setdefault(n, []).append(why)
+        return wrong_lines
+
+    def length(n: int) -> int:
+        return len(text.get(n, "").split())
+
+    def too_short() -> dict[int, str]:
+        """Thiếu từ thì giao phần thiếu cho các câu còn nhiều chỗ nhất."""
+        missing, out = need - sum(length(s["so"]) for s in slots), dict[int, str]()
+        for s in sorted(slots, key=lambda s: length(s["so"]) - s["budget"]):
+            room = s["budget"] - length(s["so"])
+            if missing <= 0 or room <= 0:
+                break
+            out[s["so"]] = f"câu ngắn làm video quá ngắn, viết dài {s['budget']} từ bằng cách thêm chi tiết thấy được"
+            missing -= room
+        if missing > 0:  # các cảnh đã chọn không đủ dài
+            out.setdefault(slots[0]["so"], f"cả kịch bản thiếu {missing} từ, video sẽ quá ngắn")
+        return out
 
     def rewrite(bad: dict[int, list[str]]) -> None:
         full = [s | {"loi_thoai": text.get(s["so"], ""), "loi": bad.get(s["so"], [])} for s in slots]
@@ -260,7 +299,8 @@ def _write_one(
         rewrite(bad)
         bad = inspect()
     for n in sorted(bad, reverse=True):  # câu giữa sửa mãi không được thì bỏ, video vẫn đủ ý
-        if 1 < n < len(order) and len(slots) > min(rules["min_beats"], lo):
+        left = sum(length(s["so"]) for s in slots) - length(n)
+        if verdict[n][1] and 1 < n < len(order) and len(slots) > min(rules["min_beats"], lo) and left >= need:
             slots = [s for s in slots if s["so"] != n]
             del bad[n], verdict[n]
 

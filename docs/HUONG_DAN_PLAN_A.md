@@ -77,6 +77,7 @@ Bảng gen hiện có rút từ 57 video, phần lớn là video quảng cáo, n
 
 - **DANG**: không có lỗi lời và điểm kỹ thuật từ 7/10. Bản tốt nhất đứng đầu; ô `KICH_BAN` để trống thì notebook lấy bản đó.
 - **SUA**: có lỗi lời, hoặc điểm thấp. Không có bản DANG nào thì notebook lấy bản chỉ bị điểm thấp; bản có lỗi lời không bao giờ tự dựng. Bạn đọc thấy ổn thì điền mã, ví dụ `KB03`.
+- Lời quá ngắn cho video 15 giây cũng bị trả lại.
 - Trước khi trả kịch bản, máy chỉ viết lại **câu bị lỗi**, câu đã đạt giữ nguyên. Câu giữa sửa mãi không được thì bỏ, nên kịch bản có thể ngắn hơn dự định.
 - **HUY**: không dựng được (chỉ có ở kịch bản viết từ video của kênh).
 

@@ -36,6 +36,8 @@ from tests.t7_helpers import prod_cfg  # noqa: E402
 from tests.test_gene_recipe import TABLE  # noqa: E402
 
 CFG = load_production_config()
+SHORT = load_production_config()
+SHORT["campaign"]["duration_sec"]["min"] = 2  # lời mẫu trong test chỉ vài câu
 SEG = seg.Config.load(CFG)
 TAG: dict[str, Any] = {
     "action_vi": "tay cầm hộp", "role_tags": ["closeup_detail"], "shot_type": "can", "objects": ["hộp"],
@@ -320,12 +322,12 @@ def judge(prompt: str) -> dict[str, Any]:
 
 
 def write_with(
-    answers: dict[str, Any], *, count: int = 1, sources: tuple[str, ...] = ()
+    answers: dict[str, Any], *, count: int = 1, sources: tuple[str, ...] = (), cfg: dict[str, Any] = SHORT
 ) -> tuple[list[dict[str, Any]], FakeGateway]:
     base = {"SceneOrder": ORDER, "SceneLines": GOOD, "LineVerdicts": judge, "ScriptScore": grades()}
     gw = FakeGateway(base | answers)
     plans = [{"script_id": f"KB0{n}", "genes": GENES} for n in range(1, count + 1)]
-    return ss.write_scripts(SCENES, plans, product="hộp", facts=FACTS, cfg=CFG, gateway=gw, sources=sources), gw
+    return ss.write_scripts(SCENES, plans, product="hộp", facts=FACTS, cfg=cfg, gateway=gw, sources=sources), gw
 
 
 def test_only_the_bad_line_is_rewritten() -> None:
@@ -356,9 +358,29 @@ def test_line_that_cannot_be_fixed_is_dropped_when_enough_remain() -> None:
     words = ["Xem hộp này nhé.", "Đây là nắp.", "Nghe bass sâu.", "Đây là đáy.", "Đây là cạnh.", "Mời xem giỏ hàng."]
     gw = FakeGateway({"SceneOrder": order, "SceneLines": said(*words), "LineVerdicts": judge, "ScriptScore": grades()})
     recipe = {"script_id": "KB01", "genes": GENES | {"kieu_demo": "chi_noi"}}
-    out = ss.write_scripts(scenes, [recipe], product="hộp", facts="", cfg=CFG, gateway=gw)
+    out = ss.write_scripts(scenes, [recipe], product="hộp", facts="", cfg=SHORT, gateway=gw)
     assert [b["loi_thoai"] for b in out[0]["beats"]] == [w for w in words if "bass" not in w]
     assert out[0]["loi_can_sua"] == [] and out[0]["beats"][-1]["phan"] == "cta"
+
+
+def test_short_script_is_lengthened_or_never_ready() -> None:
+    """Chạy thật 23/12/2026: lời 44 từ ra video 11 giây, bị chặn ở A7."""
+    cfg = load_production_config()
+    cfg["campaign"]["duration_sec"]["min"] = 5  # cần 22 từ, GOOD có 17
+    longer = said(
+        "Trong hộp màu xanh này có gì nhỉ bạn?",
+        "Pin 6 giờ, cầm gọn trong lòng bàn tay.",
+        "Giá 1.709.000đ, bấm giỏ hàng ngay nhé.",
+    )
+    out, gw = write_with({"SceneLines": lambda p: longer if "phải viết lại" in p else GOOD}, cfg=cfg)
+    assert out[0]["status"] == "DANG" and any("video quá ngắn" in p for p in gw.prompts)
+    out, _ = write_with({}, cfg=cfg)
+    assert out[0]["status"] == "SUA" and any("quá ngắn" in e for e in out[0]["loi_can_sua"])
+
+
+def test_order_gets_more_scenes_when_they_are_too_short() -> None:
+    scenes = [{"so": n, "hinh": f"h{n}", "roles": ["cta_product"], "sec": 3.0, "budget": 10} for n in range(1, 9)]
+    assert len(ss.settle([{"canh": 1}], scenes, "chi_noi", 5, 8, need=66)) == 7
 
 
 def test_lines_copied_from_a_studied_video_are_rejected() -> None:
@@ -470,6 +492,11 @@ def test_scoring_failure_keeps_the_video(tmp_path: Path, capsys: pytest.CaptureF
     out = capsys.readouterr().out
     assert "dưới mức đạt" in out and "Nên xem lại câu 1: Cầm gọn" in out
     assert json.loads(target.read_text(encoding="utf-8"))["ky_thuat"] == 5.0
+
+
+def test_scores_on_a_zero_to_one_scale_are_read_correctly() -> None:
+    assert sr._on_ten(0.75, 0.8) == (7.5, 8.0)
+    assert sr._on_ten(1, 1) == (1, 1) and sr._on_ten(0.5, 6) == (0.5, 6)
 
 
 def test_ranking_never_lets_a_score_cover_an_error() -> None:
