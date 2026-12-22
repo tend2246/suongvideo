@@ -15,17 +15,9 @@ Plan A dựng video TikTok từ **clip bạn tự quay** và **giọng đọc AI
 
 Cách quay: mỗi động tác một clip, 5–8 giây, quay dọc, sản phẩm luôn trong khung, không lộ mặt. Muốn nói thông số nào thì cần một cảnh cận hoặc cảnh đang dùng.
 
-### Khóa đọc code (làm một lần)
-Repo là riêng tư nên Colab cần khóa để tải code. Mỗi người tự tạo khóa của mình và **không gửi khóa cho ai**.
-
-- **Chủ repo:** GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token. Chọn *Only select repositories* → `suongvideo`, quyền *Contents: Read-only*.
-- **Người được mời vào repo:** loại khóa trên không dùng được với repo của người khác. Tạo ở *Tokens (classic)*, chọn quyền `repo`, đặt hạn ngắn.
-
-Trong Colab: bấm hình chìa khóa bên trái (Secrets) → thêm tên `GITHUB_TOKEN`, dán khóa → bật *Notebook access*.
-
 ## 2. Chạy notebook
 
-1. Mở link ở đầu trang. Lần đầu Colab hỏi thì đăng nhập GitHub và chọn *Include private repos*.
+1. Mở link ở đầu trang.
 2. **File → Save a copy in Drive** để giữ lại những gì bạn điền. Bản sao không tự cập nhật khi notebook gốc thay đổi.
 3. **Runtime → Change runtime type → L4** hoặc **A100**. T4 cũng chạy, nhưng dùng model nhỏ hơn nên nhãn và lời kém hơn.
 4. Điền phần **A1** (xem mục 3).
@@ -95,8 +87,7 @@ Nhìn dòng `Dừng:` hoặc dòng `KHÔNG lập được kế hoạch` phía tr
 
 | Phần | Thông báo | Cách sửa | Chạy lại từ |
 |---|---|---|---|
-| A2 | `Chưa có GITHUB_TOKEN` | Thêm khóa ở mục 1 và bật quyền cho notebook | A2 |
-| A2 | `git clone` lỗi | Khóa hết hạn hoặc thiếu quyền đọc repo, tạo khóa mới | A2 |
+| A2 | `git clone` lỗi | Kiểm tra mạng và ô `NHANH_CODE` ở A1 | A2 |
 | A2 | `Chưa bật GPU` | Chọn GPU ở Change runtime type | Run all |
 | A3 | `chưa có clip nào trong …` | Kiểm tra thư mục trên Drive và ô `SAN_PHAM` | A1 rồi A3 |
 | A4 | `mới có … cảnh dùng được` | Quay thêm, hoặc duyệt thêm cảnh | A3 |
