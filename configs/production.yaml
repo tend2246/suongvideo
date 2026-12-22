@@ -111,6 +111,7 @@ own_source:
     edge_sec: 0.3
   shake_review_above: 1.0       # [GĐ] rung trung bình, đơn vị 5% khung mỗi 0,1 giây
   agree_min: 0.7                # [GĐ] hai lần nhìn giống nhau dưới mức này thì để người duyệt
+  duplicate: {text: 0.82, scenes: 0.6}   # [GĐ] hai video trùng khi lời và cảnh dùng chung đều từ mức này (D-083)
   script:
     count: 3
     words_per_sec: 4.0          # trong khoảng speech.syllables_per_sec; tiếng Việt mỗi từ một âm tiết
@@ -118,7 +119,20 @@ own_source:
     max_beats: 9
     tries: 3
     preset: dien_tu             # hồ sơ đánh giá mẫu (7.8) để L8 chấm; đổi khi bán nhóm hàng khác
-    text_criteria: [A-1, A-3, A-4, C-1, C-3, C-4, C-6, C-7, C-8]   # tiêu chí chấm được khi mới có lời
+    # Lỗi hình thức model nhỏ hay mắc mà điểm chấm không trừ (chạy thử thật 23/12/2026, D-083)
+    shape:
+      meta: 'như hình|trong hình|trên hình|trống rỗng|trống trải|khoang trống|cảnh này'   # tả video, không phải nói với người xem
+      cta: 'giỏ hàng|đặt mua|mua ngay|bấm|ghé'
+      hook: {cau_hoi: '\?', neu_gia: 'giá|\d\s*(đ|k|nghìn|triệu)'}   # câu đầu phải đúng kiểu mở đầu của công thức
+    # Câu hỏi có/không để chấm lời, mỗi tiêu chí 2 câu: số câu "có" là điểm 0–2 (CheckEval, EMNLP 2025; D-083)
+    questions:
+      A-1: ["Câu 1 có đặt câu hỏi, nêu giá, hoặc nhắc một điều cụ thể khiến người xem muốn biết tiếp không?", "Câu 1 có nói ngay về sản phẩm hoặc nhu cầu, thay vì chào hỏi chung chung không?"]
+      A-4: ["Lời có giống đang trò chuyện hơn là đọc bảng thông số không?", "Các câu có nối ý với nhau thành một mạch không?"]
+      C-1: ["Có ít nhất 1 chi tiết cụ thể của sản phẩm (màu, vị trí, bộ phận, con số) không?", "Có từ 3 chi tiết cụ thể khác nhau trở lên không?"]
+      C-3: ["Có nhắc tới lúc hoặc nơi người mua sẽ dùng sản phẩm không?", "Có nói sản phẩm giúp gì cho người mua trong tình huống đó không?"]
+      C-4: ["Lời có tránh được các từ khen quá như tuyệt vời, hoàn hảo, đỉnh không?", "Có câu nào chỉ rõ vào chi tiết để người xem tự kiểm chứng không?"]
+      C-7: ["Câu cuối có mời người xem mua hoặc xem thêm không?", "Câu cuối có chỉ rõ chỗ bấm, như giỏ hàng, không?"]
+      C-8: ["Có nhắc tới giá hoặc ưu đãi không?", "Có nêu con số giá hoặc ưu đãi cụ thể không?"]
     self_use: ["mình dùng", "mình xài", "mình đeo", "mình đã", "mình từng", "tôi dùng", "em dùng", "em xài"]   # G-5
     banned: ["cam kết 100%", "chữa khỏi", "vĩnh viễn", "tốt nhất", "rẻ nhất", "duy nhất hôm nay"]
     needs_fact:                 # người mua sẽ tin là thật: chỉ được nói khi có trong thông tin đã khai

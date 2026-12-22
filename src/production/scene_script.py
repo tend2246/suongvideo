@@ -1,13 +1,12 @@
-"""Viết kịch bản từ thông tin sản phẩm đã khai và các cảnh tự quay đã dán nhãn, không cần video của người khác (D-079).
+"""Viết kịch bản từ công thức gen, thông tin đã khai và các cảnh tự quay đã dán nhãn (D-079, D-083).
 
-L7 viết từng câu cho một cảnh cụ thể nên lời luôn có hình đi kèm. Code kiểm từng câu: cảnh có thật và không lặp, lời vừa
-độ dài cảnh, con số và tính năng phải có trong thông tin đã khai. Sai thì viết lại; hết lượt vẫn sai thì nhãn SUA.
-Kết quả cùng định dạng `scripts/latest.json`, thêm `clip_id` cho mỗi câu.
+Bốn bước như mục 11.4: L6 chọn và xếp cảnh theo công thức; L7 viết đúng một câu cho mỗi cảnh; code và L10 tìm câu hỏng;
+L9 chỉ viết lại câu hỏng, câu đã đạt giữ nguyên. Sửa hết lượt vẫn hỏng thì bỏ câu đó, hoặc nhãn SUA.
+Kết quả cùng định dạng `scripts/latest.json`, thêm `clip_id` cho mỗi câu và `genes` cho mỗi kịch bản.
 """
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -15,18 +14,19 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from src.analysis.trend_report import script_similarity
+from src.assets.own_label import LabelError, ask_json, scene_text
 from src.assets.own_scan import CLIP_PREFIX, merge_review
-from src.models.gateway import ModelGateway
+from src.evaluation.anti_copy import verbatim_overlaps
+from src.evolution.verifier import load_evolution_config
 from src.production import facts as fx
+from src.production import gene_recipe as gr
 from src.production import scene_review as sr
 
-PROMPT = Path(__file__).resolve().parents[2] / "prompts" / "L7" / "scene_script_v1.md"
-ANGLES = [
-    "đặt câu hỏi về một tình huống quen thuộc của người mua",
-    "chỉ thẳng vào chi tiết lạ nhất trên hình",
-    "nói ngay thông tin đáng chú ý nhất",
-    "rủ người xem cùng xem kỹ sản phẩm",
-]
+PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
+ORDER_PROMPT = PROMPTS / "L6" / "scene_order_v1.md"
+LINES_PROMPT = PROMPTS / "L7" / "scene_lines_v1.md"
+FIX_PROMPT = PROMPTS / "L9" / "scene_lines_fix_v1.md"
 BUDGET = 0.8  # báo cho model 80% số từ thật vì nó hay viết quá tay
 _JUNK = re.compile(r"^\s*(?:\[[^\]]*\]|cảnh \d+\s*:)\s*|[\"“”]+", re.IGNORECASE)
 _WORD_NUMBER = re.compile(
@@ -35,17 +35,23 @@ _WORD_NUMBER = re.compile(
 )
 
 
-class SceneLine(BaseModel):
+class ScenePick(BaseModel):
     canh: int
+    y: str = Field(default="", max_length=200)
+
+
+class SceneOrder(BaseModel):
+    tieu_de: str = Field(max_length=80)
+    canh: list[ScenePick] = Field(min_length=1, max_length=20)
+
+
+class SceneLine(BaseModel):
+    so: int
     loi_thoai: str = Field(max_length=200)
 
 
-class SceneScript(BaseModel):
-    tieu_de: str = Field(max_length=80)
-    beats: list[SceneLine] = Field(min_length=3, max_length=12)
-
-
-Write = Callable[[dict[str, Any]], dict[str, Any]]
+class SceneLines(BaseModel):
+    cau: list[SceneLine] = Field(min_length=1, max_length=20)
 
 
 class SceneScriptError(RuntimeError):
@@ -64,25 +70,36 @@ def scenes_from(data: dict[str, Any], edits: dict[str, Any], cfg: dict[str, Any]
         out.append(
             {
                 "so": len(out) + 1, "clip_id": f"{CLIP_PREFIX}{s['id']}", "sec": round(s["end"] - s["start"], 1),
-                "words": words, "budget": int(words * BUDGET), "hinh": tag["action_vi"], "vat": tag["objects"],
+                "words": words, "budget": int(words * BUDGET), "hinh": scene_text(tag, s.get("view")),
+                "roles": tag["role_tags"], "vat": tag["objects"],
                 "proof": bool(proof & set(tag["role_tags"])),
             }
         )  # fmt: skip
     return out
 
 
-def clean(script: dict[str, Any]) -> dict[str, Any]:
-    """Bỏ rác model hay chèn vào lời; vai trò câu theo vị trí, không hỏi model."""
-    last = len(script["beats"]) - 1
-    beats = [
-        b
-        | {
-            "phan": "hook" if i == 0 else "cta" if i == last else "body",
-            "loi_thoai": _JUNK.sub("", b["loi_thoai"]).strip(),
-        }
-        for i, b in enumerate(script["beats"])
-    ]
-    return script | {"tieu_de": _JUNK.sub("", script["tieu_de"]).strip(), "beats": beats}
+def tidy(text: str) -> str:
+    """Bỏ rác model hay chèn vào lời: số cảnh, ngoặc kép."""
+    return _JUNK.sub("", text).strip()
+
+
+def shape_errors(text: str, *, first: bool, last: bool, opening: str, cfg: dict[str, Any]) -> list[str]:
+    """Câu đầu đúng kiểu mở đầu, câu cuối có lời mời, không câu nào tả video thay vì nói về sản phẩm."""
+    shape = cfg["own_source"]["script"]["shape"]
+    low, out = text.lower(), []
+    if hit := re.search(shape["meta"], low):
+        out.append(f"“{hit.group()}” là tả video, hãy nói về sản phẩm")
+    if first and opening in shape["hook"] and not re.search(shape["hook"][opening], low):
+        out.append(f"câu đầu phải {gr.label(opening)}")
+    if last and not re.search(shape["cta"], low):
+        out.append("câu cuối phải mời người xem bấm giỏ hàng")
+    return out
+
+
+def copied(text: str, sources: Sequence[str]) -> list[str]:
+    """Chống chép: cụm từ dài trùng lời video học (D-014, 8.2)."""
+    limit = int(load_evolution_config()["verifier"]["max_verbatim_words"])
+    return [f"trùng {limit} từ liền với lời một video học"] if verbatim_overlaps(text, list(sources), limit) else []
 
 
 def check_line(
@@ -131,62 +148,180 @@ def check(
     return out
 
 
-def write_scripts(
-    scenes: list[dict[str, Any]],
-    *,
-    product: str,
-    facts: str,
-    cfg: dict[str, Any],
-    write: Write,
-    gateway: Any = None,
+def _matches(value: str, scene: dict[str, Any]) -> bool:
+    roles, words = gr.SCENE_FOR.get(value, (set[str](), None))
+    return bool(roles & set(scene["roles"]) or (words and re.search(words, scene["hinh"].lower())))
+
+
+def settle(
+    picks: list[dict[str, Any]], scenes: list[dict[str, Any]], demo: str, lo: int, hi: int, avoid: Sequence[int] = ()
 ) -> list[dict[str, Any]]:
-    """Có `gateway` thì lời phải qua cả kiểm theo nghĩa (L10) và được chấm điểm (L8); bản tốt nhất đứng đầu."""
-    rules = cfg["own_source"]["script"]
+    """Sửa thứ tự cảnh model chọn cho hợp lệ: cảnh có thật, không lặp, đủ số, có cảnh đúng kiểu hình của công thức,
+    cảnh cuối thấy rõ sản phẩm. Model nhỏ hay sai mấy luật này nên code chốt, không hỏi lại."""
+    by_no = {s["so"]: s for s in scenes}
+    order: list[dict[str, Any]] = []
+    for p in picks:
+        if p["canh"] in by_no and p["canh"] not in {o["canh"] for o in order}:
+            order.append({"canh": p["canh"], "y": str(p.get("y") or "")})
+    order = order[:hi]
+
+    def unused(*, not_like: str = "") -> list[int]:
+        taken = {o["canh"] for o in order}
+        texts = [by_no[n]["hinh"] for n in taken]
+        free = [s for s in scenes if s["so"] not in taken]
+        return [s["so"] for s in sorted(free, key=lambda s: (s["hinh"] == not_like, texts.count(s["hinh"]), -s["sec"]))]
+
+    if demo in gr.SCENE_FOR and not any(_matches(demo, by_no[o["canh"]]) for o in order):
+        fit = [n for n in unused() if _matches(demo, by_no[n])]
+        if fit:
+            order.insert(min(1, len(order)), {"canh": fit[0], "y": ""})
+            if len(order) > hi:
+                order.pop(-2)
+    while len(order) < lo and (free := unused(not_like=by_no[order[-1]["canh"]]["hinh"] if order else "")):
+        order.insert(max(len(order) - 1, 0), {"canh": free[0], "y": ""})
+    if order and "cta_product" not in by_no[order[-1]["canh"]]["roles"]:
+        inside = [i for i, o in enumerate(order[1:-1], 1) if "cta_product" in by_no[o["canh"]]["roles"]]
+        outside = [n for n in unused() if "cta_product" in by_no[n]["roles"]]
+        if inside:
+            order.append(order.pop(inside[-1]))
+        elif outside:
+            order[-1] = {"canh": outside[0], "y": "mời xem giỏ hàng"}
+    if order and order[0]["canh"] in avoid:  # các kịch bản không nên mở bằng cùng một cảnh
+        other = [i for i, o in enumerate(order[1:-1], 1) if o["canh"] not in avoid]
+        if other:
+            order[0], order[other[0]] = order[other[0]], order[0]
+    return order
+
+
+def _write_one(
+    gateway: Any, recipe: dict[str, Any], scenes: list[dict[str, Any]], *, product: str, facts: str,
+    cfg: dict[str, Any], sources: Sequence[str], openings: list[int],
+) -> dict[str, Any]:  # fmt: skip
+    """Chọn hình → viết lời theo hình → tìm câu hỏng → chỉ viết lại câu hỏng → chấm điểm."""
+    rules, plan_cfg = cfg["own_source"]["script"], load_evolution_config()
+    genes = recipe["genes"]
+    lo, hi = (min(n, len(scenes)) for n in plan_cfg["plan_a"]["beats"][genes["do_dai"]])
+    base = {
+        "product": product, "facts": [f.strip() for f in facts.split(";") if f.strip()],
+        "genes": {k: gr.label(v) for k, v in genes.items()},
+    }  # fmt: skip
+    title, picks = "", list[dict[str, Any]]()
+    try:
+        got = ask_json(
+            gateway, "L6", SceneOrder, ORDER_PROMPT, base | {"scenes": scenes, "lo": lo, "hi": hi, "avoid": openings}
+        )
+        title, picks = got.tieu_de, [p.model_dump() for p in got.canh]
+    except LabelError as exc:
+        print(f"  {recipe['script_id']}: model chưa chọn được hình ({exc}), lấy thứ tự mặc định")
+    order = settle(picks, scenes, genes["kieu_demo"], lo, hi, openings)
+    openings.append(order[0]["canh"])
+    by_no = {s["so"]: s for s in scenes}
+    slots = [by_no[o["canh"]] | {"so": i, "canh": o["canh"], "y": o["y"]} for i, o in enumerate(order, 1)]
+    got_lines = ask_json(gateway, "L7", SceneLines, LINES_PROMPT, base | {"slots": slots})
+    text = {c.so: tidy(c.loi_thoai) for c in got_lines.cau}
+    seen = {s["clip_id"]: s["hinh"] for s in scenes}
+    verdict: dict[int, tuple[str, list[str]]] = {}  # câu → (lời đã kiểm, lỗi); câu không đổi thì không kiểm lại
+
+    def inspect() -> dict[int, list[str]]:
+        fresh = [s for s in slots if s["so"] not in verdict or verdict[s["so"]][0] != text.get(s["so"], "")]
+        errors: dict[int, list[str]] = {}
+        for s in fresh:
+            beat = {"canh": s["canh"], "loi_thoai": text.get(s["so"], "")}
+            errors[s["so"]] = (
+                check_line(beat, by_no, facts, cfg, product)
+                + copied(beat["loi_thoai"], sources)
+                + shape_errors(
+                    beat["loi_thoai"], first=s["so"] == 1, last=s["so"] == len(order), opening=genes["mo_dau"], cfg=cfg
+                )
+            )
+        clean_ones = [s for s in fresh if not errors[s["so"]]]
+        if clean_ones:
+            beats = [{"loi_thoai": text[s["so"]], "clip_id": s["clip_id"]} for s in clean_ones]
+            for i, wrong in sr.line_errors(gateway, beats, seen, product=product, facts=facts).items():
+                errors[clean_ones[i - 1]["so"]].append(wrong)
+        for n, found in errors.items():
+            verdict[n] = (text.get(n, ""), found)
+        return {n: e for n, (_, e) in verdict.items() if e}
+
+    def rewrite(bad: dict[int, list[str]]) -> None:
+        full = [s | {"loi_thoai": text.get(s["so"], ""), "loi": bad.get(s["so"], [])} for s in slots]
+        try:
+            fixed = ask_json(gateway, "L9", SceneLines, FIX_PROMPT, base | {"slots": full})
+        except LabelError:
+            return
+        for c in fixed.cau:
+            if c.so in bad:
+                text[c.so] = tidy(c.loi_thoai)
+
+    bad = inspect()
+    for _ in range(int(rules["tries"]) - 1):
+        if not bad:
+            break
+        rewrite(bad)
+        bad = inspect()
+    for n in sorted(bad, reverse=True):  # câu giữa sửa mãi không được thì bỏ, video vẫn đủ ý
+        if 1 < n < len(order) and len(slots) > min(rules["min_beats"], lo):
+            slots = [s for s in slots if s["so"] != n]
+            del bad[n], verdict[n]
+
+    def result() -> dict[str, Any]:
+        last = len(slots) - 1
+        beats = [
+            {"phan": "hook" if i == 0 else "cta" if i == last else "body", "loi_thoai": text.get(s["so"], ""),
+             "clip_id": s["clip_id"]}
+            for i, s in enumerate(slots)
+        ]  # fmt: skip
+        place = {s["so"]: i for i, s in enumerate(slots, 1)}
+        return {
+            "script_id": recipe["script_id"], "tieu_de": tidy(title) or beats[0]["loi_thoai"][:60], "genes": genes,
+            "beats": beats, "loi_can_sua": [f"câu {place[n]}: {e}" for n, es in sorted(bad.items()) for e in es],
+        }  # fmt: skip
+
+    script = result()
+    grade(script, seen, product=product, facts=facts, cfg=cfg, gateway=gateway)
+    score = script["diem"]
+    if not bad and score and not score["dat"] and score["cau_yeu"]:  # 11.7: dưới mức đạt thì sửa câu yếu một lượt
+        numbers = [slots[w - 1]["so"] for w in score["cau_yeu"]]
+        rewrite({n: ["câu gượng, lặp ý hoặc chưa khớp hình"] for n in numbers})
+        bad = inspect()
+        again = result()
+        grade(again, seen, product=product, facts=facts, cfg=cfg, gateway=gateway)
+        script = min(script, again, key=sr.rank)
+    return script
+
+
+def write_scripts(
+    scenes: list[dict[str, Any]], recipes: list[dict[str, Any]], *, product: str, facts: str, cfg: dict[str, Any],
+    gateway: Any, sources: Sequence[str] = (),
+) -> list[dict[str, Any]]:  # fmt: skip
+    """Một kịch bản cho mỗi công thức gen; bản tốt nhất đứng đầu. `sources`: lời video học, chỉ để chặn chép lời."""
     if len(scenes) < 3:
         raise SceneScriptError(f"mới có {len(scenes)} cảnh dùng được, cần ít nhất 3. Quay thêm hoặc duyệt thêm cảnh.")
-    fact_list = [f.strip() for f in facts.split(";") if f.strip()]
-    specs = [f for f in fact_list if fx.NUMBER.search(f) and not f.lower().startswith("giá")]
+    specs = [f.strip() for f in facts.split(";") if fx.NUMBER.search(f) and not f.strip().lower().startswith("giá")]
     if specs and not any(s["proof"] for s in scenes):
         print(f"Chưa có cảnh chứng minh cho: {'; '.join(specs)}. Quay thêm cận cảnh hoặc cảnh đang dùng.")
-    base = {
-        "product": product, "facts": fact_list, "scenes": scenes,
-        "min_beats": min(rules["min_beats"], len(scenes)), "max_beats": min(rules["max_beats"], len(scenes)),
-    }  # fmt: skip
-    clip_of = {s["so"]: s["clip_id"] for s in scenes}
-    seen = {s["clip_id"]: s["hinh"] for s in scenes}
-    out = []
-    for n in range(int(rules["count"])):
-        best: tuple[dict[str, Any], list[str]] | None = None
-        previous, errors = "", list[str]()
-        for _ in range(int(rules["tries"])):
-            turn = {"number": n + 1, "angle": ANGLES[n % len(ANGLES)], "previous": previous, "errors": errors}
-            script = clean(write(base | turn))
-            errors = check(script, scenes, facts, cfg, product)
-            if not errors and gateway is not None:
-                lines = [b | {"clip_id": clip_of[b["canh"]]} for b in script["beats"]]
-                errors = sr.check_meaning(gateway, lines, seen, product=product, facts=facts)
-            if best is None or len(errors) < len(best[1]):
-                best = (script, errors)
-            if not errors:
-                break
-            previous = json.dumps(
-                [{"canh": b["canh"], "loi_thoai": b["loi_thoai"]} for b in script["beats"]], ensure_ascii=False
-            )
-        assert best is not None
-        script, wrong = best
-        beats = [
-            {"phan": b["phan"], "loi_thoai": b["loi_thoai"], "clip_id": clip_of.get(b["canh"])} for b in script["beats"]
+    limit = float(load_evolution_config()["verifier"]["intra_batch_similarity_max"])
+    out: list[dict[str, Any]] = []
+    openings: list[int] = []
+    for recipe in recipes:
+        script = _write_one(
+            gateway, recipe, scenes, product=product, facts=facts, cfg=cfg, sources=sources, openings=openings
+        )
+        words = " ".join(b["loi_thoai"] for b in script["beats"])
+        twin = [
+            o["script_id"]
+            for o in out
+            if script_similarity(words, " ".join(b["loi_thoai"] for b in o["beats"])) >= limit
         ]
-        out.append(
-            {
-                "script_id": f"KB{n + 1:02d}", "status": "SUA" if wrong else "DANG", "tieu_de": script["tieu_de"],
-                "beats": beats, "loi_can_sua": wrong,
-            }
-        )  # fmt: skip
-        if gateway is not None:
-            grade(out[-1], seen, product=product, facts=facts, cfg=cfg, gateway=gateway)
-        print(f"  {out[-1]['script_id']} [{out[-1]['status']}] {script['tieu_de']}", flush=True)
-    return sorted(out, key=sr.rank) if gateway is not None else out
+        if twin:
+            script["loi_can_sua"].append(f"lời gần giống {', '.join(twin)}")
+            script["status"] = "SUA"
+        out.append(script)
+        print(
+            f"  {script['script_id']} [{script['status']}] {script['tieu_de']}: {sr.describe(script['diem'])}",
+            flush=True,
+        )
+    return sorted(out, key=sr.rank)
 
 
 def grade(
@@ -223,23 +358,33 @@ def review_existing(
     return sorted(scripts, key=sr.rank)
 
 
-def gateway_writer(gateway: ModelGateway) -> Write:
-    from src.assets.own_label import ask_json
-
-    return lambda variables: ask_json(gateway, "L7", SceneScript, PROMPT, variables).model_dump()
-
-
 def to_markdown(scripts: Sequence[dict[str, Any]]) -> str:
     lines = ["# Kịch bản\n"]
     for s in scripts:
         lines.append(f"\n## {s['script_id']} · {s['status']} · {s['tieu_de']}\n\n")
         if "diem" in s:
             lines.append(f"Điểm máy chấm, chỉ để tham khảo: {sr.describe(s['diem'])}\n\n")
+        if s.get("genes"):
+            lines.append(f"Công thức: {' + '.join(gr.label(v) for v in s['genes'].values())}\n\n")
         lines += [f"- **{b['phan']}**: {b['loi_thoai']}\n" for b in s["beats"]]
         if s.get("loi_can_sua"):
             lines.append("\nCần sửa:\n\n" + "".join(f"- {e}\n" for e in s["loi_can_sua"]))
     return "".join(lines)
 
 
-__all__ = ["SceneScript", "SceneScriptError", "check", "check_line", "clean", "gateway_writer", "grade",
-           "review_existing", "scenes_from", "to_markdown", "write_scripts"]  # fmt: skip
+__all__ = [
+    "SceneLines",
+    "SceneOrder",
+    "SceneScriptError",
+    "check",
+    "check_line",
+    "copied",
+    "grade",
+    "review_existing",
+    "scenes_from",
+    "settle",
+    "shape_errors",
+    "tidy",
+    "to_markdown",
+    "write_scripts",
+]

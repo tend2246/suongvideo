@@ -253,7 +253,10 @@ def run(conn: sqlite3.Connection, gateway: Any, csv_path: Path, out_dir: Path, c
             print(f"[gen {i}/{len(videos)}] {vid}: OK", flush=True)
         rows.append({"nhom": v["nhom"], "nhom_ban": v["nhom_ban"], "creator": v["creator_handle"], "genes": genes})
     summary = {"total": len(videos), "done": len(rows), "missing": missing}
-    (out_dir / "bang_gen_troi.md").write_text(render(dominance(rows, cfg), summary), encoding="utf-8")
+    table = dominance(rows, cfg)
+    (out_dir / "bang_gen_troi.md").write_text(render(table, summary), encoding="utf-8")
+    # Plan A đọc bản JSON này để lập công thức (D-083)
+    (out_dir / "bang_gen_troi.json").write_text(json.dumps(table, ensure_ascii=False, indent=1), encoding="utf-8")
     return summary
 
 

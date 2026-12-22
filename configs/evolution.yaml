@@ -96,3 +96,16 @@ generation:                      # D-065: sinh từng thế hệ kịch bản t�
     goi_dien: nghe gọi
     gia: giá
     choi_game: chơi game
+    cau_hoi: mở bằng một câu hỏi về món đồ đang thấy trên hình
+    can_canh: quay cận chi tiết
+    chi_noi: nói kèm hình sản phẩm
+    van_de_giai_phap: nêu vấn đề rồi đưa cách giải quyết
+    tin_khuyen_mai: báo tin ưu đãi
+    uu_dai_qua: nói ưu đãi hoặc quà ngay câu đầu
+    duoi_30s: dưới 30 giây
+    30_60s: 30 đến 60 giây
+    tren_60s: trên 60 giây
+
+plan_a:                          # D-083: dùng bảng gen trội cho clip tự quay; [GĐ] số khởi điểm
+  beats: {duoi_30s: [5, 8], 30_60s: [9, 12], tren_60s: [12, 12]}   # số câu ít nhất, nhiều nhất
+  long_video: {min_facts: 3, min_scenes: 12}   # ít hơn thì video dài chỉ toàn câu độn

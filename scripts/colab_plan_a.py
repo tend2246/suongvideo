@@ -3,6 +3,7 @@
     nap-canh   tách và dán nhãn clip tự quay trong `source/<sản phẩm>/` (D-079); không có thì dùng ZIP footage của kênh
     kich-ban   viết lời từ thông tin đã khai và các cảnh; với ZIP thì nghe lời video của kênh (đã có thì dùng lại)
     ke-hoach   đọc lời bằng VieNeu, chia lời thành slot, chọn cho mỗi slot một cảnh đủ dài
+    duyet      lưu video nào người dùng duyệt hoặc bỏ
     dung       chạy `run_pipeline_a`: kiểm trước render, phụ đề, render, QA sau render
 
 Khác `colab_draft.py` (bản nháp D-061): đi qua đủ kiểm tra quyền, claim, trùng cảnh và QA của Pipeline A.
@@ -19,6 +20,7 @@ import re
 import shutil
 import sqlite3
 import sys
+import tempfile
 import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -48,6 +50,7 @@ from src.assets.own_normalize import list_videos, prepare  # noqa: E402
 from src.assets.pool_indexer import ROLE_TAXONOMY  # noqa: E402
 from src.core.db import open_db  # noqa: E402
 from src.production import facts as fx  # noqa: E402
+from src.production import gene_recipe, plan_a_log  # noqa: E402
 from src.production.audio_engine import probe_duration, trim_silence  # noqa: E402
 from src.production.config import REPO_ROOT as SVF_ROOT  # noqa: E402
 from src.production.config import font_problem, load_production_config  # noqa: E402
@@ -314,6 +317,21 @@ def step_scan_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callabl
     return 0 if ready else 1
 
 
+def learned_lines(drive_dir: Path) -> list[str]:
+    """Lời các video học của giai đoạn trước, chỉ để chặn chép lời; không đưa vào prompt (D-014)."""
+    from src.production.trend_script_generator import _collect_source_transcripts
+
+    db = drive_dir / "out" / "gen" / "state" / "factory.db"
+    if not db.is_file():
+        return []
+    with tempfile.TemporaryDirectory() as tmp:
+        conn = open_db(Path(shutil.copy2(db, Path(tmp) / "hoc.db")))
+        try:
+            return _collect_source_transcripts(conn)
+        finally:
+            conn.close()
+
+
 def step_write_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callable[[sqlite3.Connection], Any]) -> int:
     from src.assets import own_scan
     from src.production import scene_script
@@ -330,15 +348,26 @@ def step_write_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callab
             reviewed = scene_script.review_existing(
                 old, scenes, product=product, facts=args.facts, cfg=cfg, gateway=lambda: make_gateway(conn)
             )
+            if not any(s.get("genes") for s in old):
+                print("Các kịch bản này chưa theo bảng gen trội. Tick KICH_BAN_MOI để viết theo công thức mới.")
             if reviewed is None:
                 return 0
             scripts = reviewed
         else:
-            gateway = make_gateway(conn)
+            count = int(cfg["own_source"]["script"]["count"])
+            source, plans, missing = gene_recipe.recipes(
+                args.drive_dir / "out", args.product, scenes, args.facts, count=count
+            )
+            print(f"Công thức lấy từ {source}")
+            for plan in plans:
+                print(f"  {plan['script_id']}: {' + '.join(gene_recipe.label(v) for v in plan['genes'].values())}")
+            for value, why in missing.items():
+                print(f"  Chưa dùng được gen “{gene_recipe.label(value)}”: {why}")
+            learned = learned_lines(args.drive_dir)
+            print(f"Chặn chép lời: so với {len(learned)} video học" if learned else "Chưa có lời video học để so")
             scripts = scene_script.write_scripts(
-                scenes, product=product, facts=args.facts, cfg=cfg,
-                write=scene_script.gateway_writer(gateway), gateway=gateway,
-            )  # fmt: skip
+                scenes, plans, product=product, facts=args.facts, cfg=cfg, gateway=make_gateway(conn), sources=learned
+            )
     finally:
         conn.close()
     text = json.dumps({"scripts": scripts}, ensure_ascii=False, indent=1)
@@ -400,7 +429,8 @@ def step_plan(ws: Workspace, args: argparse.Namespace, factory: Callable[[Path],
             except (StepFailed, DraftError) as exc:
                 print(f"\n{sid}: KHÔNG lập được kế hoạch: {exc}")
                 continue
-            data = {"voice": args.voice, "include_review": args.review, "plan_input": plan}
+            log = {"script_id": sid, "genes": script.get("genes")}
+            data = {"voice": args.voice, "include_review": args.review, "plan_input": plan, "so": log}
             text = json.dumps(data, ensure_ascii=False, indent=2)
             (plans_dir / f"{sid}.json").write_text(text, encoding="utf-8")
             ok += 1
@@ -501,6 +531,11 @@ def step_render(
             notes = {"complete": "đạt QA", "needs_review": "có cảnh báo QA, cần xem kỹ"}
             note = notes.get(res["status"], "KHÔNG đạt QA")
             print(f"  {note}: {dest / (run_dir.name + '.mp4')}")
+            if passed:
+                slots = {"slots": data["plan_input"]["slots"]}
+                twins = plan_a_log.record(dest_root, run_dir.name, slots | data.get("so", {}), qa=note, cfg=cfg)
+                if twins:
+                    print(f"  TRÙNG: lời và cảnh gần giống {', '.join(twins)}. Không nên đăng cả hai trên một kênh.")
             if passed and gateway is not None:
                 show_score(gateway, run_dir / "final.mp4", data["plan_input"], cfg, dest / f"{run_dir.name}_diem.json")
     finally:
@@ -512,7 +547,7 @@ def step_render(
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices=["nap-canh", "kich-ban", "ke-hoach", "dung"])
+    p.add_argument("step", choices=["nap-canh", "kich-ban", "ke-hoach", "dung", "duyet"])
     p.add_argument("--drive-dir", type=Path, default=Path("/content/drive/MyDrive/suongvideo"))
     p.add_argument("--work-root", type=Path, default=Path("/content/svf_work"))
     p.add_argument("--product", required=True)
@@ -525,6 +560,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--voice", default="Hải Đăng")
     p.add_argument("--review", action="store_true", help="dùng cả cảnh đang chờ duyệt chất lượng")
     p.add_argument("--new-scripts", action="store_true", help="viết lại kịch bản dù đã có")
+    p.add_argument("--approve", default="", help="mã video hoặc mã kịch bản đã xem và đồng ý dùng")
+    p.add_argument("--reject", default="", help="mã video hoặc mã kịch bản muốn bỏ")
+    p.add_argument("--note", default="")
     p.set_defaults(scripts_json=None)
     return p
 
@@ -538,6 +576,13 @@ def main(
 ) -> int:
     args = build_parser().parse_args(argv)
     args.product_note = "; ".join(x for x in (args.product_name.strip(), args.facts.strip()) if x)
+    if args.step == "duyet":
+        root = args.drive_dir / "out" / args.product / "plan_a"
+        unknown = plan_a_log.decide(root, args.approve, args.reject, args.note)
+        print(f"Sổ video:\n{plan_a_log.summary(root)}")
+        if unknown:
+            print(f"Dừng: không có video nào mã {', '.join(unknown)}")
+        return 2 if unknown else 0
     try:
         if own_source(args).is_dir() and list_videos(own_source(args)):
             from src.assets.own_label import LabelError

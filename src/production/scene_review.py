@@ -16,9 +16,10 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from src.assets.own_label import LabelError, ask_json
-from src.evaluation.profile import build_eval_profile, load_core
+from src.core.schemas import CriterionScore
+from src.evaluation.profile import build_eval_profile
 from src.evaluation.scoring import compute_cqi
-from src.production.critic import L8Output, criterion_scores, tech_ok, technical_score, watch_video
+from src.production.critic import tech_ok, technical_score, watch_video
 
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
 LINES_PROMPT = PROMPTS / "L10" / "scene_lines_v1.md"
@@ -40,6 +41,14 @@ class LineVerdicts(BaseModel):
     cau: list[LineVerdict]
 
 
+class ScriptScore(BaseModel):
+    tra_loi: dict[str, bool]
+    visual_audio_alignment: float = Field(ge=0, le=10)
+    naturalness_pacing: float = Field(ge=0, le=10)
+    weak_slots: list[int] = Field(default_factory=list)
+    g7_suspect: bool = False
+
+
 def _facts(facts: str) -> list[str]:
     return [f.strip() for f in facts.split(";") if f.strip()]
 
@@ -51,58 +60,75 @@ def _lines(beats: list[dict[str, Any]], seen: dict[str, str]) -> list[dict[str, 
     ]
 
 
-def check_meaning(
+def line_errors(
     gateway: Any, beats: list[dict[str, Any]], seen: dict[str, str], *, product: str, facts: str
-) -> list[str]:
-    """Lỗi theo từng câu; `seen` là mô tả hình theo `clip_id`. Model không trả lời được cũng là lỗi."""
+) -> dict[int, str]:
+    """Lỗi theo số thứ tự câu trong `beats`; `seen` là mô tả hình theo `clip_id`. Không kiểm được cũng là lỗi."""
     variables = {"product": product, "facts": _facts(facts), "beats": _lines(beats, seen)}
     try:
         got = ask_json(gateway, "L10", LineVerdicts, LINES_PROMPT, variables)
     except LabelError as exc:
-        return [f"chưa kiểm được lời theo nghĩa: {exc}"]
+        return {i: f"chưa kiểm được lời theo nghĩa: {exc}" for i in range(1, len(beats) + 1)}
     by_no = {v.so: v for v in got.cau}
-    out = []
+    out: dict[int, str] = {}
     for i in range(1, len(beats) + 1):
         v = by_no.get(i)
         if v is None:
-            out.append(f"câu {i}: chưa được kiểm theo nghĩa")
+            out[i] = "chưa được kiểm theo nghĩa"
         elif v.loai in WRONG:
-            out.append(f"câu {i}: {WRONG[v.loai]} ({v.ly_do})")
+            out[i] = f"{WRONG[v.loai]} ({v.ly_do})"
     return out
 
 
-def _grade(out: L8Output, profile: Any, cfg: dict[str, Any], n: int) -> dict[str, Any]:
-    technical = technical_score(out.visual_audio_alignment, out.naturalness_pacing, cfg)
-    scores = criterion_scores(out, profile)
-    cqi = compute_cqi(profile, scores)
+def check_meaning(
+    gateway: Any, beats: list[dict[str, Any]], seen: dict[str, str], *, product: str, facts: str
+) -> list[str]:
+    found = line_errors(gateway, beats, seen, product=product, facts=facts)
+    return [f"câu {i}: {e}" for i, e in found.items()]
+
+
+def _grade(
+    align: float,
+    natural: float,
+    weak: list[int],
+    g7: bool,
+    scores: dict[str, CriterionScore],
+    cfg: dict[str, Any],
+    n: int,
+) -> dict[str, Any]:
+    technical = technical_score(align, natural, cfg)
+    cqi = compute_cqi(build_eval_profile(cfg["own_source"]["script"]["preset"], profile_id="plan_a"), scores).cqi
     return {
-        "ky_thuat": round(technical, 1), "dat": tech_ok(technical, cfg),
-        "cqi": None if cqi.cqi is None else round(cqi.cqi, 2),
-        "khop_hinh": out.visual_audio_alignment, "tu_nhien": out.naturalness_pacing,
-        "cau_yeu": sorted({w for w in out.weak_slots if 1 <= w <= n}),
-        "tieu_chi": {k: v.score for k, v in scores.items()}, "nghi_nhay_cam": out.g7_suspect,
+        "ky_thuat": round(technical, 1), "dat": tech_ok(technical, cfg), "cqi": None if cqi is None else round(cqi, 2),
+        "khop_hinh": align, "tu_nhien": natural, "cau_yeu": sorted({w for w in weak if 1 <= w <= n}),
+        "tieu_chi": {k: v.score for k, v in scores.items()}, "nghi_nhay_cam": g7,
     }  # fmt: skip
 
 
 def score_script(
     gateway: Any, beats: list[dict[str, Any]], seen: dict[str, str], *, product: str, cfg: dict[str, Any]
 ) -> dict[str, Any] | None:
-    rules = cfg["own_source"]["script"]
-    profile = build_eval_profile(rules["preset"], profile_id="plan_a")
-    names = {c["id"]: c["name"] for c in load_core()["criteria"]}
-    criteria = [
-        {"id": c.id, "name": names[c.id], "anchors": c.anchors or {}}
-        for c in profile.criteria
-        if c.id in rules["text_criteria"]
-    ]
-    variables = {"product": product, "criteria": criteria, "beats": _lines(beats, seen)}
+    """Mỗi tiêu chí là hai câu hỏi có/không, số câu "có" là điểm 0–2. Hỏi thẳng mức 0/1/2 thì model 9b gần như chỉ
+    trả 0 (D-081); chấm bằng danh sách câu hỏi nhị phân theo CheckEval (EMNLP 2025)."""
+    asked = {
+        f"{cid}.{i}": text for cid, texts in cfg["own_source"]["script"]["questions"].items()
+        for i, text in enumerate(texts, 1)
+    }  # fmt: skip
+    questions = [{"id": k, "text": v} for k, v in asked.items()]
+    variables = {"product": product, "questions": questions, "beats": _lines(beats, seen)}
     try:
-        out = ask_json(gateway, "L8", L8Output, SCORE_PROMPT, variables)
+        out = ask_json(gateway, "L8", ScriptScore, SCORE_PROMPT, variables)
     except LabelError:
         return None
-    asked = {c["id"] for c in criteria}
-    out = out.model_copy(update={"criteria": {k: v for k, v in out.criteria.items() if k in asked}})
-    return _grade(out, profile, cfg, len(beats))
+    scores = {}
+    for cid in cfg["own_source"]["script"]["questions"]:
+        got = [out.tra_loi.get(f"{cid}.{i}") for i in (1, 2)]
+        if None not in got:  # thiếu câu trả lời thì để trống tiêu chí, không coi là 0
+            level = sum(map(bool, got))
+            scores[cid] = CriterionScore.model_validate({"score": level, "evidence": f"{level}/2 câu có", "by": "llm"})
+    return _grade(
+        out.visual_audio_alignment, out.naturalness_pacing, out.weak_slots, out.g7_suspect, scores, cfg, len(beats)
+    )
 
 
 def score_video(
@@ -113,7 +139,11 @@ def score_video(
     Bỏ CQI: prompt L8/v1 chỉ đưa mã tiêu chí, không đưa tên, nên model 9b chấm phần nội dung gần như toàn 0."""
     profile = build_eval_profile(cfg["own_source"]["script"]["preset"], profile_id="plan_a")
     out = watch_video(gateway, video, slots, profile=profile, cfg=cfg, ref=ref)
-    return None if out is None else _grade(out, profile, cfg, len(slots)) | {"cqi": None, "tieu_chi": {}}
+    if out is None:
+        return None
+    return _grade(
+        out.visual_audio_alignment, out.naturalness_pacing, out.weak_slots, out.g7_suspect, {}, cfg, len(slots)
+    )
 
 
 def fingerprint(beats: list[dict[str, Any]], seen: dict[str, str], *, product: str, facts: str) -> str:
@@ -124,11 +154,9 @@ def fingerprint(beats: list[dict[str, Any]], seen: dict[str, str], *, product: s
 
 
 def rank(script: dict[str, Any]) -> tuple[Any, ...]:
-    """Khóa sắp xếp: hết lỗi trước (điểm không bù cho lỗi, 11.7), rồi điểm kỹ thuật.
-
-    CQI chỉ để phân bản bằng điểm: thử với qwen3.5:9b, phần nội dung gần như luôn 0 nên chưa xếp hạng được."""
+    """Khóa sắp xếp: hết lỗi trước (điểm không bù cho lỗi, 11.7), rồi điểm kỹ thuật. + điểm nội dung."""
     d = script.get("diem") or {}
-    return (bool(script.get("loi_can_sua")), not d.get("dat"), -(d.get("ky_thuat") or 0), -(d.get("cqi") or 0))
+    return (bool(script.get("loi_can_sua")), not d.get("dat"), -(d.get("ky_thuat") or 0) / 10 - (d.get("cqi") or 0))
 
 
 def describe(d: dict[str, Any] | None) -> str:

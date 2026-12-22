@@ -170,6 +170,7 @@ def test_run_is_resumable_and_writes_report(tmp_path: Path) -> None:
     summary = gt.run(conn, FakeGateway([dict(GENES)]), csv_path, out, CFG)
     assert summary == {"total": 2, "done": 1, "missing": ["v2"]}
     assert "Bảng gen trội" in (out / "bang_gen_troi.md").read_text(encoding="utf-8")
+    assert isinstance(json.loads((out / "bang_gen_troi.json").read_text(encoding="utf-8")), list)
     again = FakeGateway([])
     assert gt.run(conn, again, csv_path, out, CFG)["done"] == 1
     assert again.prompts == []

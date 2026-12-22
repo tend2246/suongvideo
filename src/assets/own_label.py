@@ -49,6 +49,16 @@ class OwnTag(BaseModel):
     has_text_overlay: bool
 
 
+class OwnView(BaseModel):
+    """Câu hỏi có/không: model nhỏ trả lời đúng hơn hẳn so với bảo nó tự mô tả cho khác nhau (D-083)."""
+
+    chu_in: bool
+    cong_nut: bool
+    dang_mo: bool
+    cam_day: bool
+    tay_cam: bool
+
+
 class EmptyFrame(BaseModel):
     vat_o_gan: str
     co_tay: bool
@@ -161,6 +171,27 @@ def label(video: Path, seg: dict[str, Any], gateway: ModelGateway, *, product: s
     return out
 
 
+def look(video: Path, seg: dict[str, Any], gateway: ModelGateway, *, product: str) -> dict[str, Any]:
+    sheet = contact_sheet(video, seg["start"], seg["end"], FRAMES[0])
+    view = ask_json(
+        gateway, "V1", OwnView, PROMPTS / "own_view_v1.md", {"product": product}, images=[sheet], subject_ref=seg["id"]
+    )
+    return view.model_dump()
+
+
+def scene_text(tag: dict[str, Any], view: dict[str, Any] | None) -> str:
+    """Mô tả cảnh kèm chi tiết thấy được, để các cảnh "cầm và xoay hộp" không còn giống hệt nhau."""
+    text = str(tag["action_vi"]).strip().rstrip(".")
+    if not view:
+        return text
+    seen = [
+        ("cam_day", "đang cắm dây", "cắm dây"), ("dang_mo", "đang mở nắp, thấy bên trong", "mở nắp"),
+        ("cong_nut", "thấy cổng cắm hoặc nút", "cổng"), ("chu_in", "thấy chữ in trên sản phẩm", "chữ"),
+    ]  # fmt: skip
+    extra = [say for key, say, word in seen if view[key] and word not in text.lower()]
+    return "; ".join([text, *extra])
+
+
 __all__ = [
     "FRAMES",
     "ROLES",
@@ -171,4 +202,6 @@ __all__ = [
     "contact_sheet",
     "empty_checker",
     "label",
+    "look",
+    "scene_text",
 ]

@@ -221,7 +221,7 @@ def test_every_notebook_part_is_named() -> None:
     cells = notebook()
     heads = ["".join(c["source"]) for c in cells[1:] if c["cell_type"] == "markdown"]
     codes = ["".join(c["source"]) for c in cells if c["cell_type"] == "code"]
-    assert len(heads) == len(codes) == 8
+    assert len(heads) == len(codes) == 9
     for i, (head, body) in enumerate(zip(heads, codes, strict=True), start=1):
         assert head.startswith(f"## A{i} · ")
         assert body.startswith(f"#@title A{i} · {head.removeprefix(f'## A{i} · ')}")
@@ -273,5 +273,5 @@ def test_notebook_runs_top_to_bottom_with_valid_commands(tmp_path: Path, monkeyp
     assert any(c[:2] == ["git", "clone"] for c in ran)
     assert not any("bi-mat" in part for c in [*ran, *cmds] for part in c)  # token không nằm trong dòng lệnh
     steps = [pa.build_parser().parse_args(c[c.index("scripts/colab_plan_a.py") + 1 :]) for c in cmds[1:]]
-    assert [s.step for s in steps] == ["nap-canh", "kich-ban", "ke-hoach", "dung"]
+    assert [s.step for s in steps] == ["nap-canh", "kich-ban", "ke-hoach", "dung", "duyet"]
     assert steps[2].voice == "Hải Đăng" and steps[2].videos == 1

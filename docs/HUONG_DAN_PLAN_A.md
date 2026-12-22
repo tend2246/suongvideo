@@ -4,7 +4,7 @@ Plan A dựng video TikTok từ **clip bạn tự quay** và **giọng đọc AI
 
 **[Mở notebook trên Colab](https://colab.research.google.com/github/tend2246/suongvideo/blob/fix/plan-a/notebooks/colab_plan_a.ipynb)**
 
-> Trạng thái ngày 22/12/2026: đã thử trên máy bằng clip thật và giọng giả, **chưa chạy thật trên Colab**. Lần đầu nên dựng 1 video.
+> Trạng thái ngày 23/12/2026: bản trước đã chạy trọn trên Colab và ra video đạt QA. Bản này (nối bảng gen, sửa từng câu, duyệt video) đã chạy trọn trên máy với clip thật, model 9b và giọng thật, **chưa chạy trên Colab**. Lần đầu nên dựng 1 video.
 
 ## 1. Chuẩn bị
 
@@ -14,6 +14,19 @@ Plan A dựng video TikTok từ **clip bạn tự quay** và **giọng đọc AI
 3. Có thể chia thư mục con làm ghi chú: `mo_hop`, `can_canh`, `cach_dung`.
 
 Cách quay: mỗi động tác một clip, 5–8 giây, quay dọc, sản phẩm luôn trong khung, không lộ mặt. Muốn nói thông số nào thì cần một cảnh cận hoặc cảnh đang dùng.
+
+### Nối với giai đoạn trước (tìm gen trội)
+Notebook tìm gen trội ghi kết quả vào `suongvideo/out/gen/bang_gen_troi.md`. Phần A4 tự đọc file đó, bạn không phải chép gì. Thứ tự ưu tiên:
+
+1. Thế hệ mới nhất trong `suongvideo/out/evolution/<mã>/the_he_<N>/`, nếu có.
+2. Bảng gen trội `suongvideo/out/gen/bang_gen_troi.json` hoặc `.md`.
+3. Không có cả hai thì dùng công thức khởi điểm của dự án.
+
+Máy chỉ lấy **công thức**: kiểu mở đầu, ý chính, kiểu hình, cấu trúc, độ dài. Không lấy hình, tiếng hay lời của video học; câu nào trùng từ 6 từ liền với lời video học thì bị trả lại.
+
+Gen nào chưa làm được thì A4 ghi rõ lý do. Ví dụ `Chưa dùng được gen “nói giá ngay câu đầu”: chưa có thông tin này trong ô THONG_TIN` nghĩa là bạn cần khai giá.
+
+Bảng gen hiện có rút từ 57 video, phần lớn là video quảng cáo, nên chỉ là gợi ý ban đầu, chưa phải công thức chắc chắn bán được.
 
 ## 2. Chạy notebook
 
@@ -28,13 +41,14 @@ Cách quay: mỗi động tác một clip, 5–8 giây, quay dọc, sản phẩm
 | **A1** | Cài đặt | Điền các ô |
 | **A2** | Nối Drive và cài máy | Đồng ý cho vào Drive |
 | **A3** | Tách clip thành đoạn, dán nhãn, bỏ khúc trống và cảnh có mặt người | Nên duyệt nhãn (xem dưới) |
-| **A4** | Viết kịch bản, kiểm từng câu, chấm điểm | Không. Lần đầu lâu, lần sau dùng lại |
+| **A4** | Lấy công thức gen, xếp cảnh, viết lời, sửa câu hỏng, chấm điểm | Không. Lần đầu lâu, lần sau dùng lại |
 | **A5** | Đọc và chọn kịch bản | Đọc, muốn đổi thì điền mã kịch bản |
 | **A6** | Đọc giọng, ghép mỗi câu với một cảnh | **Đọc lại từng câu**, nhất là con số |
 | **A7** | Dựng video, kiểm lỗi (QA), chấm điểm | Xem các dòng `Cảnh báo:`, `QA:` và `Nên xem lại câu` |
 | **A8** | Xem video | Xem hết video, bật tiếng |
+| **A9** | Duyệt video, xem video nào trùng nhau | Điền mã vào `DUYET` hoặc `BO`, rồi chạy riêng ô này |
 
-**Run all chạy thẳng tới A8, không dừng cho bạn chọn.** Muốn tự chọn kịch bản thì đợi chạy xong, điền mã ở A5 rồi chạy lại từ A5.
+**Run all chạy thẳng tới A9, không dừng cho bạn chọn.** Muốn tự chọn kịch bản thì đợi chạy xong, điền mã ở A5 rồi chạy lại từ A5.
 
 **Duyệt nhãn sau A3:** tải `suongvideo/out/<mã>/nhan/duyet.html` về máy, mở bằng trình duyệt, sửa đoạn sai, bấm **Tải duyet.json**, đưa file đó lên lại thư mục `nhan`. Sau đó tick `KICH_BAN_MOI` và chạy lại A1, A3, A4 trở đi.
 
@@ -63,6 +77,7 @@ Cách quay: mỗi động tác một clip, 5–8 giây, quay dọc, sản phẩm
 
 - **DANG**: không có lỗi lời và điểm kỹ thuật từ 7/10. Bản tốt nhất đứng đầu; ô `KICH_BAN` để trống thì notebook lấy bản đó.
 - **SUA**: có lỗi lời, hoặc điểm thấp. Không có bản DANG nào thì notebook lấy bản chỉ bị điểm thấp; bản có lỗi lời không bao giờ tự dựng. Bạn đọc thấy ổn thì điền mã, ví dụ `KB03`.
+- Trước khi trả kịch bản, máy chỉ viết lại **câu bị lỗi**, câu đã đạt giữ nguyên. Câu giữa sửa mãi không được thì bỏ, nên kịch bản có thể ngắn hơn dự định.
 - **HUY**: không dựng được (chỉ có ở kịch bản viết từ video của kênh).
 
 Mỗi kịch bản có lỗi thì lý do ghi ngay bên dưới. Máy kiểm hai lớp: quy tắc cứng (số, đơn vị, từ cấm, độ dài) rồi một model đọc từng câu xem có ý nào không thấy trên hình và chưa khai. Model có thể sót hoặc bắt nhầm, nên bạn vẫn phải đọc.
@@ -83,9 +98,12 @@ Trên Drive, trong `suongvideo/out/<mã>/plan_a/`:
 | `videos/*_qa.json` | Báo cáo kiểm lỗi |
 | `videos/*_ke_hoach.json` | Câu nào đi với cảnh nào |
 | `videos/*_diem.json` | Điểm máy chấm video, chỉ để tham khảo |
+| `so_video.json` | Sổ video: công thức, cảnh đã dùng, video trùng, bạn đã duyệt hay bỏ |
 | `qa_khong_dat/` | Video không đạt QA, không nên đăng |
 
 **Trước khi đăng, tự kiểm:** giá và thông số đúng chưa, giọng đọc có sai chữ không, hình có hợp với lời không, phụ đề có che sản phẩm không. Điểm máy chấm không thay được bước này. Notebook không tự đăng.
+
+**Duyệt ở A9:** điền mã kịch bản (`KB01`, tính video dựng gần nhất) hoặc tên video. Dòng `TRÙNG` ở A7 nghĩa là cả lời lẫn cảnh gần giống một video trước, không nên đăng cả hai trên cùng một kênh.
 
 ## 6. Khi bị dừng
 

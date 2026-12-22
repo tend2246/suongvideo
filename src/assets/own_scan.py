@@ -139,11 +139,30 @@ def _write(path: Path, data: dict[str, Any]) -> None:
 def scan_with_gateway(
     clips: list[SourceClip], out: Path, cfg: dict[str, Any], gateway: ModelGateway, *, product: str
 ) -> dict[str, Any]:
-    return scan(
+    data = scan(
         clips, out, cfg,
         label=lambda path, seg, hint: own_label.label(path, seg, gateway, product=product, hint=hint),
         empty_for=lambda path: own_label.empty_checker(path, gateway),
     )  # fmt: skip
+    return add_views(clips, out, data, gateway, product=product)
+
+
+def add_views(
+    clips: list[SourceClip], out: Path, data: dict[str, Any], gateway: ModelGateway, *, product: str
+) -> dict[str, Any]:
+    """Hỏi chi tiết từng đoạn đã có nhãn mà chưa hỏi, kể cả nhãn của lần chạy cũ. Lỗi thì bỏ qua, lần sau hỏi lại."""
+    paths = {c.video_id: c.path for c in clips}
+    for vid, video in data["videos"].items():
+        todo = [s for s in video["segments"] if s["tag"] and not s.get("view") and s["status"] != "reject"]
+        if vid not in paths or not todo:
+            continue
+        for s in todo:
+            try:
+                s["view"] = own_label.look(paths[vid], s, gateway, product=product)
+            except own_label.LabelError as exc:
+                print(f"    {s['id']}: chưa nhìn được chi tiết ({exc})")
+        _write(out / "nhan.json", data)
+    return data
 
 
 def read_edits(out: Path) -> dict[str, Any]:
