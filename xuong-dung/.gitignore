@@ -1,0 +1,18 @@
+# Dữ liệu của người dùng: video, bản sửa, trạng thái đăng
+/kho/
+
+# Lấy và build bằng editor/va.py
+/editor_src/
+/editor_dist/
+/editor_dist.moi/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.pytest_tmp*
+.ruff_cache/
+
+*.log
+.env
+.claude/

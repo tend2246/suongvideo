@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xưởng Dựng</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231b1e24'/><path d='M3 5h10M3 8h6M3 11h8' stroke='%23f2a93b' stroke-width='2'/></svg>">
+<style>
+@font-face{font-family:"Be Vietnam Pro";src:url("phong.ttf");font-weight:700;font-display:swap}
+:root{--nen:#edeff2;--mat:#fff;--muc:#171a1f;--phu:#5c6470;--ke:#d5d9df;--thanh:#1b1e24;--thanh-chu:#e9ebee;--thanh-phu:#9aa2ae;
+ --nhan:#f2a93b;--nhan-chu:#1b1407;--tot:#1c7a4a;--canh:#9a5b00;--loi:#b3301b;--lui:#f6f7f9;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--nen:#14161a;--mat:#1d2026;--muc:#eceef1;--phu:#a0a8b4;--ke:#343943;--thanh:#0e1013;
+ --tot:#62c793;--canh:#f0b45a;--loi:#ff9580;--lui:#252931;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--nen);color:var(--muc);font:15px/1.5 system-ui,"Segoe UI",sans-serif;display:grid;grid-template-columns:312px 1fr;min-height:100vh}
+h1,h2,h3{font-family:"Be Vietnam Pro",system-ui,sans-serif;line-height:1.25;margin:0;text-wrap:balance}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--ke);background:var(--mat);border-radius:7px;padding:8px 14px;white-space:nowrap}
+button:hover{border-color:var(--phu)}
+button:disabled{opacity:.5;cursor:default}
+button.chinh{background:var(--nhan);border-color:var(--nhan);color:var(--nhan-chu);font-weight:600}
+button.chu{border:0;background:none;padding:4px 6px;text-decoration:underline;text-underline-offset:3px;color:var(--phu)}
+:focus-visible{outline:2px solid var(--nhan);outline-offset:2px}
+[hidden]{display:none!important}
+aside{background:var(--thanh);color:var(--thanh-chu);padding:20px 14px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100vh}
+aside h1{font-size:21px;padding:0 6px}
+aside button{background:#2a2e37;border-color:#3a404b;color:inherit}
+aside button.chinh{background:var(--nhan);border-color:var(--nhan);color:var(--nhan-chu)}
+aside .chu{background:none;color:var(--thanh-phu)}
+#ds{list-style:none;margin:0;padding:0;overflow:auto;flex:1;display:flex;flex-direction:column;gap:2px}
+#ds h2{font:600 12px/1 system-ui;color:var(--thanh-phu);margin:14px 6px 6px}
+#ds button{width:100%;display:grid;grid-template-columns:36px 1fr;gap:10px;text-align:left;background:none;border-color:transparent;padding:6px;white-space:normal;align-items:center}
+#ds button:hover{background:#262a32}
+#ds button[aria-current=true]{background:#30353f;border-color:#4a515e}
+#ds img{width:36px;height:52px;object-fit:cover;border-radius:4px;background:#333}
+#ds b{display:block;font-weight:600;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+#ds small{color:var(--thanh-phu)}
+.day{border-top:1px solid #333944;padding-top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+main{padding:28px clamp(18px,3vw,44px) 60px;min-width:0}
+main.keo{outline:3px dashed var(--nhan);outline-offset:-12px}
+.dau{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:6px}
+.dau input{font:700 25px/1.25 "Be Vietnam Pro",system-ui;border:1px solid transparent;background:none;padding:2px 6px;margin-left:-7px;border-radius:6px;flex:1;min-width:240px}
+.dau input:hover{border-color:var(--ke)}
+.dong{color:var(--phu);margin:0 0 20px}
+.buoc{display:flex;gap:0;margin:0 0 24px;padding:0;list-style:none;flex-wrap:wrap}
+.buoc button{border-radius:0;margin-left:-1px;padding:6px 14px;color:var(--phu)}
+.buoc li:first-child button{border-radius:7px 0 0 7px;margin:0}.buoc li:last-child button{border-radius:0 7px 7px 0}
+.buoc [aria-pressed=true]{background:var(--muc);color:var(--nen);border-color:var(--muc);font-weight:600}
+.than{display:grid;grid-template-columns:minmax(230px,320px) minmax(0,1fr);gap:32px;align-items:start}
+video{width:100%;aspect-ratio:9/16;background:#000;border-radius:10px;display:block}
+.ban{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.ban button{padding:4px 10px;font-size:14px}
+.ban [aria-pressed=true]{border-color:var(--muc);font-weight:600}
+.viec{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.phim{display:flex;gap:2px;height:92px;margin:10px 0 6px}
+.phim button{flex:1 1 0;min-width:0;padding:0;border:0;border-radius:4px;overflow:hidden;position:relative;background:#333}
+.phim img{width:100%;height:100%;object-fit:cover;display:block}
+.phim span{position:absolute;left:4px;bottom:3px;color:#fff;font:600 12px/1 system-ui;text-shadow:0 1px 3px #000}
+.phim [aria-current=true]{box-shadow:0 0 0 3px var(--nhan)}
+ol.loi-doc{list-style:none;margin:0;padding:0}
+ol.loi-doc li{display:grid;grid-template-columns:26px 1fr auto;gap:8px;padding:9px 0;border-top:1px solid var(--ke)}
+ol.loi-doc small,.so{color:var(--phu);font-variant-numeric:tabular-nums}
+.nhac{background:var(--mat);border-radius:10px;padding:14px 18px;margin:0 0 22px}
+.nhac h3{font-size:15px;margin-bottom:4px}
+.nhac ul{margin:0;padding-left:18px}
+h2.muc{font-size:17px;margin:26px 0 4px}
+.trong{max-width:600px;margin:9vh auto}
+.trong h2{font-size:26px;margin-bottom:10px}
+.trong ol{padding-left:20px}.trong li{margin:8px 0}
+.loi{color:var(--loi)}.tot{color:var(--tot)}.canh{color:var(--canh)}
+dialog{border:0;border-radius:14px;background:var(--mat);color:var(--muc);padding:0;width:min(620px,94vw);max-height:92vh;box-shadow:0 24px 70px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(10,12,15,.6)}
+dialog form{padding:24px 28px;display:grid;gap:16px}
+dialog h2{font-size:20px}
+dialog p{margin:0}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}
+legend{font-weight:600;padding:0;margin-bottom:6px}
+label.o{display:grid;gap:4px;font-weight:600}
+label.o>*{font-weight:400}
+input[type=text],input[type=password],textarea,select{width:100%;border:1px solid var(--ke);background:var(--lui);border-radius:7px;padding:9px 11px}
+label.chon{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start}
+label.chon input{width:17px;height:17px;margin:3px 0 0;accent-color:var(--nhan)}
+label.chon small{display:block;color:var(--phu)}
+.the{border:1px solid var(--ke);border-radius:9px;padding:12px 14px}
+.the:has(input:checked){border-color:var(--nhan);box-shadow:inset 0 0 0 1px var(--nhan)}
+.cuoi{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+code{background:var(--lui);padding:2px 6px;border-radius:5px;overflow-wrap:anywhere}
+.luoi{display:grid;gap:16px}.luoi.con{gap:8px;padding-left:30px}
+#bao{position:fixed;right:20px;bottom:20px;max-width:min(440px,90vw);background:var(--muc);color:var(--nen);padding:12px 18px;border-radius:9px;z-index:9}
+#bao.hong{background:var(--loi);color:var(--mat)}
+@media (max-width:860px){body{grid-template-columns:1fr}aside{position:static;height:auto}#ds{max-height:260px}.than{grid-template-columns:1fr}video{max-width:320px}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Xưởng Dựng</h1>
+  <button class="chinh" id="nut-nhap">Nhập gói hoặc video</button>
+  <input type="file" id="tep" accept=".zip,.mp4,.mov" multiple hidden>
+  <ul id="ds" aria-label="Danh sách dự án"></ul>
+  <div class="day">
+    <button class="chu" id="nut-tm">Thư mục nhận từ Colab</button>
+    <button class="chu" id="nut-tk">Kết nối TikTok</button>
+  </div>
+</aside>
+<main id="chinh"></main>
+
+<dialog id="hop-tm"><form method="dialog">
+  <h2>Thư mục nhận từ Colab</h2>
+  <p>Xưởng tự nhận gói ZIP mới trong các thư mục này, cứ 20 giây xem một lần. Mỗi dòng một thư mục.</p>
+  <label class="o">Thư mục <textarea id="tm" rows="3" spellcheck="false" placeholder="G:\My Drive\suongvideo\xuong_dung"></textarea></label>
+  <p class="so">Nếu Colab ghi vào thư mục được chia sẻ, hãy thêm lối tắt của thư mục đó vào Drive của bạn để Google Drive trên máy nhìn thấy.</p>
+  <div id="tm-loi" class="loi"></div>
+  <div class="cuoi"><button value="huy">Đóng</button><button type="button" class="chinh" id="tm-luu">Lưu và quét</button></div>
+</form></dialog>
+
+<dialog id="hop-tk"><form method="dialog">
+  <h2>Kết nối TikTok</h2>
+  <p id="tk-tt"></p>
+  <fieldset id="tk-khoa"><legend>Khóa ứng dụng TikTok của bạn</legend>
+    <ol style="margin:0;padding-left:20px">
+      <li>Mở <a href="https://developers.tiktok.com/apps/" target="_blank" rel="noopener">developers.tiktok.com/apps</a>, tạo ứng dụng, bật <b>Login Kit</b> (nền tảng Desktop) và <b>Content Posting API</b>.</li>
+      <li>Điền Redirect URI: <code id="tk-uri"></code></li>
+      <li>Xin các quyền <code>user.info.basic</code>, <code>video.upload</code>, <code>video.publish</code>.</li>
+      <li>Chép hai khóa vào đây. Khóa được cất trong Windows Credential Manager, không ghi ra file.</li>
+    </ol>
+    <label class="o">Client key <input type="text" id="tk-key" autocomplete="off" spellcheck="false"></label>
+    <label class="o">Client secret <input type="password" id="tk-secret" autocomplete="off"></label>
+  </fieldset>
+  <div class="cuoi"><button value="huy">Đóng</button><button type="button" id="tk-ngat">Ngắt kết nối</button>
+    <button type="button" id="tk-luu">Lưu khóa</button><button type="button" class="chinh" id="tk-noi">Đăng nhập TikTok</button></div>
+</form></dialog>
+
+<dialog id="hop-dang"><form method="dialog" id="mau-dang">
+  <h2>Đăng TikTok</h2>
+  <p id="d-ai" class="so"></p>
+  <fieldset><legend>Cách đăng</legend>
+    <label class="chon the"><input type="radio" name="duong" value="nhap" checked><span>Gửi vào nháp TikTok
+      <small>Video vào hộp thư của app TikTok. Bạn mở app, gắn giỏ hàng, bật nhãn AI nếu cần rồi bấm đăng. Đây là cách duy nhất gắn được giỏ.</small></span></label>
+    <label class="chon the"><input type="radio" name="duong" value="thang"><span>Đăng thẳng
+      <small>Không gắn được giỏ. Khi ứng dụng chưa được TikTok duyệt, tài khoản phải để riêng tư và video chỉ mình bạn xem.</small></span></label>
+  </fieldset>
+  <label class="o">Mô tả và hashtag <textarea id="d-mota" rows="3" maxlength="2200"></textarea></label>
+  <p id="d-chep" class="so">TikTok không nhận mô tả kèm bản nháp. <button type="button" class="chu" id="d-nut-chep">Chép mô tả</button> rồi dán trong app.</p>
+  <div id="d-thang" hidden class="luoi">
+    <label class="o">Ai được xem <select id="d-xem"><option value="">Chọn…</option></select></label>
+    <fieldset><legend>Cho phép người khác</legend>
+      <label class="chon"><input type="checkbox" id="d-bl"><span>Bình luận</span></label>
+      <label class="chon"><input type="checkbox" id="d-duet"><span>Duet</span></label>
+      <label class="chon"><input type="checkbox" id="d-stitch"><span>Stitch</span></label></fieldset>
+    <fieldset><legend>Khai báo nội dung</legend>
+      <label class="chon"><input type="checkbox" id="d-ainhan"><span>Nội dung do AI tạo</span></label>
+      <label class="chon"><input type="checkbox" id="d-tm"><span>Video quảng bá thương hiệu, sản phẩm hoặc dịch vụ</span></label>
+      <div id="d-tm-loai" hidden class="luoi con">
+        <label class="chon"><input type="checkbox" id="d-minh"><span>Thương hiệu của bạn <small>Video được gắn nhãn “Nội dung quảng cáo”</small></span></label>
+        <label class="chon"><input type="checkbox" id="d-hoptac"><span>Hợp tác trả phí <small>Video được gắn nhãn “Quan hệ đối tác trả phí”, không để riêng tư được</small></span></label></div>
+    </fieldset>
+    <p class="so">Khi đăng, bạn đồng ý với <a id="d-bc" hidden href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Chính sách nội dung có thương hiệu</a><span id="d-va" hidden> và </span><a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Xác nhận sử dụng nhạc</a> của TikTok.</p>
+  </div>
+  <div class="the" id="d-nhac"></div>
+  <div id="d-loi" class="loi" role="alert"></div>
+  <div class="cuoi"><button value="huy">Hủy</button><button type="button" class="chinh" id="d-gui">Gửi vào nháp</button></div>
+</form></dialog>
+<div id="bao" role="status" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const BUOC = { moi: "Mới nhận", dang_sua: "Đang sửa", san_sang: "Sẵn sàng đăng", da_dang: "Đã đăng" };
+const TK = { PROCESSING_UPLOAD: "TikTok đang xử lý", PROCESSING_DOWNLOAD: "TikTok đang xử lý", SEND_TO_USER_INBOX: "Đã vào nháp, mở app TikTok để đăng", PUBLISH_COMPLETE: "Đã đăng", FAILED: "Không đăng được" };
+const XEM = { PUBLIC_TO_EVERYONE: "Mọi người", MUTUAL_FOLLOW_FRIENDS: "Bạn bè", FOLLOWER_OF_CREATOR: "Người theo dõi", SELF_ONLY: "Chỉ mình tôi" };
+const VAI = { hook_visual: "Mở đầu", demo_action: "Cách dùng", closeup_detail: "Cận cảnh", cta_product: "Kêu gọi mua", product_overview: "Toàn cảnh", clip: "Vy cử động", anh: "Ảnh Vy", that: "Ảnh thật" };
+let ds = { du_an: [] }, da = null, dauDs = "", tk = {}, nguoi = null;
+
+function h(the, thuoc = {}, ...con) {
+  const e = document.createElement(the);
+  for (const [k, v] of Object.entries(thuoc)) {
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k.startsWith("aria-")) e.setAttribute(k, String(v ?? false));
+    else if (v === true) e.setAttribute(k, "");
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  e.append(...con.flat().filter((x) => x != null && x !== false));
+  return e;
+}
+async function goi(duong, cach = "GET", than) {
+  const o = { method: cach };
+  if (than instanceof FormData) o.body = than;
+  else if (than) { o.body = JSON.stringify(than); o.headers = { "Content-Type": "application/json" }; }
+  const r = await fetch(duong, o);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : `Máy chủ báo lỗi ${r.status}`);
+  return d;
+}
+let henBao;
+function bao(chu, hong = false) {
+  const b = $("bao"); b.textContent = chu; b.className = hong ? "hong" : ""; b.hidden = false;
+  clearTimeout(henBao); henBao = setTimeout(() => (b.hidden = true), hong ? 9000 : 4000);
+}
+const thu = (f) => async (...a) => { try { await f(...a); } catch (e) { bao(e.message, true); } };
+const giay = (s) => s >= 60 ? `${Math.floor(s / 60)} phút ${Math.round(s % 60)} giây` : `${(+s).toFixed(1).replace(".", ",")} giây`;
+const ngay = (s) => new Date(s).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const plan = (p) => p === "MP4" ? "Video ghép sẵn" : `Plan ${p}`;
+
+async function taiDs() {
+  ds = await goi("/api/du-an");
+  const dau = JSON.stringify(ds);
+  if (dau === dauDs) return;
+  dauDs = dau; veDs();
+  if (!da) veChinh();
+}
+function veDs() {
+  const o = $("ds"); o.replaceChildren();
+  for (const [b, ten] of Object.entries(BUOC)) {
+    const nhom = ds.du_an.filter((x) => x.buoc === b);
+    if (!nhom.length) continue;
+    o.append(h("li", {}, h("h2", {}, `${ten} (${nhom.length})`)));
+    for (const x of nhom) o.append(h("li", {}, h("button", { "aria-current": da?.ma === x.ma, onclick: () => (location.hash = x.ma) },
+      h("img", { src: `/api/du-an/${x.ma}/tep/anh/01.jpg`, alt: "", loading: "lazy" }),
+      h("span", {}, h("b", {}, x.ten), h("small", {}, `${plan(x.plan)}, ${x.so_canh} cảnh, ${Math.round(x.thoi_luong)} giây`)))));
+  }
+}
+async function mo() {
+  const ma = decodeURIComponent(location.hash.slice(1));
+  da = ma ? await goi(`/api/du-an/${encodeURIComponent(ma)}`).catch((e) => (bao(e.message, true), null)) : null;
+  veDs(); veChinh();
+}
+function veChinh() {
+  const m = $("chinh");
+  if (da) return m.replaceChildren(...chiTiet());
+  const loi = Object.entries(ds.loi_nhan ?? {});
+  m.replaceChildren(h("div", { class: "trong" },
+    h("h2", {}, ds.du_an.length ? "Chọn một dự án để xem" : "Chưa có dự án nào"),
+    h("ol", {}, h("li", {}, "Chạy notebook Plan A hoặc Plan B bản tách lớp trên Colab. Ô cuối cùng ghi gói ZIP vào Drive."),
+      h("li", {}, ds.thu_muc_nhan?.length ? `Xưởng đang chờ gói mới ở ${ds.thu_muc_nhan.join(", ")}.` : "Chọn thư mục nhận từ Colab ở góc dưới bên trái, hoặc kéo file ZIP thả vào đây."),
+      h("li", {}, "Mở dự án, chỉnh sửa, xuất video rồi đăng TikTok.")),
+    loi.length ? h("div", { class: "nhac" }, h("h3", { class: "canh" }, "Gói chưa nhận được"), h("ul", {}, loi.map(([k, v]) => h("li", {}, `${k}: ${v}`)))) : null));
+}
+let banXem = null;
+function chiTiet() {
+  const t = da.trang_thai, api = `/api/du-an/${da.ma}`;
+  const ban = [...t.ban_xuat].reverse().map((b) => ({ khoa: b.so, ten: `Bản xuất ${b.so}`, url: `${api}/tep/xuat/${b.file}`, b }));
+  if (da.ban_ghep) ban.push({ khoa: 0, ten: da.plan === "MP4" ? "Bản gốc" : "Bản từ Colab", url: `${api}/tep/goc/${da.ban_ghep}` });
+  const xem = ban.find((b) => b.khoa === banXem?.khoa && banXem.ma === da.ma) ?? ban[0];
+  const v = h("video", { controls: true, preload: "metadata", src: xem?.url ?? "" });
+  const phim = h("div", { class: "phim" }, da.canh.map((c) => h("button", { style: `flex-grow:${c.dai}`, title: c.loi || `Cảnh ${c.so}`, "aria-label": `Tới cảnh ${c.so}`, onclick: () => { v.currentTime = c.bat_dau + 0.05; v.play(); } },
+    h("img", { src: `${api}/tep/anh/${String(c.so).padStart(2, "0")}.jpg`, alt: "" }), h("span", {}, c.so))));
+  v.addEventListener("timeupdate", () => da?.canh.forEach((c, i) => phim.children[i]?.setAttribute("aria-current", v.currentTime >= c.bat_dau && v.currentTime < c.bat_dau + c.dai)));
+  const nhac = [...(xem?.b?.nhac_nho ?? (da.can_nhan_ai ? ["Video có nhân vật AI: phải bật nhãn nội dung AI khi đăng."] : [])),
+    ...(xem?.b ? [] : [...(da.qa?.failures ?? []), ...(da.qa?.warnings ?? [])])];
+  return [
+    h("div", { class: "dau" }, h("input", { value: t.ten, "aria-label": "Tên dự án", onchange: thu(async (e) => { await goi(api, "PATCH", { ten: e.target.value.trim() || da.ten }); await lai(); }) }),
+      h("button", { class: "chu", onclick: thu(async () => { if (!confirm(`Bỏ “${t.ten}” vào thùng rác của Xưởng?`)) return; await goi(api, "DELETE"); location.hash = ""; await taiDs(); }) }, "Bỏ dự án")),
+    h("p", { class: "dong" }, [plan(da.plan), da.san_pham && `sản phẩm ${da.san_pham}`, giay(da.thoi_luong), `${da.canh.length} cảnh`, `nhận ${ngay(t.nhan_luc)}`, t.sua_luc && `sửa ${ngay(t.sua_luc)}`].filter(Boolean).join(", ")),
+    h("ul", { class: "buoc", "aria-label": "Bước hiện tại" }, Object.entries(BUOC).map(([k, ten]) => h("li", {}, h("button", { "aria-pressed": t.buoc === k, onclick: thu(async () => { await goi(api, "PATCH", { buoc: k }); await lai(); }) }, ten)))),
+    h("div", { class: "than" },
+      h("div", {}, xem ? v : h("p", {}, "Chưa có video."),
+        h("div", { class: "ban" }, ban.map((b) => h("button", { "aria-pressed": b === xem, onclick: () => { banXem = { ma: da.ma, khoa: b.khoa }; veChinh(); } }, b.ten))),
+        xem ? h("a", { href: xem.url, download: `${da.ma}_${xem.khoa || "goc"}.mp4` }, "Tải video này về máy") : null),
+      h("div", {},
+        h("div", { class: "viec" },
+          h("button", { class: "chinh", disabled: !ds.co_trinh_sua, title: ds.co_trinh_sua ? "" : "Chưa có trình sửa. Chạy CAI_DAT.bat.", onclick: () => (location.href = `/?xuong=${da.ma}#/editor`) }, t.sua_luc ? "Sửa tiếp" : "Mở trình chỉnh sửa"),
+          h("button", { disabled: !xem, onclick: thu(() => moDang(xem)) }, "Đăng TikTok…")),
+        nhac.length ? h("div", { class: "nhac" }, h("h3", {}, "Xem lại trước khi đăng"), h("ul", {}, nhac.map((x) => h("li", {}, x)))) : null,
+        t.dang.length ? h("div", { class: "nhac" }, h("h3", {}, "Các lần gửi TikTok"), h("ul", {}, t.dang.map((x) => h("li", { class: x.trang_thai === "FAILED" ? "loi" : x.trang_thai === "PUBLISH_COMPLETE" ? "tot" : "" }, `${ngay(x.luc)}, ${x.file}: ${TK[x.trang_thai] ?? x.trang_thai}${x.ly_do ? ` (${x.ly_do})` : ""}`))),
+          h("button", { class: "chu", onclick: thu(async () => { await goi(`${api}/dang/kiem`, "POST"); await lai(); }) }, "Hỏi lại trạng thái")) : null,
+        h("h2", { class: "muc" }, "Các cảnh"), phim,
+        h("ol", { class: "loi-doc" }, da.canh.map((c) => h("li", {}, h("span", { class: "so" }, c.so), h("span", {}, c.loi || "(không lời)", h("br"), h("small", {}, VAI[c.vai_tro] ?? c.vai_tro)), h("span", { class: "so" }, giay(c.dai)))))))];
+}
+async function lai() { await mo(); await taiDs(); }
+
+async function nhap(tep) {
+  for (const f of tep) {
+    bao(`Đang nhập ${f.name}…`);
+    const fd = new FormData(); fd.append("tep", f);
+    const { ma } = await goi("/api/du-an", "POST", fd);
+    await taiDs(); location.hash = ma; bao(`Đã nhập ${f.name}`);
+  }
+}
+$("nut-nhap").onclick = () => $("tep").click();
+$("tep").onchange = thu(async (e) => { const t = [...e.target.files]; e.target.value = ""; await nhap(t); });
+document.addEventListener("dragover", (e) => { e.preventDefault(); $("chinh").classList.add("keo"); });
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) $("chinh").classList.remove("keo"); });
+document.addEventListener("drop", thu(async (e) => { e.preventDefault(); $("chinh").classList.remove("keo"); await nhap([...e.dataTransfer.files]); }));
+
+$("nut-tm").onclick = () => { $("tm").value = (ds.thu_muc_nhan ?? []).join("\n"); $("tm-loi").textContent = Object.entries(ds.loi_nhan ?? {}).map(([k, v]) => `${k}: ${v}`).join("\n"); $("hop-tm").showModal(); };
+$("tm-luu").onclick = async () => {
+  try {
+    await goi("/api/thu-muc-nhan", "PUT", { thu_muc: $("tm").value.split("\n") });
+    const r = await goi("/api/quet", "POST"); await taiDs();
+    $("hop-tm").close(); bao(r.moi.length ? `Đã nhận ${r.moi.length} gói mới` : "Đã lưu. Chưa có gói mới.");
+  } catch (e) { $("tm-loi").textContent = e.message; }
+};
+
+async function veTk() {
+  tk = await goi("/api/tiktok");
+  $("tk-uri").textContent = tk.redirect_uri;
+  $("tk-tt").textContent = tk.da_noi ? "Đã kết nối tài khoản TikTok." : tk.co_khoa ? "Đã có khóa. Bấm Đăng nhập TikTok để kết nối tài khoản." : "Chưa có khóa ứng dụng.";
+  $("tk-noi").disabled = !tk.co_khoa; $("tk-ngat").hidden = !tk.da_noi;
+  $("nut-tk").textContent = tk.da_noi ? "TikTok: đã kết nối" : "Kết nối TikTok";
+}
+$("nut-tk").onclick = thu(async () => { await veTk(); $("hop-tk").showModal(); });
+$("tk-luu").onclick = async () => { try { await goi("/api/tiktok/khoa", "PUT", { client_key: $("tk-key").value, client_secret: $("tk-secret").value }); $("tk-key").value = $("tk-secret").value = ""; await veTk(); } catch (e) { $("tk-tt").textContent = e.message; } };
+$("tk-noi").onclick = () => (location.href = "/tiktok/dang-nhap");
+$("tk-ngat").onclick = async () => { try { await goi("/api/tiktok", "DELETE"); await veTk(); } catch (e) { $("tk-tt").textContent = e.message; } };
+
+let banDang = null;
+const duong = () => $("mau-dang").elements.duong.value;
+async function moDang(xem) {
+  await veTk();
+  if (!tk.da_noi) { $("hop-tk").showModal(); return; }
+  banDang = xem; nguoi = null;
+  $("d-mota").value = da.trang_thai.mo_ta_dang; $("d-loi").textContent = "";
+  $("d-ainhan").checked = $("d-ainhan").disabled = da.can_nhan_ai;
+  for (const i of ["d-bl", "d-duet", "d-stitch", "d-tm", "d-minh", "d-hoptac"]) $(i).checked = false;
+  $("d-ai").textContent = `${xem.ten} của “${da.trang_thai.ten}”`;
+  $("d-nhac").replaceChildren(h("b", {}, "Đã xem lại trước khi gửi?"), h("ul", { style: "margin:4px 0 0;padding-left:18px" },
+    ["Giá và thông số đúng với hàng thật", "Giọng đọc không sai chữ, phụ đề không che sản phẩm", "Có quyền dùng mọi hình và nhạc trong video", da.can_nhan_ai && "Sau khi gửi nháp: bật nhãn nội dung AI trong app TikTok"].filter(Boolean).map((x) => h("li", {}, x))));
+  $("mau-dang").elements.duong.value = "nhap"; doiDuong(); $("hop-dang").showModal();
+}
+async function doiDuong() {
+  const thang = duong() === "thang";
+  $("d-thang").hidden = !thang; $("d-chep").hidden = thang; $("d-gui").textContent = thang ? "Đăng lên TikTok" : "Gửi vào nháp";
+  $("d-gui").disabled = thang && !nguoi; $("d-loi").textContent = "";
+  if (!thang || nguoi) return;
+  try {
+    nguoi = await goi("/api/tiktok/nguoi-dang");
+    $("d-ai").textContent = `Đăng lên tài khoản ${nguoi.creator_nickname} (@${nguoi.creator_username})`;
+    $("d-xem").replaceChildren(h("option", { value: "" }, "Chọn…"), ...nguoi.privacy_level_options.map((x) => h("option", { value: x }, XEM[x] ?? x)));
+    $("d-bl").disabled = nguoi.comment_disabled; $("d-duet").disabled = nguoi.duet_disabled; $("d-stitch").disabled = nguoi.stitch_disabled;
+    $("d-gui").disabled = false;
+  } catch (e) { $("d-loi").textContent = e.message; }
+}
+$("mau-dang").addEventListener("change", (e) => {
+  if (e.target.name === "duong") doiDuong();
+  $("d-tm-loai").hidden = !$("d-tm").checked;
+  if (!$("d-tm").checked) $("d-minh").checked = $("d-hoptac").checked = false;
+  const hop = $("d-hoptac").checked; $("d-bc").hidden = $("d-va").hidden = !hop;
+  for (const o of $("d-xem").options) if (o.value === "SELF_ONLY") { o.disabled = hop; if (hop && o.selected) $("d-xem").value = ""; }
+});
+$("d-nut-chep").onclick = async () => { await navigator.clipboard.writeText($("d-mota").value); bao("Đã chép mô tả"); };
+$("d-gui").onclick = async () => {
+  const nut = $("d-gui"), cu = nut.textContent; nut.disabled = true; nut.textContent = "Đang gửi…"; $("d-loi").textContent = "";
+  try {
+    await goi(`/api/du-an/${da.ma}/dang`, "POST", { duong: duong(), ban_xuat: banDang.khoa, mo_ta: $("d-mota").value, che_do_xem: $("d-xem").value, cho_binh_luan: $("d-bl").checked, cho_duet: $("d-duet").checked, cho_stitch: $("d-stitch").checked, noi_dung_thuong_mai: $("d-tm").checked, thuong_hieu_minh: $("d-minh").checked, hop_tac_tra_phi: $("d-hoptac").checked, nhan_ai: $("d-ainhan").checked });
+    $("hop-dang").close(); await lai(); bao("Đã gửi lên TikTok. Có thể mất vài phút để xử lý.");
+  } catch (e) { $("d-loi").textContent = e.message; } finally { nut.disabled = false; nut.textContent = cu; }
+};
+
+window.addEventListener("hashchange", thu(mo));
+(async () => {
+  const q = new URLSearchParams(location.search);
+  if (q.has("loi")) bao(q.get("loi"), true); else if (q.has("tiktok")) bao("Đã kết nối TikTok");
+  if (q.size) history.replaceState(null, "", "/xuong/" + location.hash);
+  await taiDs(); await mo(); veTk().catch(() => {});
+  setInterval(() => { if (!document.hidden) taiDs().catch(() => {}); }, 6000);
+})().catch((e) => bao(e.message, true));
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+[tool.pytest.ini_options]
+addopts = "--basetemp=.pytest_tmp"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = [".pytest_tmp*", "editor_src", "notebooks"]

@@ -1,0 +1,83 @@
+# Xưởng Dựng
+
+Phần mềm chạy trên máy Windows, nằm ngoài Colab. Colab (Plan A hoặc Plan B) chỉ dựng video; Xưởng Dựng nhận kết quả đã tách lớp, cho sửa như CapCut, rồi gửi lên TikTok qua API chính thức.
+
+```
+Colab (Plan A / Plan B)  ──►  Google Drive: suongvideo/xuong_dung/*.zip
+                                        │
+                                        ▼
+                    Xưởng Dựng: quản lý dự án ─► trình sửa ─► bản xuất MP4 ─► TikTok
+```
+
+## Cài đặt (một lần, khoảng 5 phút, cần khoảng 2 GB trống)
+
+1. Cài [Python 3.11 trở lên](https://www.python.org/downloads/) (đã thử với 3.12 và 3.14), [Node.js bản LTS](https://nodejs.org), [Git](https://git-scm.com/download/win).
+2. Cài ffmpeg: `winget install Gyan.FFmpeg`
+3. Bấm đúp `CAI_DAT.bat`, chờ tới dòng "Xong".
+
+Mỗi lần dùng: bấm đúp `CHAY.bat`. Trình duyệt mở `http://localhost:8765/xuong/`. Nên dùng Chrome hoặc Edge. Đóng cửa sổ đen là tắt.
+
+## Làm một video
+
+1. **Trên Colab**: mở `notebooks/plan_a_tach_lop.ipynb` hoặc `notebooks/plan_b_tach_lop.ipynb`. Hai notebook này giống hệt bản cũ, chỉ thêm một ô cuối để xuất gói tách lớp vào Drive.
+2. **Đưa gói về máy**, một trong hai cách:
+   - Có [Google Drive cho máy tính](https://www.google.com/drive/download/): Xưởng tự thấy gói mới trong `suongvideo/xuong_dung`. Nếu thư mục `suongvideo` là thư mục được chia sẻ, vào Drive trên web, chuột phải vào nó, chọn **Sắp xếp → Thêm lối tắt**, đặt vào Drive của tôi. Xưởng không tự thấy thì bấm **Thư mục nhận từ Colab** ở góc dưới bên trái để chỉ đường.
+   - Không có: tải file ZIP từ Drive rồi kéo thả vào cửa sổ Xưởng.
+3. **Sửa**: chọn dự án, bấm **Mở trình chỉnh sửa**. Mọi thay đổi tự lưu sau 8 giây. **Bản gốc** mở lại đúng bản từ Colab.
+4. **Xuất**: bấm **Xuất** ở góc trên bên phải, rồi **Xuất video** (đừng bấm **Xuất nhanh**: nút đó xuất theo cỡ của cảnh gốc, có thể thấp hơn 1080×1920). Video tự về Xưởng, không vào thư mục Tải xuống. Mỗi lần xuất là một bản riêng, bản cũ vẫn còn.
+5. **Đăng**: bấm **Về Xưởng để đăng**, đọc các mục cần xem lại, rồi **Đăng TikTok…**
+
+### Các lớp trong trình sửa
+
+| Lớp | Nội dung |
+|---|---|
+| Nhãn AI | Chữ "Nhân vật do AI tạo" (chỉ video có nhân vật AI) |
+| Phụ đề | Mỗi dòng một khối, sửa chữ được, có từ nhấn màu vàng |
+| Cảnh | Hình từng cảnh, chưa in phụ đề. Plan A có dư tối đa 1 giây mỗi đầu để kéo dài |
+| Giọng đọc | Giọng riêng của từng cảnh |
+| Nhạc nền | Nhạc, tự nhỏ lại khi có giọng (nếu bản dựng có nhạc) |
+
+Dời, cắt hay xóa một cảnh thì giọng, phụ đề và nhãn của cảnh đó đi theo. Muốn sửa riêng từng lớp, tắt nút mắt xích trên thanh công cụ.
+
+- **Xóa cảnh và khép khoảng trống**: chọn cảnh, bấm `Shift+Delete`. Bấm `Delete` thì khoảng trống còn lại.
+- **Thêm nhạc**: bấm **Nhập**, chọn file, rồi menu `…` của file → **Thêm vào dòng thời gian**. Nhạc dài hơn hình thì thanh dưới góc trái hiện nút **Cắt nhạc theo hình**. Chọn khối nhạc, vào tab **Âm thanh** để giảm âm lượng; bản dựng của Colab để nhạc khoảng 15–20%.
+
+## Kết nối TikTok (một lần)
+
+Bạn phải tự làm phần này vì cần tài khoản của bạn.
+
+1. Vào [developers.tiktok.com/apps](https://developers.tiktok.com/apps/), tạo ứng dụng, bật **Login Kit** (nền tảng Desktop) và **Content Posting API**.
+2. Thêm địa chỉ chuyển hướng `http://localhost:8765/tiktok/callback/`.
+3. Xin các quyền `user.info.basic`, `video.upload`, `video.publish`.
+4. Ở Xưởng, bấm **Kết nối TikTok**, dán Client key và Client secret, lưu, rồi đăng nhập. Khóa nằm trong Windows Credential Manager, không ghi ra file.
+
+### TikTok cho phép tới đâu
+
+| Cách gửi | Kết quả | Giới hạn |
+|---|---|---|
+| **Gửi vào nháp** (mặc định) | Video vào hộp thư của app TikTok, bạn mở lên gắn giỏ hàng rồi bấm đăng | Tối đa 5 bản nháp đang chờ trong 24 giờ. Không gửi kèm được mô tả: Xưởng có nút chép để dán |
+| **Đăng thẳng** | Lên thẳng trang cá nhân | Ứng dụng chưa qua duyệt của TikTok chỉ đăng được ở chế độ "Chỉ mình tôi" |
+
+TikTok không duyệt công cụ chỉ dùng cho tài khoản của chính mình hay nhóm mình, nên đừng trông vào việc đăng công khai thẳng từ máy. API cũng không có chỗ gắn giỏ hàng. Vì hai lý do đó, **gửi vào nháp** là cách nên dùng. Chi tiết và nguồn: [docs/NGHIEN_CUU.md](docs/NGHIEN_CUU.md).
+
+## Dữ liệu nằm ở đâu
+
+Mọi thứ ở thư mục `kho/`, mỗi dự án một thư mục con: `goc/` (gói từ Colab, không bao giờ bị sửa), `sua/` (bản đang sửa và một bản trước đó), `xuat/` (các bản MP4). **Bỏ dự án** chỉ chuyển vào `kho/_thung_rac`. `kho/` không được đẩy lên GitHub.
+
+## Cho người sửa code
+
+| Đường dẫn | Việc |
+|---|---|
+| `loi_colab/xuat_tach_lop.py` | Đọc kết quả Plan A/B, ghi gói `xuong-dung/1`. Chỉ đọc, không đụng quy trình cũ |
+| `loi_colab/tao_notebook.py` | Tạo lại hai notebook khi notebook gốc thay đổi: `python loi_colab/tao_notebook.py --nguon <thư mục repo suongvideo>` |
+| `xuong/` | Máy chủ FastAPI, kho dự án, đổi gói sang dự án OpenReel, API TikTok, giao diện |
+| `editor/va.py` | Tải OpenReel đúng commit đã thử, vá, build vào `editor_dist/` |
+| `editor/xuong/` | Cầu nối: mở, tự lưu, nhận bản xuất |
+
+```
+.venv\Scripts\python -m pip install pytest ruff
+.venv\Scripts\python -m pytest
+.venv\Scripts\ruff check .
+```
+
+Trình sửa là [OpenReel Video](https://github.com/Augani/openreel-video) (giấy phép MIT). Danh sách phần mềm bên thứ ba: [GIAY_PHEP_BEN_THU_BA.md](GIAY_PHEP_BEN_THU_BA.md).
