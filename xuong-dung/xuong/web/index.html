@@ -229,7 +229,7 @@ function veChinh() {
   const loi = Object.entries(ds.loi_nhan ?? {});
   m.replaceChildren(h("div", { class: "trong" },
     h("h2", {}, ds.du_an.length ? "Chọn một dự án để xem" : "Chưa có dự án nào"),
-    h("ol", {}, h("li", {}, "Chạy notebook Plan A hoặc Plan B bản tách lớp trên Colab. Ô cuối cùng ghi gói ZIP vào Drive."),
+    h("ol", {}, h("li", {}, "Chạy notebook Plan A hoặc Plan B bản tách lớp trên Colab. Dựng xong là gói ZIP tự vào Drive."),
       h("li", {}, ds.thu_muc_nhan?.length ? `Xưởng đang chờ gói mới ở ${ds.thu_muc_nhan.join(", ")}.` : "Chọn thư mục nhận từ Colab ở góc dưới bên trái, hoặc kéo file ZIP thả vào đây."),
       h("li", {}, "Mở dự án, chỉnh sửa, xuất video rồi đăng TikTok.")),
     loi.length ? h("div", { class: "nhac" }, h("h3", { class: "canh" }, "Gói chưa nhận được"), h("ul", {}, loi.map(([k, v]) => h("li", {}, `${k}: ${v}`)))) : null));
@@ -245,7 +245,9 @@ function chiTiet() {
     h("img", { src: `${api}/tep/anh/${String(c.so).padStart(2, "0")}.jpg`, alt: "" }), h("span", {}, c.so))));
   v.addEventListener("timeupdate", () => da?.canh.forEach((c, i) => phim.children[i]?.setAttribute("aria-current", v.currentTime >= c.bat_dau && v.currentTime < c.bat_dau + c.dai)));
   const nhac = [...(xem?.b?.nhac_nho ?? (da.can_nhan_ai ? ["Video có nhân vật AI: phải bật nhãn nội dung AI khi đăng."] : [])),
+    ...(da.trung?.length ? [`Lời và cảnh gần giống ${da.trung.map((ma) => `“${ds.du_an.find((x) => x.ma === ma)?.ten ?? ma}”`).join(", ")}. Không nên đăng cả hai trên một kênh.`] : []),
     ...(xem?.b ? [] : [...(da.qa?.failures ?? []), ...(da.qa?.warnings ?? [])])];
+  const yeu = new Set(da.diem?.cau_yeu ?? []);
   return [
     h("div", { class: "dau" }, h("input", { value: t.ten, "aria-label": "Tên dự án", onchange: thu(async (e) => { await goi(api, "PATCH", { ten: e.target.value.trim() || da.ten }); await lai(); }) }),
       h("button", { class: "chu", onclick: thu(async () => { if (!confirm(`Bỏ “${t.ten}” vào thùng rác của Xưởng?`)) return; await goi(api, "DELETE"); location.hash = ""; await taiDs(); }) }, "Bỏ dự án")),
@@ -260,10 +262,11 @@ function chiTiet() {
           h("button", { class: "chinh", disabled: !ds.co_trinh_sua, title: ds.co_trinh_sua ? "" : "Chưa có trình sửa. Chạy CAI_DAT.bat.", onclick: () => (location.href = `/?xuong=${da.ma}#/editor`) }, t.sua_luc ? "Sửa tiếp" : "Mở trình chỉnh sửa"),
           h("button", { disabled: !xem, onclick: thu(() => moDang(xem)) }, "Đăng TikTok…")),
         nhac.length ? h("div", { class: "nhac" }, h("h3", {}, "Xem lại trước khi đăng"), h("ul", {}, nhac.map((x) => h("li", {}, x)))) : null,
+        da.diem ? h("p", { class: "dong" }, `Máy chấm bản từ Colab, chỉ để tham khảo: kỹ thuật ${Number(da.diem.ky_thuat).toLocaleString("vi-VN")}/10${da.diem.dat ? "" : ", dưới mức đạt"}${yeu.size ? `. Nên xem lại cảnh ${[...yeu].join(", ")}` : ""}.`) : null,
         t.dang.length ? h("div", { class: "nhac" }, h("h3", {}, "Các lần gửi TikTok"), h("ul", {}, t.dang.map((x) => h("li", { class: x.trang_thai === "FAILED" ? "loi" : x.trang_thai === "PUBLISH_COMPLETE" ? "tot" : "" }, `${ngay(x.luc)}, ${x.file}: ${TK[x.trang_thai] ?? x.trang_thai}${x.ly_do ? ` (${x.ly_do})` : ""}`))),
           h("button", { class: "chu", onclick: thu(async () => { await goi(`${api}/dang/kiem`, "POST"); await lai(); }) }, "Hỏi lại trạng thái")) : null,
         h("h2", { class: "muc" }, "Các cảnh"), phim,
-        h("ol", { class: "loi-doc" }, da.canh.map((c) => h("li", {}, h("span", { class: "so" }, c.so), h("span", {}, c.loi || "(không lời)", h("br"), h("small", {}, VAI[c.vai_tro] ?? c.vai_tro)), h("span", { class: "so" }, giay(c.dai)))))))];
+        h("ol", { class: "loi-doc" }, da.canh.map((c) => h("li", {}, h("span", { class: "so" }, c.so), h("span", {}, c.loi || "(không lời)", h("br"), h("small", {}, VAI[c.vai_tro] ?? c.vai_tro, yeu.has(c.so) ? h("b", {}, " · máy chấm cho là câu yếu, nên xem lại") : null)), h("span", { class: "so" }, giay(c.dai)))))))];
 }
 async function lai() { await mo(); await taiDs(); }
 

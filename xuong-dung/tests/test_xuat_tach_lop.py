@@ -1,9 +1,11 @@
 """Bộ xuất tách lớp: dữ liệu giả bằng ffmpeg lavfi, không cần GPU, không cần mạng."""
 
 import json
+import shutil
 import sqlite3
 import subprocess
 import sys
+import types
 import zipfile
 from pathlib import Path
 
@@ -126,12 +128,171 @@ def test_plan_b_anh_that_co_nen_mo_va_nhan_ai(tmp_path: Path) -> None:
     assert not list((tmp_path / "ra").glob("*.dang_chep"))
 
 
-def test_notebook_moi_giu_nguyen_cac_o_cu() -> None:
+def o_notebook(ten: str, tmp: Path) -> list[str]:
+    """Các ô code của notebook đã tạo, đổi thư mục của Colab sang thư mục tạm."""
+    nb = json.loads((GOC / "notebooks" / ten).read_text(encoding="utf-8"))
+    return ["".join(c["source"]).replace("/content", tmp.as_posix()) for c in nb["cells"] if c["cell_type"] == "code"]
+
+
+def co_mot(o: list[str], chu: str) -> str:
+    (dung,) = [c for c in o if chu in c]
+    return dung
+
+
+def nap(o: str) -> str:
+    """Phần nạp module xuất gói nằm trong ô cài đặt."""
+    return o[o.index("# Phần xuất gói tách lớp") : o.index("import xuat_tach_lop as xuong_dung")] + (
+        "sys.modules.pop('xuat_tach_lop', None)\nimport xuat_tach_lop as xuong_dung\n"
+    )
+
+
+@pytest.fixture
+def phien_a(plan_a: tuple[Path, Path], tmp_path: Path) -> Path:
+    """Một phiên Colab vừa dựng hai kịch bản cùng một lượt, KB02 trùng KB01."""
+    run, db = plan_a
+    work = tmp_path / "svf_work" / "hop"
+    runs, videos = work / "plan_a" / "runs", tmp_path / "drive/MyDrive/suongvideo/out/hop/plan_a/videos"
+    videos.mkdir(parents=True)
+    for kb in ("KB01", "KB02"):
+        shutil.copytree(run, runs / f"PA_hop_{kb}_1223-010203")
+    shutil.copy(db, work / "footage.db")
+    ghi_so(tmp_path, KB01=None, KB02=None)
+    (videos / "PA_hop_KB01_1223-010203_diem.json").write_text('{"ky_thuat": 6.5, "dat": false, "cau_yeu": [2]}')
+    return tmp_path
+
+
+def ghi_so(tmp: Path, **duyet: str | None) -> None:
+    trung = {"KB02": ["PA_hop_KB01_1223-010203"]}
+    so = [
+        {"video": f"PA_hop_{k}_1223-010203", "kich_ban": k, "duyet": v, "trung": trung.get(k, [])}
+        for k, v in duyet.items()
+    ]
+    (tmp / "drive/MyDrive/suongvideo/out/hop/plan_a/so_video.json").write_text(json.dumps(so), encoding="utf-8")
+
+
+def goi_tren_drive(tmp: Path) -> dict[str, dict]:
+    ra = {}
+    for f in sorted((tmp / "drive/MyDrive/suongvideo/xuong_dung").glob("*.zip")):
+        with zipfile.ZipFile(f) as zf:
+            ra[f.stem] = json.loads(zf.read("du_an.json"))
+    return ra
+
+
+def test_notebook_a_xuat_goi_ca_khi_a7_bao_loi(phien_a: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    o = o_notebook("plan_a_tach_lop.ipynb", phien_a)
+
+    def plan_a_gia(*_: str) -> None:
+        raise RuntimeError("Phần A7 chưa xong")
+
+    bien = {"SAN_PHAM": "hop", "TEN_SAN_PHAM": "Hộp sạc", "plan_a": plan_a_gia}
+    exec(nap(co_mot(o, 'chay(["bash"')), bien)
+    with pytest.raises(RuntimeError, match="A7 chưa xong"):  # lỗi của bước dựng vẫn hiện ra
+        exec(co_mot(o, 'plan_a("dung"'), bien)
+    d = goi_tren_drive(phien_a)
+    assert [x["ten"] for x in d.values()] == ["Hộp sạc · KB01 · 1223-010203", "Hộp sạc · KB02 · 1223-010203"]
+    kb1, kb2 = d.values()
+    assert kb1["diem"]["cau_yeu"] == [2] and kb1["trung"] == [] and kb2["trung"] == ["PA_hop_KB01_1223-010203"]
+    # chạy lại A7: gói đã có thì không xuất lần nữa
+    capsys.readouterr()
+    bien["plan_a"] = lambda *_: None
+    exec(co_mot(o, 'plan_a("dung"'), bien)
+    assert capsys.readouterr().out.count("đã có trên Drive") == 2
+
+
+def test_video_bo_o_a9_thi_cat_goi_di_duyet_lai_thi_tra_ve(phien_a: Path) -> None:
+    o = o_notebook("plan_a_tach_lop.ipynb", phien_a)
+    bien = {
+        "SAN_PHAM": "hop",
+        "TEN_SAN_PHAM": "Hộp sạc",
+        "DUYET": "",
+        "BO": "KB02",
+        "GHI_CHU": "",
+        "plan_a": lambda *_: None,
+    }
+    exec(nap(co_mot(o, 'chay(["bash"')), bien)
+    exec(co_mot(o, 'plan_a("dung"'), bien)
+    a9 = co_mot(o, 'plan_a("duyet"').split("Phần này không đăng gì lên TikTok")[1]
+    ghi_so(phien_a, KB01="dat", KB02="bo")
+    exec(a9, bien)
+    kho = phien_a / "drive/MyDrive/suongvideo/xuong_dung"
+    assert list(goi_tren_drive(phien_a)) == ["PA_hop_KB01_1223-010203"]
+    assert [p.name for p in (kho / "da_bo").iterdir()] == ["PA_hop_KB02_1223-010203.zip"]
+    exec(co_mot(o, 'plan_a("dung"'), bien)  # dựng tiếp cũng không xuất lại video đã bỏ
+    assert len(goi_tren_drive(phien_a)) == 1
+    ghi_so(phien_a, KB01="dat", KB02="dat")
+    exec(a9, bien)
+    assert len(goi_tren_drive(phien_a)) == 2
+
+
+def test_mot_video_loi_thi_van_xuat_video_con_lai(phien_a: Path) -> None:
+    (phien_a / "svf_work/hop/plan_a/runs/PA_hop_KB01_1223-010203/voice_master.wav").unlink()
+    drive = phien_a / "drive/MyDrive/suongvideo"
+    with pytest.raises(x.XuatLoi, match="KB01"):
+        x.xuat_tat_ca_plan_a(phien_a / "svf_work", drive, "hop", ten="Hộp sạc")
+    assert list(goi_tren_drive(phien_a)) == ["PA_hop_KB02_1223-010203"]
+
+
+def test_notebook_b_xuat_ngay_o_8_va_xuat_lai_khong_can_gpu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    o = o_notebook("plan_b_tach_lop.ipynb", tmp_path)
+    drive = tmp_path / "drive/MyDrive/suongvideo"
+    base = drive / "out/kich_ban_vy/thu_01"
+    base.mkdir(parents=True)
+    ff("-f", "lavfi", "-i", "testsrc2=s=600x600", "-frames:v", "1", str(base / "sp.jpg"))
+    (tmp_path / "phu_de.ass").write_text(ASS, encoding="utf-8")
+    canh = [
+        {"n": 1, "text": "Khoan mua", "scene": "", "action": "sp.jpg", "mode": "that", "anh": base / "sp.jpg",
+         "wav": tieng(base / "1.wav", 2.0), "dur": 2.0},
+        {"n": 2, "text": "Xem nhé", "scene": "waist up", "action": "nods", "mode": "clip", "anh": base / "sp.jpg",
+         "clip": hinh(base / "2.mp4", 2.0), "wav": tieng(base / "2.wav", 1.7), "dur": 1.7, "frames": 49},
+    ]  # fmt: skip
+    bien = {"CANH": canh, "KHOANG_LANG": 0.3, "DRIVE": drive, "TEN_VIDEO": "thu_01", "SAN_PHAM": "1571am",
+            "final": hinh(base / "thu_01_1223-010203.mp4", 4.3), "Path": Path}  # fmt: skip
+    exec(nap(co_mot(o, "Cài xong, chạy ô 3.")), bien)
+    o8 = co_mot(o, "xuong_dung.thu_xuat(xuat_goi)")
+    exec(o8[o8.index("def xuat_goi") : o8.index("import base64")], bien)
+    lan_dau = goi_tren_drive(tmp_path)["thu_01_1223-010203"]
+    assert "CHƯA XUẤT" not in capsys.readouterr().out
+
+    # phiên mới: chỉ còn Drive, chỉ chạy ô cuối
+    (tmp_path / "phu_de.ass").unlink()
+    (drive / "xuong_dung/thu_01_1223-010203.zip").unlink()
+    colab = types.ModuleType("google.colab")
+    colab.drive = types.SimpleNamespace(mount=lambda _: None)  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
+    monkeypatch.setitem(sys.modules, "google.colab", colab)
+    sys.modules.pop("xuat_tach_lop", None)
+    exec(o[-1], {})
+    assert not goi_tren_drive(tmp_path)  # chưa tick thì không làm gì
+    exec(o[-1].replace("XUAT_LAI = False", "XUAT_LAI = True"), {})
+    lan_sau = goi_tren_drive(tmp_path)["thu_01_1223-010203"]
+    assert lan_dau | {"tao_luc": 0} == lan_sau | {"tao_luc": 0}
+
+    tieng(base / "2.wav", 3.0)  # giọng bị đọc lại sau khi dựng
+    with pytest.raises(x.XuatLoi, match="cảnh 2"):
+        x.xuat_lai_plan_b(drive)
+
+
+def test_tao_notebook_chi_doi_cho_can_noi() -> None:
     import tao_notebook as t
 
-    goc = {"cells": [t._o("code", "plan_a('dung', 'A7')")], "metadata": {}}
-    moi = t.tao(goc, "A9", t.O_A, ["A7"])
-    assert moi["cells"][0]["source"] == goc["cells"][0]["source"] and len(goc["cells"]) == 1
-    compile("".join(moi["cells"][-1]["source"]), "o_xuat", "exec")
-    with pytest.raises(SystemExit):
-        t.tao(goc, "A9", t.O_A, ["KHONG_CO"])
+    for kh in t.KE_HOACH.values():
+        noi = [kh["nap_vao"], *(cu for cu, _ in kh["sua"])]
+        goc = {"cells": [t._o("code", "SAN_PHAM = 1"), *(t._o("code", f"a = 1\n{cu}\nb = 2") for cu in noi)]}
+        ban_dau = json.dumps(goc)
+        moi = t.tao(goc, kh)
+        assert json.dumps(goc) == ban_dau and moi["cells"][0]["source"] == goc["cells"][0]["source"]
+        assert len(moi["cells"]) == len(goc["cells"]) + 2
+        for c in moi["cells"]:
+            if c["cell_type"] == "code":
+                compile("".join(c["source"]), "o", "exec")
+        with pytest.raises(SystemExit, match="Notebook gốc đã đổi"):
+            t.tao({"cells": goc["cells"][:-1]}, kh)
+
+
+def test_notebook_trong_repo_duoc_tao_tu_ma_xuat_goi_hien_tai() -> None:
+    ma = (GOC / "loi_colab" / "xuat_tach_lop.py").read_text(encoding="utf-8")
+    for f in ("plan_a_tach_lop.ipynb", "plan_b_tach_lop.ipynb"):
+        nb = json.loads((GOC / "notebooks" / f).read_text(encoding="utf-8"))
+        assert any(ma in "".join(c["source"]) for c in nb["cells"]), f"{f} cũ, chạy lại loi_colab/tao_notebook.py"

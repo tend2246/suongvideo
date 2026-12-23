@@ -20,6 +20,7 @@ import subprocess
 import tempfile
 import unicodedata
 import zipfile
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -50,7 +51,7 @@ def do_dai(path: Path) -> float:
 def _ma_an_toan(text: str) -> str:
     text = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
     text = "".join(c for c in text if not unicodedata.combining(c))
-    return re.sub(r"[^A-Za-z0-9_-]+", "-", text).strip("-")[:80] or "video"
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", text).strip("-_")[:80] or "video"
 
 
 def cat_canh(nguon: Path, dich: Path, bat_dau: float, dai: float, can: float) -> None:
@@ -131,6 +132,17 @@ def _dong_goi(tam: Path, du_an: dict[str, Any], thu_muc_ra: Path) -> Path:
     return dich
 
 
+def thu_xuat(ham: Callable[..., Any], *a: Any, **k: Any) -> None:
+    """Gọi ngay sau bước dựng: xuất lỗi thì chỉ báo, không che lỗi của bước dựng và không dừng notebook."""
+    print("\nĐang xuất gói tách lớp cho Xưởng Dựng…")
+    try:
+        ham(*a, **k)
+    except Exception as exc:  # noqa: BLE001
+        print(f"CHƯA XUẤT ĐƯỢC GÓI: {exc}\nMuốn xuất lại: tick XUAT_LAI ở ô cuối cùng rồi chạy ô đó.")
+    else:
+        print("Gói nằm ở Drive: suongvideo/xuong_dung/. Mở Xưởng Dựng trên máy để nhận và sửa.")
+
+
 def _khung(ma: str, ten: str, plan: str, san_pham: str) -> dict[str, Any]:
     return {
         "dinh_dang": DINH_DANG, "ma": _ma_an_toan(ma), "ten": ten, "plan": plan, "san_pham": san_pham,
@@ -138,7 +150,7 @@ def _khung(ma: str, ten: str, plan: str, san_pham: str) -> dict[str, Any]:
         "khung": {"rong": RONG, "cao": CAO, "fps": FPS},
         "thoi_luong": 0.0, "can_nhan_ai": plan == "B", "chu_nhan_ai": None,
         "canh": [], "phu_de": [], "kieu_phu_de": dict(KIEU_PHU_DE), "nhac": None,
-        "ban_ghep": None, "qa": None, "diem": None,
+        "ban_ghep": None, "qa": None, "diem": None, "trung": [],
     }  # fmt: skip
 
 
@@ -146,8 +158,9 @@ def _khung(ma: str, ten: str, plan: str, san_pham: str) -> dict[str, Any]:
 
 
 def xuat_plan_a(
-    run_dir: Path, db: Path, thu_muc_ra: Path, *, ten: str = "", nhac: Path | None = None, diem: Path | None = None
-) -> Path:
+    run_dir: Path, db: Path, thu_muc_ra: Path, *, ten: str = "", nhac: Path | None = None, diem: Path | None = None,
+    trung: list[str] | None = None,
+) -> Path:  # fmt: skip
     """`run_dir` là thư mục của `run_pipeline_a`; `db` là footage.db (chỉ mở để đọc)."""
     run_dir = Path(run_dir)
     plan = _doc_json(run_dir / "edit_plan.json")
@@ -206,6 +219,7 @@ def xuat_plan_a(
             du_an["ban_ghep"] = "ban_ghep.mp4"
         du_an["qa"] = _doc_json(run_dir / "qa_report.json")
         du_an["diem"] = _doc_json(Path(diem)) if diem else None
+        du_an["trung"] = list(trung or [])
         return _dong_goi(tam, du_an, Path(thu_muc_ra))
 
 
@@ -218,22 +232,64 @@ def _tam(raw: str | None) -> list[float]:
     return [min(max(x + w / 2, 0.0), 1.0), min(max(y + h / 2, 0.0), 1.0)]
 
 
-def xuat_tat_ca_plan_a(work_root: Path, drive: Path, san_pham: str, *, ten: str = "") -> list[Path]:
-    """Mọi video Plan A đã dựng trong phiên Colab này, kể cả bản không đạt QA (để sửa tay thay vì bỏ)."""
+def _so_video(drive: Path, san_pham: str) -> dict[str, dict[str, Any]]:
+    """Sổ video của Plan A (`plan_a_log.py`): tên video → dòng sổ. Video không đạt QA không có trong sổ."""
+    so = _doc_json(Path(drive) / "out" / san_pham / "plan_a" / "so_video.json") or []
+    return {str(r["video"]): r for r in so}
+
+
+def xuat_tat_ca_plan_a(
+    work_root: Path, drive: Path, san_pham: str, *, ten: str = "", xuat_lai: bool = True
+) -> list[Path]:
+    """Mọi video Plan A đã dựng trong phiên Colab này, kể cả bản không đạt QA (để sửa tay thay vì bỏ).
+
+    Video đã bỏ ở A9 thì không xuất. `xuat_lai=False`: gói đã có trên Drive thì để nguyên."""
     work = Path(work_root) / san_pham
     ra = Path(drive) / "xuong_dung"
+    so = _so_video(drive, san_pham)
     xong: list[Path] = []
+    loi: list[str] = []
     runs = sorted(
         p.parent for p in (work / "plan_a" / "runs").glob("*/edit_plan.json") if (p.parent / "final.mp4").is_file()
     )
     if not runs:
-        raise XuatLoi(f"chưa có video nào trong {work / 'plan_a' / 'runs'}. Chạy phần dựng video (A7) trước.")
+        raise XuatLoi("phiên này chưa dựng được video nào. Xem dòng CHẶN hoặc Dừng ở phần A7.")
     for run in runs:
+        dong = so.get(run.name, {})
+        if dong.get("duyet") == "bo":
+            print(f"– {run.name}: đã bỏ ở A9, không xuất")
+            continue
+        goi = ra / f"{_ma_an_toan(run.name)}.zip"
+        if not xuat_lai and goi.is_file() and goi.stat().st_mtime >= (run / "final.mp4").stat().st_mtime:
+            print(f"– {goi.name}: đã có trên Drive")
+            continue
+        # PA_<sản phẩm>_<kịch bản>_<giờ>: các video dựng cùng một lượt có chung giờ, chỉ khác mã kịch bản
+        kich_ban_va_gio = run.name.removeprefix(f"PA_{san_pham}_").rsplit("_", 1)
         diem = Path(drive) / "out" / san_pham / "plan_a" / "videos" / f"{run.name}_diem.json"
-        goi = xuat_plan_a(run, work / "footage.db", ra, ten=f"{ten} · {run.name[-11:]}" if ten else "", diem=diem)
+        try:
+            goi = xuat_plan_a(run, work / "footage.db", ra, ten=" · ".join([ten, *kich_ban_va_gio]) if ten else "",
+                              diem=diem, trung=dong.get("trung"))  # fmt: skip
+        except (XuatLoi, OSError) as exc:  # một video lỗi thì vẫn xuất các video còn lại
+            loi.append(f"{run.name}: {exc}")
+            continue
         print(f"✔ {goi.name} ({goi.stat().st_size / 1e6:.1f} MB)")
         xong.append(goi)
+    if loi:
+        raise XuatLoi("; ".join(loi))
     return xong
+
+
+def dong_bo_duyet(drive: Path, san_pham: str) -> None:
+    """Sau A9: gói của video đã bỏ chuyển vào `xuong_dung/da_bo/` để Xưởng không nhận; duyệt lại thì đưa trở ra."""
+    ra = Path(drive) / "xuong_dung"
+    for video, dong in _so_video(drive, san_pham).items():
+        ten = f"{_ma_an_toan(video)}.zip"
+        ngoai, trong = ra / ten, ra / "da_bo" / ten
+        tu, den = (ngoai, trong) if dong.get("duyet") == "bo" else (trong, ngoai)
+        if tu.is_file():
+            den.parent.mkdir(parents=True, exist_ok=True)
+            tu.replace(den)
+            print(f"Gói {ten} → {den.parent.name}/")
 
 
 # ---------------------------------------------------------------- Plan B
@@ -280,3 +336,38 @@ def xuat_plan_b(
         goi = _dong_goi(tam, du_an, Path(thu_muc_ra))
     print(f"✔ {goi.name} ({goi.stat().st_size / 1e6:.1f} MB)")
     return goi
+
+
+def luu_canh_plan_b(
+    canh: list[dict[str, Any]], khoang_lang: float, ass: Path, ban_ghep: Path, drive: Path, *, ten: str, san_pham: str
+) -> Path:
+    """Ghi danh sách cảnh và phụ đề cạnh video trên Drive, để phiên sau xuất lại gói mà không cần GPU."""
+    ban_ghep, goc = Path(ban_ghep), Path(drive)
+    ds = []
+    for c in canh:
+        file = ("anh", "wav", *(["clip"] if c["mode"] == "clip" else []))
+        ds.append({k: c.get(k) for k in ("n", "text", "scene", "action", "mode", "dur")}
+                  | {k: Path(c[k]).relative_to(goc).as_posix() for k in file})  # fmt: skip
+    shutil.copyfile(ass, ban_ghep.with_name(f"{ban_ghep.stem}_phu_de.ass"))
+    dich = ban_ghep.with_name(f"{ban_ghep.stem}_canh.json")
+    data = {"ten": ten, "san_pham": san_pham, "khoang_lang": khoang_lang, "canh": ds}
+    dich.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    return dich
+
+
+def xuat_lai_plan_b(drive: Path, video: str = "") -> Path:
+    """Xuất lại từ những gì đã lưu trên Drive. `video` là tên file MP4, để trống thì lấy video mới nhất."""
+    goc = Path(drive)
+    ds = sorted((goc / "out" / "kich_ban_vy").glob("*/*_canh.json"), key=lambda p: p.stat().st_mtime)
+    if video:
+        ds = [p for p in ds if p.name == f"{video.strip().removesuffix('.mp4')}_canh.json"]
+    if not ds:
+        raise XuatLoi("chưa thấy danh sách cảnh trên Drive. Video dựng bằng notebook bản trước thì phải chạy lại ô 8.")
+    luu, stem = ds[-1], ds[-1].name.removesuffix("_canh.json")
+    d = _doc_json(luu)
+    canh = [c | {k: goc / c[k] for k in ("anh", "wav", "clip") if c.get(k)} for c in d["canh"]]
+    for c in canh:
+        if abs(do_dai(c["wav"]) - float(c["dur"])) > 0.05:
+            raise XuatLoi(f"giọng cảnh {c['n']} đã được đọc lại sau khi dựng {stem}, không còn khớp. Chạy lại ô 8.")
+    return xuat_plan_b(canh, float(d["khoang_lang"]), luu.with_name(f"{stem}_phu_de.ass"), luu.with_name(f"{stem}.mp4"),
+                       goc / "xuong_dung", ten=d["ten"], san_pham=d["san_pham"])  # fmt: skip

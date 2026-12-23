@@ -19,7 +19,9 @@ Mỗi lần dùng: bấm đúp `CHAY.bat`. Trình duyệt mở `http://localhost
 
 ## Làm một video
 
-1. **Trên Colab**: mở `notebooks/plan_a_tach_lop.ipynb` hoặc `notebooks/plan_b_tach_lop.ipynb`. Hai notebook này giống hệt bản cũ, chỉ thêm một ô cuối để xuất gói tách lớp vào Drive.
+1. **Trên Colab**: mở `notebooks/plan_a_tach_lop.ipynb` hoặc `notebooks/plan_b_tach_lop.ipynb`. Dựng xong là gói tách lớp tự vào Drive, không phải chạy thêm ô nào:
+   - **Plan A**: ô A7 xuất gói cho mọi video vừa dựng, kể cả video không đạt kiểm lỗi, để bạn sửa tay. Video bạn bỏ ở A9 thì gói được cất vào `xuong_dung/da_bo/`, Xưởng không tự nhận.
+   - **Plan B**: ô 8 xuất gói. Muốn xuất lại ở phiên khác thì chỉ cần chạy ô cuối cùng (tick `XUAT_LAI`), không cần GPU.
 2. **Đưa gói về máy**, một trong hai cách:
    - Có [Google Drive cho máy tính](https://www.google.com/drive/download/): Xưởng tự thấy gói mới trong `suongvideo/xuong_dung`. Nếu thư mục `suongvideo` là thư mục được chia sẻ, vào Drive trên web, chuột phải vào nó, chọn **Sắp xếp → Thêm lối tắt**, đặt vào Drive của tôi. Xưởng không tự thấy thì bấm **Thư mục nhận từ Colab** ở góc dưới bên trái để chỉ đường.
    - Không có: tải file ZIP từ Drive rồi kéo thả vào cửa sổ Xưởng.
@@ -69,7 +71,7 @@ Mọi thứ ở thư mục `kho/`, mỗi dự án một thư mục con: `goc/` (
 | Đường dẫn | Việc |
 |---|---|
 | `loi_colab/xuat_tach_lop.py` | Đọc kết quả Plan A/B, ghi gói `xuong-dung/1`. Chỉ đọc, không đụng quy trình cũ |
-| `loi_colab/tao_notebook.py` | Tạo lại hai notebook khi notebook gốc thay đổi: `python loi_colab/tao_notebook.py --nguon <thư mục repo suongvideo>` |
+| `loi_colab/tao_notebook.py` | Tạo lại hai notebook khi notebook gốc hoặc `xuat_tach_lop.py` thay đổi: `python loi_colab/tao_notebook.py --nguon <thư mục repo suongvideo>` |
 | `xuong/` | Máy chủ FastAPI, kho dự án, đổi gói sang dự án OpenReel, API TikTok, giao diện |
 | `editor/va.py` | Tải OpenReel đúng commit đã thử, vá, build vào `editor_dist/` |
 | `editor/xuong/` | Cầu nối: mở, tự lưu, nhận bản xuất |
