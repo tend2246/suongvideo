@@ -59,7 +59,7 @@ def doan_den(path: Path) -> list[tuple[float, float]]:
     return [(float(a), float(b)) for a, b in re.findall(r"black_start:([\d.]+) .*?black_duration:([\d.]+)", ra)]
 
 
-def kiem_ban_xuat(path: Path, can_nhan_ai: bool) -> list[str]:
+def kiem_ban_xuat(path: Path) -> list[str]:
     """Những điều nên xem lại trước khi đăng. Chỉ nhắc, không chặn."""
     t = thong_tin(path)
     nhac: list[str] = []
@@ -75,6 +75,4 @@ def kiem_ban_xuat(path: Path, can_nhan_ai: bool) -> list[str]:
         nhac.append(f"Dài {t['dai']:.0f} giây, ngoài khoảng 15–60 giây của quy trình.")
     for bat_dau, dai in doan_den(path):
         nhac.append(f"Màn hình đen {dai:.1f} giây từ giây {bat_dau:.1f}: kiểm tra khoảng trống hoặc nhạc dài hơn hình.")
-    if can_nhan_ai:
-        nhac.append("Video có nhân vật AI: phải bật nhãn nội dung AI khi đăng.")
     return nhac

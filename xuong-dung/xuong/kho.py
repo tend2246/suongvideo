@@ -92,7 +92,9 @@ class Kho:
         return json.loads((self.thu_muc(ma) / "trang_thai.json").read_text(encoding="utf-8"))
 
     def du_an(self, ma: str) -> dict[str, Any]:
-        return json.loads((self.thu_muc(ma) / "goc" / "du_an.json").read_text(encoding="utf-8"))
+        d = json.loads((self.thu_muc(ma) / "goc" / "du_an.json").read_text(encoding="utf-8"))
+        # Plan A ghi là không cần nhãn, nhưng giọng đọc là giọng AI: chủ kênh chọn luôn bật nhãn (23/12/2026)
+        return d | {"can_nhan_ai": bool(d.get("can_nhan_ai")) or d["plan"] == "A"}
 
     def chi_tiet(self, ma: str) -> dict[str, Any]:
         return self.du_an(ma) | {"trang_thai": self.trang_thai(ma)}
@@ -295,7 +297,7 @@ class Kho:
             shutil.move(str(tam), thu_muc / "xuat" / ten)
             ban = {"so": so, "file": ten, "luc": bay_gio(), "dai": round(t["dai"], 2), "co": t["co"],
                    "khung": [t["rong"], t["cao"]],
-                   "nhac_nho": kiem_ban_xuat(thu_muc / "xuat" / ten, bool(self.du_an(ma)["can_nhan_ai"]))}  # fmt: skip
+                   "nhac_nho": kiem_ban_xuat(thu_muc / "xuat" / ten)}  # fmt: skip
             return self.cap_nhat(ma, ban_xuat=[*tt["ban_xuat"], ban], buoc="san_sang")
 
     def video_dang(self, ma: str, so: int | None) -> Path:

@@ -245,7 +245,8 @@ function chiTiet() {
   const phim = h("div", { class: "phim" }, da.canh.map((c) => h("button", { style: `flex-grow:${c.dai}`, title: c.loi || `Cảnh ${c.so}`, "aria-label": `Tới cảnh ${c.so}`, onclick: () => { v.currentTime = c.bat_dau + 0.05; v.play(); } },
     h("img", { src: `${api}/tep/anh/${String(c.so).padStart(2, "0")}.jpg`, alt: "" }), h("span", {}, c.so))));
   v.addEventListener("timeupdate", () => da?.canh.forEach((c, i) => phim.children[i]?.setAttribute("aria-current", v.currentTime >= c.bat_dau && v.currentTime < c.bat_dau + c.dai)));
-  const nhac = [...(xem?.b?.nhac_nho ?? (da.can_nhan_ai ? ["Video có nhân vật AI: phải bật nhãn nội dung AI khi đăng."] : [])),
+  const nhac = [...(da.can_nhan_ai ? [`${da.plan === "A" ? "Giọng đọc là giọng AI" : "Video có nhân vật AI"}: phải bật nhãn nội dung AI khi đăng.`] : []),
+    ...(xem?.b?.nhac_nho ?? []),
     ...(da.trung?.length ? [`Lời và cảnh gần giống ${da.trung.map((ma) => `“${ds.du_an.find((x) => x.ma === ma)?.ten ?? ma}”`).join(", ")}. Không nên đăng cả hai trên một kênh.`] : []),
     ...(xem?.b ? [] : [...(da.qa?.failures ?? []), ...(da.qa?.warnings ?? [])])];
   const moTa = h("textarea", { rows: 4, maxlength: 2200, onchange: thu(async () => { da.trang_thai = await goi(api, "PATCH", { mo_ta_dang: moTa.value }); }) }, t.mo_ta_dang);

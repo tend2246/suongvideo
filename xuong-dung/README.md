@@ -38,7 +38,7 @@ Mỗi lần dùng: bấm đúp `CHAY.bat`. Trình duyệt mở `http://localhost
 
 | Lớp | Nội dung |
 |---|---|
-| Nhãn AI | Chữ "Nhân vật do AI tạo" (chỉ video có nhân vật AI) |
+| Nhãn AI | Chữ "Nhân vật do AI tạo" trên hình (chỉ Plan B) |
 | Phụ đề | Mỗi dòng một khối, sửa chữ được, có từ nhấn màu vàng |
 | Cảnh | Hình từng cảnh, chưa in phụ đề. Plan A có dư tối đa 1 giây mỗi đầu, clip của Plan B dư khoảng 0,5 giây ở cuối để kéo dài |
 | Giọng đọc | Giọng riêng của từng cảnh |
@@ -66,6 +66,8 @@ Bạn phải tự làm phần này vì cần tài khoản của bạn.
 | **Đăng thẳng** | Lên thẳng trang cá nhân | Ứng dụng chưa qua duyệt của TikTok chỉ đăng được ở chế độ "Chỉ mình tôi" |
 
 TikTok không duyệt công cụ chỉ dùng cho tài khoản của chính mình hay nhóm mình, nên đừng trông vào việc đăng công khai thẳng từ máy. API cũng không có chỗ gắn giỏ hàng. Vì hai lý do đó, **gửi vào nháp** là cách nên dùng. Chi tiết và nguồn: [docs/NGHIEN_CUU.md](docs/NGHIEN_CUU.md).
+
+**Nhãn nội dung AI**: bật cho mọi video của cả hai Plan (Plan B có nhân vật AI, Plan A có giọng đọc AI). Đăng thẳng thì Xưởng tự bật và không cho tắt. Gửi vào nháp thì bạn phải tự bật trong app TikTok, vì API không gửi kèm được nhãn; Xưởng nhắc ở trang dự án và trước khi gửi.
 
 ## Dữ liệu nằm ở đâu
 

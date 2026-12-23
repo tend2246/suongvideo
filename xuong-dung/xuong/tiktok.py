@@ -176,7 +176,7 @@ class TikTok:
             "disable_stitch": nguoi.get("stitch_disabled", False) or not bai.get("cho_stitch"),
             "brand_organic_toggle": bool(bai.get("thuong_hieu_minh")),
             "brand_content_toggle": bool(bai.get("hop_tac_tra_phi")),
-            "is_aigc": can_nhan_ai or bool(bai.get("nhan_ai")),  # video có nhân vật AI thì không tắt được
+            "is_aigc": can_nhan_ai or bool(bai.get("nhan_ai")),  # video có nhân vật hoặc giọng AI thì không tắt được
         }})  # fmt: skip
 
     def _gui(self, video: Path, duong: str, body: dict[str, Any]) -> str:

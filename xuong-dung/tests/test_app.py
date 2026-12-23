@@ -117,7 +117,7 @@ def test_ban_xuat_moi_nhat_la_ban_se_dang(kho: Kho, lop: Path, tmp_path: Path) -
         t = kho.nhan_ban_xuat(ma, f)
     assert t["buoc"] == "san_sang" and kho.video_dang(ma, None).name == "ban_02.mp4"
     assert kho.video_dang(ma, 1).name == "ban_01.mp4" and kho.video_dang(ma, 0).name == "ban_ghep.mp4"
-    assert any("AI" in x for x in t["ban_xuat"][-1]["nhac_nho"])
+    assert any("ngoài khoảng" in x for x in t["ban_xuat"][-1]["nhac_nho"])
 
 
 def test_ban_xuat_co_duoi_den_thi_nhac(tmp_path: Path) -> None:
@@ -125,7 +125,7 @@ def test_ban_xuat_co_duoi_den_thi_nhac(tmp_path: Path) -> None:
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=720x1280:r=30:d=1", "-f", "lavfi", "-i",
                     "color=black:s=720x1280:r=30:d=1", "-filter_complex", "[0][1]concat", str(f)], check=True)  # fmt: skip
     assert [(round(a), round(b)) for a, b in media.doan_den(f)] == [(1, 1)]
-    assert any("Màn hình đen" in x for x in media.kiem_ban_xuat(f, False))
+    assert any("Màn hình đen" in x for x in media.kiem_ban_xuat(f))
 
 
 # ---------------------------------------------------------------- gói OpenReel
@@ -295,6 +295,19 @@ def test_luong_nhan_sua_xuat_gui_nhap(web: TestClient, tk: tuple[TikTok, TikTokG
     assert r["dang"][0]["publish_id"] == "p1" and tk[1].video == video and r["mo_ta_dang"] == "Mô tả"
     assert web.post(f"/api/du-an/{ma}/dang/kiem").json()["buoc"] == "da_dang"
     assert not list(Path(may_chu.KHO.goc).glob(".tai-*"))
+
+
+@pytest.mark.parametrize(("plan", "can"), [("A", True), ("B", True), ("MP4", False)])
+def test_plan_a_luon_bat_nhan_ai(
+    web: TestClient, tk: tuple[TikTok, TikTokGia], lop: Path, plan: str, can: bool
+) -> None:
+    g = goi(lop, "a1", {"plan": plan, "can_nhan_ai": plan == "B", "chu_nhan_ai": None})  # Plan A ghi là không cần
+    web.post("/api/du-an", files={"tep": ("a.zip", g)})
+    assert web.get("/api/du-an/a1").json()["can_nhan_ai"] is can
+    bai = {"duong": "thang", "ban_xuat": 0, "mo_ta": "x", "che_do_xem": "SELF_ONLY", "nhan_ai": False}
+    assert web.post("/api/du-an/a1/dang", json=bai).status_code == 200
+    r = next(r for r in tk[1].nhan if r.url.path == "/v2/post/publish/video/init/")
+    assert than(r)["post_info"]["is_aigc"] is can
 
 
 def test_mo_ta_va_ket_qua_duyet(web: TestClient, lop: Path) -> None:
