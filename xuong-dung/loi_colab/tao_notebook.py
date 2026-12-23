@@ -1,6 +1,9 @@
 """Tạo notebook mới = notebook cũ của repo suongvideo + xuất gói tách lớp ngay khi dựng xong. Không sửa notebook cũ.
 
-    python loi_colab/tao_notebook.py --nguon C:/suongvideo/suongvideo
+    python loi_colab/tao_notebook.py --nguon C:/suongvideo/suongvideo --nguon-blueprint C:/suongvideo/plan-a-blueprint
+
+`--nguon` là bản đang ở nhánh `fix/plan-a`; `--nguon-blueprint` là bản ở nhánh `plan-a-blueprint` (Plan A viết kịch bản
+theo đặc tả). Bỏ một trong hai thì notebook tương ứng để nguyên.
 
 Khi notebook gốc thay đổi thì chạy lại lệnh này để lấy bản mới nhất. Chỗ cần nối không còn như cũ thì lệnh dừng và báo.
 """
@@ -17,7 +20,6 @@ GOC = Path(__file__).resolve().parent
 RA = GOC.parent / "notebooks"
 
 _A = 'Path("/content/svf_work"), Path("/content/drive/MyDrive/suongvideo"), SAN_PHAM, ten=TEN_SAN_PHAM, the=HASHTAG'
-_DUYET = 'plan_a("duyet", "A9", "--approve", DUYET, "--reject", BO, "--note", GHI_CHU)'
 _DRIVE = 'Path("/content/drive/MyDrive/suongvideo")'
 _KB_MOI = 'KICH_BAN_MOI = False  #@param {type:"boolean"}'
 _LANG = "KHOANG_LANG = 0.3   # giây lặng giữa các cảnh"
@@ -28,7 +30,7 @@ _XEM_B = "\nimport base64\nfrom IPython.display import HTML, display\n"
 
 O_CUOI_A = f"""
 XUAT_LAI = False  #@param {{type:"boolean"}}
-#@markdown ↑ A7 đã tự xuất gói. Chỉ tick khi A7 báo **CHƯA XUẤT ĐƯỢC GÓI**, trong cùng phiên Colab
+#@markdown ↑ @DUNG@ đã tự xuất gói. Chỉ tick khi @DUNG@ báo **CHƯA XUẤT ĐƯỢC GÓI**, trong cùng phiên Colab
 if XUAT_LAI:
     xuong_dung.xuat_tat_ca_plan_a({_A})
 """
@@ -43,32 +45,45 @@ if XUAT_LAI:
     drive.mount("/content/drive")
     xuong_dung.xuat_lai_plan_b(Path("/content/drive/MyDrive/suongvideo"), VIDEO)
 """
-KE_HOACH = {
-    "colab_plan_a.ipynb": {
-        "ra": "plan_a_tach_lop.ipynb",
+
+def _plan_a(ra: str, nhanh: str, dung: str, duyet: str) -> dict:
+    """`dung`, `duyet`: tên phần dựng video và phần duyệt trong notebook gốc."""
+    lenh_duyet = f'plan_a("duyet", "{duyet}", "--approve", DUYET, "--reject", BO, "--note", GHI_CHU)'
+    return {
+        "goc": "colab_plan_a.ipynb",
+        "nhanh": nhanh,
+        "ra": ra,
+        "doi_ten_phan": {"phần A7": f"phần {dung}", "ở A9": f"ở {duyet}"},
         "nap_vao": 'chay(["bash", "scripts/setup_colab.sh"], "A2")',
         "sua": [
             (_KB_MOI,
              ('HASHTAG = ""  #@param {type:"string"}\n'
              "#@markdown ↑ Hashtag cho mô tả đăng, ví dụ `#tainghe #hopsac`. Để trống thì lấy tên sản phẩm\n" + _KB_MOI)),
-            ('plan_a("dung", "A7")',
-             (f'xuong_dung.nhan_duyet({_DRIVE}, SAN_PHAM, plan_a, "A7")  # video đã bỏ thì không tính là trùng\n'
-             'try:\n    plan_a("dung", "A7")\n'
+            (f'plan_a("dung", "{dung}")',
+             (f'xuong_dung.nhan_duyet({_DRIVE}, SAN_PHAM, plan_a, "{dung}")  # video đã bỏ thì không tính là trùng\n'
+             f'try:\n    plan_a("dung", "{dung}")\n'
              "finally:  # video không đạt QA cũng xuất, để còn sửa tay trong Xưởng Dựng\n"
              f"    xuong_dung.thu_xuat(xuong_dung.xuat_tat_ca_plan_a, {_A}, xuat_lai=False)")),
-            (_DUYET,
+            (lenh_duyet,
              ('TU_XUONG = ""  #@param {type:"string"}\n'
              "#@markdown ↑ **Nên duyệt trong Xưởng Dựng**, sau khi đã sửa: ở đó bấm **Chép kết quả duyệt** rồi dán vào đây. "
              "Máy có Google Drive cho máy tính thì để trống, ô này tự đọc. Video duyệt ở cả hai nơi thì theo Xưởng\n"
-             f"try:\n    {_DUYET}\n"
-             f'    xuong_dung.nhan_duyet({_DRIVE}, SAN_PHAM, plan_a, "A9", TU_XUONG)\n'
+             f"try:\n    {lenh_duyet}\n"
+             f'    xuong_dung.nhan_duyet({_DRIVE}, SAN_PHAM, plan_a, "{duyet}", TU_XUONG)\n'
              "finally:  # gói của video đã bỏ thì cất đi, Xưởng Dựng không nhận\n"
              f"    xuong_dung.dong_bo_duyet({_DRIVE}, SAN_PHAM)")),
         ],
-        "o_cuoi": O_CUOI_A,
+        "o_cuoi": O_CUOI_A.replace("@DUNG@", dung),
         "nap_o_cuoi": False,
-    },
-    "colab_kich_ban_vy.ipynb": {
+    }  # fmt: skip
+
+
+KE_HOACH = [
+    _plan_a("plan_a_tach_lop.ipynb", "fix/plan-a", "A7", "A9"),
+    _plan_a("plan_a_theo_dac_ta.ipynb", "plan-a-blueprint", "A8", "A10"),
+    {
+        "goc": "colab_kich_ban_vy.ipynb",
+        "nhanh": "fix/plan-a",
         "ra": "plan_b_tach_lop.ipynb",
         "nap_vao": 'print("Cài xong, chạy ô 3.")',
         "sua": [
@@ -93,7 +108,7 @@ KE_HOACH = {
         "o_cuoi": O_CUOI_B,
         "nap_o_cuoi": True,
     },
-}  # fmt: skip
+]  # fmt: skip
 
 
 def _o(loai: str, text: str) -> dict:
@@ -104,9 +119,17 @@ def _o(loai: str, text: str) -> dict:
     return cell
 
 
-def nap() -> str:
+def thu_vien_cua(kh: dict) -> str:
+    """Phần xuất gói, với tên phần trong câu báo đúng theo notebook."""
+    text = (GOC / "xuat_tach_lop.py").read_text(encoding="utf-8")
+    for cu, moi in kh.get("doi_ten_phan", {}).items():
+        text = text.replace(cu, moi)
+    return text
+
+
+def nap(kh: dict) -> str:
     """Đoạn ghi phần xuất gói thành module trên máy Colab, để không lẫn tên với code của notebook."""
-    thu_vien = (GOC / "xuat_tach_lop.py").read_text(encoding="utf-8")
+    thu_vien = thu_vien_cua(kh)
     if "'''" in thu_vien:
         raise SystemExit("xuat_tach_lop.py không được có ba dấu nháy đơn liền nhau.")
     return (
@@ -121,24 +144,28 @@ def tao(goc: dict, kh: dict) -> dict:
     o_code = [c for c in nb["cells"] if c["cell_type"] == "code"]
     for c in o_code:
         c["outputs"], c["execution_count"] = [], None
-    for cu, moi in [(kh["nap_vao"], f"{nap()}{kh.get('sau_nap', '')}\n{kh['nap_vao']}"), *kh["sua"]]:
+    for cu, moi in [(kh["nap_vao"], f"{nap(kh)}{kh.get('sau_nap', '')}\n{kh['nap_vao']}"), *kh["sua"]]:
         co = [c for c in o_code if cu in "".join(c["source"])]
         if len(co) != 1 or "".join(co[0]["source"]).count(cu) != 1:
             raise SystemExit(f"Notebook gốc đã đổi, không còn đúng một chỗ có: {cu.strip()!r}. Cần sửa lại chỗ nối.")
         co[0]["source"] = "".join(co[0]["source"]).replace(cu, moi).splitlines(keepends=True)
     nb["cells"].append(_o("markdown", "## Xuất lại gói cho Xưởng Dựng\nBình thường không cần chạy ô này."))
-    o_cuoi = (nap() if kh["nap_o_cuoi"] else "") + kh["o_cuoi"]
+    o_cuoi = (nap(kh) if kh["nap_o_cuoi"] else "") + kh["o_cuoi"]
     nb["cells"].append(_o("code", f'#@title Xuất lại gói cho Xưởng Dựng {{ display-mode: "form" }}\n{o_cuoi.lstrip()}'))
     return nb
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--nguon", type=Path, required=True, help="thư mục repo suongvideo (chỉ đọc)")
+    p.add_argument("--nguon", type=Path, help="thư mục repo suongvideo ở nhánh fix/plan-a (chỉ đọc)")
+    p.add_argument("--nguon-blueprint", type=Path, help="thư mục repo ở nhánh plan-a-blueprint (chỉ đọc)")
     a = p.parse_args()
     RA.mkdir(exist_ok=True)
-    for ten, kh in KE_HOACH.items():
-        goc = json.loads((a.nguon / "notebooks" / ten).read_text(encoding="utf-8"))
+    nguon = {"fix/plan-a": a.nguon, "plan-a-blueprint": a.nguon_blueprint}
+    for kh in KE_HOACH:
+        if nguon[kh["nhanh"]] is None:
+            continue
+        goc = json.loads((nguon[kh["nhanh"]] / "notebooks" / kh["goc"]).read_text(encoding="utf-8"))
         text = json.dumps(tao(goc, kh), ensure_ascii=False, indent=1)
         (RA / kh["ra"]).write_text(text + "\n", encoding="utf-8", newline="\n")
         print("đã tạo", RA / kh["ra"])

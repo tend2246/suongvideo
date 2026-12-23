@@ -15,9 +15,10 @@ KHÔNG sửa file Plan A, Plan B của `suongvideo`: chỉ đọc rồi tạo b�
 - Gửi nháp TikTok với máy chủ giả lập; đăng thẳng mới có test tự động
 
 ## Chưa kiểm chứng
-- Hai notebook mới trên Colab thật
+- `plan_a_tach_lop.ipynb` đã dựng và xuất gói trên Colab thật trưa 23/12/2026; gói đó chưa mở thử trong Xưởng
+- `plan_a_theo_dac_ta.ipynb` và `plan_b_tach_lop.ipynb` chưa chạy trên Colab
 - TikTok thật (cần khóa ứng dụng và tài khoản của chủ kênh)
 - Google Drive cho máy tính tự nhận gói (máy này chưa cài)
 
 ## Khi quy trình cũ thay đổi
-Chạy lại `loi_colab/tao_notebook.py --nguon <repo suongvideo>`. Hai notebook hiện tại tạo từ commit `ef88282` của nhánh `fix/plan-a`.
+Chạy lại `loi_colab/tao_notebook.py --nguon <repo suongvideo>`. `plan_a_tach_lop` và `plan_b_tach_lop` tạo từ commit `ef88282` của nhánh `fix/plan-a`. `plan_a_theo_dac_ta` tạo từ nhánh `plan-a-blueprint` (thêm `--nguon-blueprint`).

@@ -99,7 +99,7 @@ code{background:var(--lui);padding:2px 6px;border-radius:5px;overflow-wrap:anywh
   <ul id="ds" aria-label="Danh sách dự án"></ul>
   <div class="day">
     <button class="chu" id="nut-tm">Thư mục nhận từ Colab</button>
-    <button class="chu" id="nut-duyet" title="Dán vào ô TU_XUONG ở phần A9 của Plan A">Chép kết quả duyệt</button>
+    <button class="chu" id="nut-duyet" title="Dán vào ô TU_XUONG ở phần Duyệt video của Plan A">Chép kết quả duyệt</button>
     <button class="chu" id="nut-tk">Kết nối TikTok</button>
   </div>
 </aside>
@@ -293,7 +293,7 @@ $("nut-duyet").onclick = thu(async () => {
   const r = await goi("/api/duyet");
   if (!r.chu) return bao("Chưa có video Plan A nào được duyệt hay bỏ. Đưa dự án sang bước Sẵn sàng đăng là duyệt.");
   await navigator.clipboard.writeText(r.chu);
-  bao(r.tu_gui ? "Đã chép. Plan A cũng tự đọc được từ Google Drive." : "Đã chép. Dán vào ô TU_XUONG ở phần A9 của Plan A.");
+  bao(r.tu_gui ? "Đã chép. Plan A cũng tự đọc được từ Google Drive." : "Đã chép. Dán vào ô TU_XUONG ở phần Duyệt video của Plan A.");
 });
 $("nut-tm").onclick = () => { $("tm").value = (ds.thu_muc_nhan ?? []).join("\n"); $("tm-loi").textContent = Object.entries(ds.loi_nhan ?? {}).map(([k, v]) => `${k}: ${v}`).join("\n"); $("hop-tm").showModal(); };
 $("tm-luu").onclick = async () => {

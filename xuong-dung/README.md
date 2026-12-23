@@ -19,8 +19,10 @@ Mỗi lần dùng: bấm đúp `CHAY.bat`. Trình duyệt mở `http://localhost
 
 ## Làm một video
 
-1. **Trên Colab**: mở `notebooks/plan_a_tach_lop.ipynb` hoặc `notebooks/plan_b_tach_lop.ipynb`. Dựng xong là gói tách lớp tự vào Drive, không phải chạy thêm ô nào:
-   - **Plan A**: ô A7 xuất gói cho mọi video vừa dựng, kể cả video không đạt kiểm lỗi, để bạn sửa tay. Video đã bỏ thì gói được cất vào `xuong_dung/da_bo/`, Xưởng không tự nhận.
+1. **Trên Colab**: mở một trong ba notebook trong thư mục `notebooks`. Dựng xong là gói tách lớp tự vào Drive, không phải chạy thêm ô nào:
+   - **Plan A theo đặc tả** (`plan_a_theo_dac_ta.ipynb`): viết kịch bản theo dàn ý rút từ video bán tốt. Lần đầu dừng ở A4 để bạn đọc và duyệt dàn ý. Dựng ở A8, duyệt video ở A10.
+   - **Plan A bản trước** (`plan_a_tach_lop.ipynb`): viết theo bảng gen trội. Dựng ở A7, duyệt ở A9.
+   - **Cả hai bản Plan A**: phần dựng video xuất gói cho mọi video vừa dựng, kể cả video không đạt kiểm lỗi, để bạn sửa tay. Video đã bỏ thì gói được cất vào `xuong_dung/da_bo/`, Xưởng không tự nhận.
    - **Plan B**: ô 8 xuất gói. Muốn xuất lại ở phiên khác thì chỉ cần chạy ô cuối cùng (tick `XUAT_LAI`), không cần GPU. Mỗi clip Vy làm dư 0,5 giây ở cuối để kéo dài được; đổi ở `DU_CLIP` (ô 1), để 0 thì ô 7 chạy nhanh hơn một chút.
    - Hashtag điền ở `HASHTAG` (A1 hoặc ô 1). Mô tả đăng tự soạn từ câu mở đầu và câu mời cuối của video, sửa lại được trong Xưởng.
 2. **Đưa gói về máy**, một trong hai cách:
@@ -29,10 +31,10 @@ Mỗi lần dùng: bấm đúp `CHAY.bat`. Trình duyệt mở `http://localhost
 3. **Sửa**: chọn dự án, bấm **Mở trình chỉnh sửa**. Mọi thay đổi tự lưu sau 8 giây. **Bản gốc** mở lại đúng bản từ Colab.
 4. **Xuất**: bấm **Xuất** ở góc trên bên phải, rồi **Xuất video** (đừng bấm **Xuất nhanh**: nút đó xuất theo cỡ của cảnh gốc, có thể thấp hơn 1080×1920). Video tự về Xưởng, không vào thư mục Tải xuống. Mỗi lần xuất là một bản riêng, bản cũ vẫn còn.
 5. **Đăng**: bấm **Về Xưởng để đăng**, đọc các mục cần xem lại, rồi **Đăng TikTok…**
-6. **Duyệt (Plan A)**: duyệt ngay trong Xưởng, sau khi đã sửa, thay cho ô A9.
+6. **Duyệt (Plan A)**: duyệt ngay trong Xưởng, sau khi đã sửa, thay cho phần Duyệt video trong notebook.
    - Dự án ở bước **Sẵn sàng đăng** hoặc **Đã đăng** là đã duyệt. Xuất video xong thì dự án tự sang bước **Sẵn sàng đăng**.
    - **Bỏ dự án** là bỏ video, trừ khi video đã đăng.
-   - Máy có Google Drive cho máy tính thì Plan A tự đọc kết quả ở A7 và A9. Không có thì bấm **Chép kết quả duyệt** ở góc dưới bên trái, rồi dán vào ô `TU_XUONG` ở A9.
+   - Máy có Google Drive cho máy tính thì Plan A tự đọc kết quả ở phần dựng và phần duyệt. Không có thì bấm **Chép kết quả duyệt** ở góc dưới bên trái, rồi dán vào ô `TU_XUONG` ở phần duyệt (A9, hoặc A10 ở bản theo đặc tả).
 
 ### Các lớp trong trình sửa
 
@@ -78,7 +80,7 @@ Mọi thứ ở thư mục `kho/`, mỗi dự án một thư mục con: `goc/` (
 | Đường dẫn | Việc |
 |---|---|
 | `loi_colab/xuat_tach_lop.py` | Đọc kết quả Plan A/B, ghi gói `xuong-dung/1`. Chỉ đọc, không đụng quy trình cũ |
-| `loi_colab/tao_notebook.py` | Tạo lại hai notebook khi notebook gốc hoặc `xuat_tach_lop.py` thay đổi: `python loi_colab/tao_notebook.py --nguon <thư mục repo suongvideo>` |
+| `loi_colab/tao_notebook.py` | Tạo lại các notebook khi notebook gốc hoặc `xuat_tach_lop.py` thay đổi: `python loi_colab/tao_notebook.py --nguon <repo suongvideo ở nhánh fix/plan-a> --nguon-blueprint <repo ở nhánh plan-a-blueprint>` |
 | `xuong/` | Máy chủ FastAPI, kho dự án, đổi gói sang dự án OpenReel, API TikTok, giao diện |
 | `editor/va.py` | Tải OpenReel đúng commit đã thử, vá, build vào `editor_dist/` |
 | `editor/xuong/` | Cầu nối: mở, tự lưu, nhận bản xuất |

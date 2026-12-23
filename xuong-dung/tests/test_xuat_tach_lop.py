@@ -181,8 +181,12 @@ def goi_tren_drive(tmp: Path) -> dict[str, dict]:
     return ra
 
 
-def test_notebook_a_xuat_goi_ca_khi_a7_bao_loi(phien_a: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    o = o_notebook("plan_a_tach_lop.ipynb", phien_a)
+CA_HAI_PLAN_A = pytest.mark.parametrize("ban", ["plan_a_tach_lop.ipynb", "plan_a_theo_dac_ta.ipynb"])
+
+
+@CA_HAI_PLAN_A
+def test_notebook_a_xuat_goi_ca_khi_a7_bao_loi(ban: str, phien_a: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    o = o_notebook(ban, phien_a)
 
     def plan_a_gia(*_: str) -> None:
         raise RuntimeError("Phần A7 chưa xong")
@@ -202,8 +206,9 @@ def test_notebook_a_xuat_goi_ca_khi_a7_bao_loi(phien_a: Path, capsys: pytest.Cap
     assert capsys.readouterr().out.count("đã có trên Drive") == 2
 
 
-def test_video_bo_o_a9_thi_cat_goi_di_duyet_lai_thi_tra_ve(phien_a: Path) -> None:
-    o = o_notebook("plan_a_tach_lop.ipynb", phien_a)
+@CA_HAI_PLAN_A
+def test_video_bo_o_a9_thi_cat_goi_di_duyet_lai_thi_tra_ve(ban: str, phien_a: Path) -> None:
+    o = o_notebook(ban, phien_a)
     bien = {
         "SAN_PHAM": "hop",
         "TEN_SAN_PHAM": "Hộp sạc",
@@ -215,7 +220,7 @@ def test_video_bo_o_a9_thi_cat_goi_di_duyet_lai_thi_tra_ve(phien_a: Path) -> Non
     }
     exec(nap(co_mot(o, 'chay(["bash"')), bien)
     exec(co_mot(o, 'plan_a("dung"'), bien)
-    a9 = co_mot(o, '"--approve", DUYET').split("Phần này không đăng gì lên TikTok")[1]
+    a9 = co_mot(o, '"--approve", DUYET,').split("Phần này không đăng gì lên TikTok")[1]
     ghi_so(phien_a, KB01="dat", KB02="bo")
     exec(a9, bien)
     kho = phien_a / "drive/MyDrive/suongvideo/xuong_dung"
@@ -236,8 +241,9 @@ def test_mot_video_loi_thi_van_xuat_video_con_lai(phien_a: Path) -> None:
     assert list(goi_tren_drive(phien_a)) == ["PA_hop_KB02_1223-010203"]
 
 
-def test_duyet_trong_xuong_ve_toi_so_video_cua_plan_a(phien_a: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    o = o_notebook("plan_a_tach_lop.ipynb", phien_a)
+@CA_HAI_PLAN_A
+def test_duyet_trong_xuong_ve_toi_so_video_cua_plan_a(ban: str, phien_a: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    o = o_notebook(ban, phien_a)
     drive = phien_a / "drive/MyDrive/suongvideo"
     so = drive / "out/hop/plan_a/so_video.json"
     lenh: list[tuple[str, ...]] = []
@@ -252,7 +258,7 @@ def test_duyet_trong_xuong_ve_toi_so_video_cua_plan_a(phien_a: Path, capsys: pyt
 
     bien = {"SAN_PHAM": "hop", "TEN_SAN_PHAM": "Hộp sạc", "HASHTAG": "", "plan_a": plan_a_gia}
     exec(nap(co_mot(o, 'chay(["bash"')), bien)
-    a7, a9 = co_mot(o, 'plan_a("dung"'), co_mot(o, '"--approve", DUYET')
+    a7, a9 = co_mot(o, 'plan_a("dung"'), co_mot(o, '"--approve", DUYET,')
     exec(a7, bien)
     kho = Kho(phien_a / "kho")
     kho.dat_thu_muc_nhan([str(drive / "xuong_dung")])
@@ -402,7 +408,7 @@ def test_notebook_b_chay_o_3_o_8_roi_xuat_lai_khong_can_gpu(
 def test_tao_notebook_chi_doi_cho_can_noi() -> None:
     import tao_notebook as t
 
-    for kh in t.KE_HOACH.values():
+    for kh in t.KE_HOACH:
         noi = [kh["nap_vao"], *(cu for cu, _ in kh["sua"])]
         goc = {"cells": [t._o("code", "SAN_PHAM = 1"), *(t._o("code", f"a = 1\n{cu}\nb = 2") for cu in noi)]}
         ban_dau = json.dumps(goc)
@@ -417,7 +423,17 @@ def test_tao_notebook_chi_doi_cho_can_noi() -> None:
 
 
 def test_notebook_trong_repo_duoc_tao_tu_ma_xuat_goi_hien_tai() -> None:
-    ma = (GOC / "loi_colab" / "xuat_tach_lop.py").read_text(encoding="utf-8")
-    for f in ("plan_a_tach_lop.ipynb", "plan_b_tach_lop.ipynb"):
-        nb = json.loads((GOC / "notebooks" / f).read_text(encoding="utf-8"))
-        assert any(ma in "".join(c["source"]) for c in nb["cells"]), f"{f} cũ, chạy lại loi_colab/tao_notebook.py"
+    import tao_notebook as t
+
+    for kh in t.KE_HOACH:
+        nb = json.loads((GOC / "notebooks" / kh["ra"]).read_text(encoding="utf-8"))
+        ma = t.thu_vien_cua(kh)
+        assert any(ma in "".join(c["source"]) for c in nb["cells"]), f"{kh['ra']} cũ, chạy lại tao_notebook.py"
+
+
+def test_notebook_theo_dac_ta_bao_dung_ten_phan() -> None:
+    o = o_notebook("plan_a_theo_dac_ta.ipynb", Path("x"))
+    assert 'NHANH_CODE = "plan-a-blueprint"' in co_mot(o, "NHANH_CODE =")
+    assert "DUYET_BLUEPRINT" in co_mot(o, '"--by"')
+    thu_vien = co_mot(o, "# Phần xuất gói tách lớp")
+    assert "Dừng ở phần A8" in thu_vien and "đã bỏ ở A10" in thu_vien and "phần A7" not in thu_vien
