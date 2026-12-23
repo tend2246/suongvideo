@@ -340,6 +340,8 @@ def test_blueprint_takes_its_sequence_from_the_source_video(
     got = [b.body.sequence for b in lb.listing(conn, "hopsac")]
     assert got == [["van_de", "chi_tiet"], ["cach_dung", "gia_uu_dai"]]
     assert any("dàn ý quá ngắn" in h for h in heard)
+    studied = {r["video_id"] for r in conn.execute("SELECT video_id FROM video_features")}
+    assert studied == {"11", "14"}  # xem dàn ý trước vì chỉ mất vài giây, học kỹ mất vài phút
 
 
 def test_steps_are_asked_with_a_closed_list_and_timed_lines(

@@ -370,8 +370,9 @@ def _named(codes: str, ids: list[str]) -> tuple[list[str], list[str]]:
     return found, unknown
 
 
-def _review_blueprints(ws: Workspace, conn: sqlite3.Connection, args: argparse.Namespace) -> None:
-    """Ghi duyệt, bỏ. Chỉ nhận blueprint đã in ra ở lần chạy trước: người duyệt phải đọc rồi mới duyệt (16.6)."""
+def _review_blueprints(ws: Workspace, conn: sqlite3.Connection, args: argparse.Namespace) -> bool:
+    """Ghi duyệt, bỏ; trả về có bản nào vừa bị bỏ không. Chỉ nhận blueprint đã in ra ở lần chạy trước: người duyệt
+    phải đọc rồi mới duyệt (16.6)."""
     from src.analysis import learned_blueprints as lb
     from src.production.approval import ApprovalError, approve_blueprint, reject_blueprint
     from src.production.review_cli import load_team
@@ -382,7 +383,7 @@ def _review_blueprints(ws: Workspace, conn: sqlite3.Connection, args: argparse.N
             print(
                 "Chưa có blueprint nào được in ra để đọc, nên chưa ghi duyệt. Đọc các blueprint dưới đây rồi điền lại."
             )
-        return
+        return False
     ids, box = [bp.blueprint_id for bp in shown], {"approve": args.approve.strip(), "reject": args.reject.strip()}
     done = ws.out / "state" / "duyet_blueprint.json"
     by_number = any(c and not c.strip().startswith("BP") for v in box.values() for c in v.split(","))
@@ -391,7 +392,7 @@ def _review_blueprints(ws: Workspace, conn: sqlite3.Connection, args: argparse.N
         print(
             "Các số trong ô duyệt đã ghi ở lần chạy trước nên không áp lại. Muốn duyệt hoặc bỏ thêm thì điền mã BP1_…"
         )
-        return
+        return False
     (yes, odd), (no, odd_too) = _named(args.approve, ids), _named(args.reject, ids)
     if odd or odd_too:
         raise StepFailed(f"không có blueprint {', '.join([*odd, *odd_too])}. Hiện có {len(shown)} bản, đánh số từ 1.")
@@ -407,6 +408,7 @@ def _review_blueprints(ws: Workspace, conn: sqlite3.Connection, args: argparse.N
     if any(box.values()):
         done.parent.mkdir(parents=True, exist_ok=True)
         done.write_text(json.dumps(box, ensure_ascii=False), encoding="utf-8")
+    return bool(no)
 
 
 def step_blueprint(ws: Workspace, args: argparse.Namespace, make_gateway: Callable[[sqlite3.Connection], Any]) -> int:
@@ -429,8 +431,10 @@ def step_blueprint(ws: Workspace, args: argparse.Namespace, make_gateway: Callab
     try:
         upsert_product(conn, product_id=args.product, sku_code=args.product, product_name=product)
         save_facts(conn, args.product, args.facts)
-        _review_blueprints(ws, conn, args)
-        if len(lb.listing(conn, args.product)) < want:
+        dropped = _review_blueprints(ws, conn, args)
+        have = lb.listing(conn, args.product)
+        settled = any(bp.review_status == "approved" for bp in have) and not dropped
+        if len(have) < want and not settled:  # đã duyệt được bản nào thì đi viết, không học thêm vài phút nữa
             if learning.is_file():
                 lb.import_learning(conn, learning, [])
                 picks = lb.pick_sources(rows, lb.spoken_words(conn), rules)
@@ -442,7 +446,7 @@ def step_blueprint(ws: Workspace, args: argparse.Namespace, make_gateway: Callab
                     lb.prepare(conn, make_gateway(conn), picks, args.product, want=want, product=product, cfg=eval_cfg)
                 except ProviderConfigError as exc:  # thiếu thư viện embedding thì không kiểm chép được, không bỏ qua
                     raise StepFailed(str(exc)) from exc
-            elif not lb.listing(conn, args.product):
+            elif not have:
                 raise StepFailed(f"chưa có bộ video học {learning}. Bỏ tick THEO_BLUEPRINT để viết theo bảng gen.")
         found = lb.listing(conn, args.product)
         if not found:

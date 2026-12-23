@@ -287,25 +287,25 @@ def prepare(
         return []
     used = {bp.source_video_ids[0] for bp, _ in _all(conn, product_id)}
     todo = [s for s in picks if s.video_id not in used]
-    learned: list[tuple[Source, float]] = []
+    learned: list[tuple[Source, float, list[str]]] = []
     for source in todo:
         if len(learned) >= max(want, int(cfg["blueprint"]["learned"]["study"])) - len(have):
             break
+        steps = source_steps(conn, gateway, source.video_id, cfg)  # vài giây; học kỹ mất vài phút nên làm sau
+        if len(steps) < int(cfg["blueprint"]["learned"]["min_steps"]):
+            say(f"  Video {source.video_id}: dàn ý quá ngắn ({', '.join(steps) or 'không rõ'}), không dùng")
+            continue
         got = study(conn, gateway, source, product=product, cfg=cfg)
         if got.label == "MAU_HOC":
-            learned.append((source, got.cqi or 0))
+            learned.append((source, got.cqi or 0, steps))
             say(f"  Video {source.video_id}: học được, điểm nội dung {got.cqi or 0:.2f}/1")
         else:
             say(f"  Video {source.video_id}: bỏ qua ({': '.join(filter(None, (got.label or got.status, got.reason)))})")
     learned.sort(key=lambda s: (MATCH_ORDER.index(s[0].relevance), -s[1]))
     built: list[Blueprint] = []
-    for source, _ in learned:
+    for source, _, steps in learned:
         if len(have) + len(built) >= want:
             break
-        steps = source_steps(conn, gateway, source.video_id, cfg)
-        if len(steps) < int(cfg["blueprint"]["learned"]["min_steps"]):
-            say(f"  Video {source.video_id}: dàn ý quá ngắn ({', '.join(steps) or 'không rõ'}), không dùng")
-            continue
         try:
             built.append(build_blueprint(conn, gateway, source.video_id, product_id, embedder=embedder, sequence=steps))
         except (BlueprintError, SourceTextLeak) as exc:
