@@ -13,10 +13,12 @@ Plan A dựng video TikTok từ **clip bạn tự quay** và **giọng đọc AI
 2. Chép clip gốc (MP4, MOV) vào đó. Clip iPhone HDR được tự đổi màu; file gốc không bị sửa.
 3. Có thể chia thư mục con làm ghi chú: `mo_hop`, `can_canh`, `cach_dung`.
 
-Cách quay: mỗi động tác một clip, 5–8 giây, quay dọc, sản phẩm luôn trong khung, không lộ mặt. Muốn nói thông số nào thì cần một cảnh cận hoặc cảnh đang dùng.
+Cách quay: mỗi động tác một clip, 5–8 giây, quay dọc, sản phẩm luôn trong khung. Muốn nói thông số nào thì cần một cảnh cận hoặc cảnh đang dùng.
 
 ### Quay đủ loại cảnh
 Blueprint cần cảnh cho từng bước, không chỉ cảnh xoay hộp. Nên có thêm: tay đang dùng sản phẩm, sản phẩm đặt ở nơi hay dùng (bàn làm việc, trong túi), thao tác thật chứng minh được điều muốn nói, sản phẩm cạnh vật quen để thấy kích cỡ. Thiếu cảnh nào thì phần A4 và A5 ghi rõ "nên quay thêm".
+
+**Nên có bạn trong khung hình.** [TikTok Shop](https://seller-vn.tiktok.com/university/essay?knowledge_id=804038757336849&lang=vi-VN) nêu loạt video chỉ có sản phẩm hoặc bàn tay, kèm giọng máy, là một ví dụ về nội dung lặp lại. Lúc quay thì đừng nói: tiếng gốc bị tắt và thay bằng giọng AI, nên miệng cử động sẽ lệch lời. Quay lúc đang đeo, đang bấm, đang nhìn sản phẩm là hợp nhất. Người khác lọt vào hình thì phải được họ đồng ý, không thì bỏ tick `DUNG_CANH_CO_MAT` hoặc loại đoạn đó trong `duyet.html`.
 
 ### Blueprint: dàn ý từ video bán tốt
 Phần A4 đọc bộ video học `suongvideo/out/gen/state/factory.db` (do notebook tìm gen trội tạo ra), chọn video bán tốt cùng loại hàng, chấm điểm, rồi rút ra **dàn ý**: mở đầu kiểu gì, nói những ý nào theo thứ tự nào, phải cho thấy gì, gỡ băn khoăn nào. Không lấy hình, tiếng, lời hay thông số của video học.
@@ -48,7 +50,7 @@ Bảng gen hiện có rút từ 57 video, phần lớn là video quảng cáo, n
 |---|---|---|
 | **A1** | Cài đặt | Điền các ô |
 | **A2** | Nối Drive và cài máy | Đồng ý cho vào Drive |
-| **A3** | Tách clip thành đoạn, dán nhãn, bỏ khúc trống và cảnh có mặt người | Nên duyệt nhãn (xem dưới) |
+| **A3** | Tách clip thành đoạn, dán nhãn, bỏ khúc trống | Nên duyệt nhãn (xem dưới) |
 | **A4** | Lập blueprint từ video học, in ra bằng chữ thường | **Đọc, điền số thứ tự vào `DUYET_BLUEPRINT`** rồi chạy tiếp từ A4. Chỉ làm một lần |
 | **A5** | Chọn cảnh cho từng bước, viết lời, sửa câu hỏng, chấm điểm | Không. Lần đầu lâu, lần sau dùng lại |
 | **A6** | Đọc và chọn kịch bản | Đọc, muốn đổi thì điền mã kịch bản |
@@ -67,7 +69,7 @@ Bảng gen hiện có rút từ 57 video, phần lớn là video quảng cáo, n
 
 | Ô | Điền gì |
 |---|---|
-| `TEN_SAN_PHAM` | Tên để viết vào lời thoại |
+| `TEN_SAN_PHAM` | Tên để viết vào lời thoại, bắt đầu bằng loại hàng, ví dụ `tai nghe hổ vằn`. Hai từ đầu ("tai nghe") phải có trong 3 câu đầu của kịch bản |
 | `THONG_TIN` | Những gì đúng với hàng thật, cách nhau bằng `;`. Ví dụ `giá 1.709.000đ; pin 6 giờ` |
 | `SAN_PHAM` | Mã viết liền, trùng tên thư mục trong `source`. `hopsac` ứng với `source/hopsac/` |
 | `GIONG` | Giọng đọc |
@@ -75,6 +77,7 @@ Bảng gen hiện có rút từ 57 video, phần lớn là video quảng cáo, n
 | `THEO_BLUEPRINT` | Để tick. Bỏ tick thì viết theo bảng gen trội như trước |
 | `KICH_BAN_MOI` | Tick khi có thêm clip, sửa nhãn hoặc đổi thông tin, và muốn viết lại kịch bản. Xong thì bỏ tick |
 | `DUNG_CA_CANH_REVIEW` | Tick khi thiếu cảnh. Dùng cả cảnh hơi mờ nên phải xem kỹ |
+| `DUNG_CANH_CO_MAT` | Để tick khi người trong clip là bạn hoặc người lớn đã đồng ý lên video. Đổi ô này thì chạy lại từ A3 |
 | `KENH`, `QUYEN` | Bỏ trống. Chỉ dùng với ZIP video của kênh (mục 7) |
 | `NHANH_CODE` | Để `plan-a-blueprint` |
 
@@ -91,7 +94,8 @@ Mỗi blueprint đã duyệt cho một kịch bản, tối đa 3. Mỗi câu ghi
 
 - **DANG**: không có lỗi lời và điểm kỹ thuật từ 7/10. Bản tốt nhất đứng đầu; ô `KICH_BAN` để trống thì notebook lấy bản đó.
 - **SUA**: có lỗi lời, hoặc điểm thấp. Không có bản DANG nào thì notebook lấy bản chỉ bị điểm thấp; bản có lỗi lời không bao giờ tự dựng. Bạn đọc thấy ổn thì điền mã, ví dụ `KB03`.
-- Lời quá ngắn cho video 15 giây cũng bị trả lại.
+- Lời quá ngắn cho video 15 giây cũng bị trả lại. 3 câu đầu không gọi tên sản phẩm cũng vậy.
+- Dòng `chung 6/9 cảnh với …` nghĩa là hai kịch bản dùng lại phần lớn hình của nhau. Vẫn dựng được, nhưng chỉ nên đăng một bản, hoặc quay thêm cảnh rồi viết lại.
 - Trước khi trả kịch bản, máy chỉ viết lại **câu bị lỗi**, câu đã đạt giữ nguyên. Câu giữa sửa mãi không được thì bỏ, nên kịch bản có thể ngắn hơn dự định.
 - **HUY**: không dựng được (chỉ có ở kịch bản viết từ video của kênh).
 
@@ -118,7 +122,7 @@ Trên Drive, trong `suongvideo/out/<mã>/plan_a/`:
 
 **Trước khi đăng, tự kiểm:** giá và thông số đúng chưa, giọng đọc có sai chữ không, hình có hợp với lời không, phụ đề có che sản phẩm không. Điểm máy chấm không thay được bước này. Notebook không tự đăng.
 
-**Duyệt ở A10:** điền mã kịch bản (`KB01`, tính video dựng gần nhất) hoặc tên video. Dòng `TRÙNG` ở A8 nghĩa là cả lời lẫn cảnh gần giống một video trước, không nên đăng cả hai trên cùng một kênh.
+**Duyệt ở A10:** điền mã kịch bản (`KB01`, tính video dựng gần nhất) hoặc tên video. Dòng `TRÙNG` ở A8 nghĩa là cả lời lẫn cảnh gần giống một video trước, không nên đăng cả hai trên cùng một kênh. Dòng `GẦN GIỐNG` nghĩa là lời khác nhưng từ nửa số cảnh trở lên giống nhau: TikTok Shop vẫn có thể coi là [video lặp lại](https://seller-vn.tiktok.com/university/essay?knowledge_id=5393782430680848&lang=vi-VN), và từ 5 video như vậy trong 7 ngày thì bị giới hạn số video gắn giỏ.
 
 ## 6. Khi bị dừng
 
