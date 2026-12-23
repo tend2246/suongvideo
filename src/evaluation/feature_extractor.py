@@ -13,10 +13,11 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from src.evaluation.anti_copy import AllowList, allow_from_config, scrub_features
+from src.evaluation.anti_copy import AllowList, allow_from_config, rewrite_copied, scrub_features
 from src.evaluation.schemas import J8aFeatures, L2Output
 from src.models.gateway import ModelGateway
 
@@ -194,7 +195,9 @@ def extract_features(
     cfg: dict[str, Any],
     storyboard_dir: Path,
     allow_transcript_only: bool = False,
+    rewriter: Callable[[list[str]], list[str]] | None = None,
 ) -> dict[str, Any]:
+    """`rewriter`: viết lại các trường chép lời nguồn trước khi lọc; không có thì trường chép bị xóa như cũ."""
     schema_version = str(cfg["j8a"]["schema_version"])
     cached = cached_features(conn, video_id, schema_version)
     if cached is not None and (allow_transcript_only or cached.get("storyboard_source") != "transcript"):
@@ -244,6 +247,13 @@ def extract_features(
     raw = res.output.get("features") if isinstance(res.output, dict) else None
     eval_block = res.output.get("eval") if isinstance(res.output, dict) else None  # khối J8b, cho `pipeline run`
     source = "media" if media else ("transcript" if transcript_only else None)
+    if media and not (raw or {}).get("storyboard"):  # lưu lại thì lần sau dùng nhầm bản rỗng (PILOT-03, D-084)
+        return {"status": "failed", "features": None, "flags": [], "error": "L2 trả storyboard rỗng"}
+    if raw and rewriter is not None:
+        copy_cfg = cfg["anti_copy"]
+        raw = rewrite_copied(
+            raw, sources_text, int(copy_cfg["max_verbatim_words"]), allow, rewriter, rounds=int(copy_cfg["rewrites"])
+        )
     features, _ = _finalize(
         dict(raw or {}),
         inputs,

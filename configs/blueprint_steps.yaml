@@ -1,0 +1,118 @@
+# Các bước của một blueprint one_to_one (mục 8.2 `body.sequence`, 8.4) và việc của câu ở từng bước (D-084).
+# Danh sách đóng: L5 chỉ chọn mã trong này nên bước nào cũng có việc rõ ràng cho người viết lời và loại hình cần tìm.
+# Cách làm theo Synchronized Video Storytelling (ACL 2024): gán nhãn vai trò cho từng cảnh trước khi viết lời.
+#
+# viec: việc của câu   vai: vai trò cảnh hợp bước này, ưu tiên từ trái sang   hinh: chữ trong mô tả cảnh cũng tính là hợp
+# can: từ phải có trong thông tin đã khai (so_lieu = bất kỳ thông tin nào ngoài giá)   tieu_chi: tiêu chí bước này phục vụ
+# quay: cảnh nên quay thêm khi chưa có   ten_khac: mã khác mà model hay dùng cho cùng một bước
+version: "2026-12-23.1"
+
+steps:
+  van_de:
+    ten: nêu vấn đề
+    viec: hỏi hoặc nhắc một điều bất tiện người xem hay gặp, chưa nhận là sản phẩm giải quyết được
+    vai: [lifestyle_context, hook_visual]
+    tieu_chi: [C-3]
+    quay: cảnh cho thấy điều bất tiện, ví dụ dây tai nghe rối hoặc túi đồ lộn xộn
+    ten_khac: [noi_dau, pain_point, boi_canh_van_de, problem, sore_point]
+  tinh_huong:
+    ten: tình huống dùng
+    viec: nhắc một lúc hoặc một nơi cụ thể người mua sẽ cần tới món này
+    vai: [lifestyle_context]
+    tieu_chi: [C-3]
+    quay: cảnh đang dùng ngoài đời, ví dụ đặt cạnh laptop, bỏ túi đi làm, trên xe buýt
+    ten_khac: [tinh_huong_pov, boi_canh, ngu_canh, lifestyle, su_dung_hang_ngay]
+  gioi_thieu:
+    ten: giới thiệu sản phẩm
+    viec: nói đây là món gì và dành cho ai
+    vai: [product_reveal, product_overview]
+    tieu_chi: [C-1]
+    ten_khac: [lo_san_pham, lap_san_pham, overview, product_reveal, san_pham, tong_quan]
+  trong_hop:
+    ten: trong hộp có gì
+    viec: nói mở ra thấy những gì
+    vai: [unboxing]
+    hinh: mở nắp|mở hộp|trong hộp|bóc
+    tieu_chi: [C-1]
+    quay: cảnh mở hộp và lấy từng món ra
+    ten_khac: [mo_hop, unboxing]
+  chi_tiet:
+    ten: chi tiết sản phẩm
+    viec: chỉ ra một chi tiết cụ thể và nói nó giúp ích gì hoặc vì sao đáng để ý
+    vai: [closeup_detail]
+    tieu_chi: [C-1, C-4]
+    ten_khac: [detail, can_canh, thiet_ke, design_of_appearance]
+  cach_dung:
+    ten: cách dùng
+    viec: nói người mua sẽ làm thao tác này khi nào và làm thế nào
+    vai: [how_to_use, demo_action]
+    tieu_chi: [C-2]
+    quay: cảnh thao tác dùng thật, ví dụ cắm sạc, kết nối điện thoại, đeo vào tai
+    ten_khac: [demo, demonstration, dung_thu, thao_tac, huong_dan, product_trial]
+  bang_chung:
+    ten: bằng chứng
+    viec: cho người xem tự thấy điều vừa nói là thật, chỉ dựa vào thứ nhìn thấy được hoặc thông tin đã xác nhận
+    vai: [proof_visual, demo_action, closeup_detail]
+    tieu_chi: [C-2, C-4]
+    quay: cảnh có kết quả nhìn thấy được, ví dụ màn hình điện thoại báo đã kết nối, báo mức pin
+    ten_khac: [proof, chung_minh, ket_qua, test, result]
+  loi_ich:
+    ten: lợi ích
+    viec: nêu một thông tin đã xác nhận và nói thông tin đó giúp được gì cho người mua
+    vai: [closeup_detail, demo_action, how_to_use]
+    can: so_lieu
+    tieu_chi: [C-1, C-3]
+    ten_khac: [benefit, giai_phap, tinh_nang, thong_so, product_effect]
+  go_ban_khoan:
+    ten: gỡ băn khoăn
+    viec: nhắc một điều người mua hay ngại rồi trả lời bằng thứ thấy được hoặc thông tin đã xác nhận; chưa có câu trả lời thì chỉ cho họ cách tự kiểm tra
+    vai: [closeup_detail, product_overview]
+    tieu_chi: [C-4]
+    ten_khac: [objection, phan_bac, giai_dap, product_security]
+  kich_co:
+    ten: kích cỡ thật
+    viec: cho người mua hình dung món này to nhỏ cỡ nào so với bàn tay hoặc vật quen thuộc đang thấy
+    vai: [comparison, product_overview]
+    tieu_chi: [E-3, C-1]
+    ten_khac: [so_sanh_kich_thuoc, kich_thuoc, size]
+  gia_uu_dai:
+    ten: giá, ưu đãi
+    viec: nói giá hoặc ưu đãi đúng như thông tin đã xác nhận
+    vai: [cta_product, product_overview]
+    can: '\bgiá\b|giảm|tặng|ưu đãi'
+    tieu_chi: [C-8]
+    ten_khac: [gia, uu_dai, khuyen_mai, offer, price]
+
+# Hai bước luôn có, đứng đầu và cuối
+hook:
+  ten: mở đầu
+  vai: [hook_visual, product_reveal, demo_action, how_to_use, closeup_detail]
+  tieu_chi: [A-1]
+cta:
+  ten: kêu gọi
+  viec: mời người xem bấm vào giỏ hàng, nói bằng lời tự nhiên
+  vai: [cta_product, product_overview]
+  tieu_chi: [C-7]
+  ten_khac: [keu_goi, cta, chot, chot_don, call_to_action]
+
+# Kiểu mở đầu (`hook.pattern`, cùng danh mục hook_type của J8a) → việc của câu 1. kieu: luật hình thức trong own_source.script.shape
+hooks:
+  cau_hoi: {viec: đặt một câu hỏi khiến đúng người đang cần món này muốn nghe tiếp, kieu: cau_hoi}
+  neu_van_de: {viec: gọi tên một điều bất tiện người xem hay gặp với loại đồ này}
+  tinh_huong_pov: {viec: đặt người xem vào một tình huống quen thuộc bằng chữ "bạn"}
+  mo_hop: {viec: khơi tò mò về thứ nằm trong hộp}
+  thu_test: {viec: rủ người xem cùng kiểm một điều sắp thấy}
+  ket_qua_truoc: {viec: nói ngay điều sắp thấy ở cuối video, chỉ dùng thứ có trong hình}
+  so_sanh: {viec: 'nêu hai kiểu lựa chọn người mua hay phân vân, không chê sản phẩm nào'}
+  phan_ung: {viec: nói một nhận xét bất ngờ về thứ đang thấy}
+  gia_khuyen_mai: {viec: nói giá hoặc ưu đãi ngay câu đầu, kieu: neu_gia, can: '\bgiá\b|giảm|tặng|ưu đãi'}
+  khac: {viec: nói một điều cụ thể khiến người xem muốn biết tiếp}
+hook_thay: neu_van_de             # dùng khi kiểu mở đầu của blueprint cần thông tin chưa khai
+
+# Bước thay vào chỗ bước không làm được, theo thứ tự thử
+thay: [tinh_huong, cach_dung, go_ban_khoan, kich_co, gioi_thieu, chi_tiet]
+
+# Câu hỏi có/không thêm cho tiêu chí đích mà own_source.script.questions chưa có. C-6 (trả lời bình luận thật) và
+# E-1 (có số đo) không hỏi: chưa có bình luận thật và phép đo thì không được viết như đã có.
+questions:
+  C-2: ["Có câu nào nói về thao tác đang thấy ở hình của chính câu đó, như cắm, mở, bấm, đeo không?", "Có câu nào nói kết quả nhìn thấy được sau thao tác không?"]

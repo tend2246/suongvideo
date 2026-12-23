@@ -11,7 +11,7 @@ import copy
 import json
 import re
 import sqlite3
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 _WORD = re.compile(r"\w+", re.UNICODE)
@@ -117,6 +117,7 @@ def verbatim_overlaps(text: str, sources: list[str], min_words: int, allow: Allo
     return sorted({_show(g) for g in ngrams(masked_words(text, allow), min_words) if g in src})
 
 
+_PLACE = re.compile(r"^(\w+)\[(\d+)\]\.(\w+)$")
 _TOP_FIELDS = ["hook_dien_giai", "nhac_mood"]
 _LIST_FIELDS = [
     ("storyboard", "hanh_dong"),
@@ -152,3 +153,31 @@ def scrub_features(
                     item[field] = None
                     flags.append({"field": f"{list_key}[{i}].{field}", "ngram": g})
     return out, flags
+
+
+def rewrite_copied(
+    features: dict[str, Any],
+    sources: list[str],
+    min_words: int,
+    allow: AllowList,
+    rewriter: Callable[[list[str]], list[str]],
+    *,
+    rounds: int,
+) -> dict[str, Any]:
+    """Nhờ viết lại riêng các trường chép nguồn, trường khác giữ nguyên. Hết lượt vẫn chép thì `scrub_features` xóa.
+
+    Dò đoạn trùng rồi chỉ sửa đoạn đó, theo BloomScrub (EMNLP 2025); dặn "đừng chép" trong prompt gần như không có
+    tác dụng (CopyBench, EMNLP 2024)."""
+    out = copy.deepcopy(features)
+    for _ in range(rounds):
+        flags = scrub_features(out, sources, min_words, allow)[1]
+        if not flags:
+            break
+        places: list[tuple[dict[str, Any], str]] = []
+        for flag in flags:
+            m = _PLACE.match(flag["field"])
+            places.append((out[m[1]][int(m[2])], m[3]) if m else (out, flag["field"]))
+        for (holder, key), text in zip(places, rewriter([str(h[k]) for h, k in places]), strict=False):
+            if text.strip():
+                holder[key] = text.strip()
+    return out

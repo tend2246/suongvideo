@@ -16,6 +16,7 @@ anti_copy:
     - "tản nhiệt điện thoại"
     - "sò lạnh"
     - "chơi game"
+  rewrites: 2                         # số lượt nhờ viết lại trường chép nguồn trước khi xóa (D-084)
 
 source_guard:                         # REF-06: prompt tác vụ viết không chứa lời thoại nguồn/mã băm khung hình
   tasks: [L5, L6, L7, L9]
@@ -38,6 +39,19 @@ blueprint:
   max_rewrites: 2                     # số lần gọi lại L5 khi phát hiện chép
   min_source_duration_sec: 10         # D-032 (c): không dùng video dưới 10 giây làm blueprint
   strong_weight_min: 3                # target_criteria: tiêu chí trọng số ≥ mức này (mục 8.2)
+  # Chọn video nguồn từ bộ học của giai đoạn tìm gen cho Plan A (D-063, D-084); số [GĐ] là khởi điểm
+  learned:
+    csv: data/input/tainghe/bo_hoc_tien_hoa.csv
+    preset: dien_tu                   # hồ sơ đánh giá mẫu (7.8)
+    tiers: {ho_van: equivalent_match, tai_nghe_bluetooth: category_match}   # nhóm → mức khớp, thứ tự ưu tiên của 8.5
+    min_units: 10                     # [GĐ] bán ít hơn thì chưa đủ gọi là bán tốt
+    min_words: 60                     # [GĐ] lời ít hơn thì không thấy được dàn ý
+    max_duration_sec: 75              # [GĐ] video của mình tối đa 60 giây (D-045), nguồn dài hơn nhiều thì khó giữ nhịp
+    max_per_product: 2                # [GĐ] để các blueprint không cùng một sản phẩm nguồn
+    min_steps: 3                      # [GĐ] video nguồn nói ít ý hơn thì không đủ làm dàn ý
+    max_steps: 7                      # [GĐ] cộng mở đầu và kêu gọi là 9 câu, bằng own_source.script.max_beats
+    top: 10                           # mục 23.1: 10 video theo GMV
+    study: 5                          # chỉ phân tích và chấm chừng này video đầu, đủ để chọn; mỗi video vài phút GPU
 
 # Kiểm định V2 (G-7, VisualTruthGuard; mục 11.10, golden tests/golden/V2/, D11)
 v2_qualify:

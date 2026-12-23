@@ -70,7 +70,7 @@ tasks:
   L2:  {model: local_text, fallback: [], prompt: prompts/L2/v1.md,  temperature: 0,   max_tokens: 2500, num_ctx: 16384, think: false, timeout_s: 300, retries: 2, mode: sync, status: trial}   # J8a + J8b
   L3:  {model: local_text, fallback: [], prompt: prompts/L3/v1.md,  temperature: 0.2, max_tokens: 1500, num_ctx: 8192,  think: false, timeout_s: 180, retries: 2, mode: sync, status: trial}   # J9 nhận định
   L4:  {model: local_text, fallback: [], prompt: prompts/L4/v1.md,  temperature: 0.2, max_tokens: 2000, num_ctx: 16384, think: false, timeout_s: 300, retries: 2, mode: sync, status: trial}   # 7.9 bước 5
-  L5:  {model: local_text, fallback: [], prompt: prompts/L5/v1.md,  temperature: 0.2, max_tokens: 2500, num_ctx: 12288, think: false, timeout_s: 300, retries: 2, mode: sync, status: trial}   # blueprint
+  L5:  {model: local_text, fallback: [], prompt: prompts/L5/v2.md,  temperature: 0.2, max_tokens: 2500, num_ctx: 12288, think: false, timeout_s: 300, retries: 2, mode: sync, status: trial}   # blueprint
   L6:  {model: local_text, fallback: [], prompt: prompts/L6/v1.md,  temperature: 0.3, max_tokens: 2500, num_ctx: 12288, think: false, timeout_s: 300, retries: 2, mode: sync, status: trial}   # Planner, Director
   L7:  {model: local_text, fallback: [], prompt: prompts/L7/v1.md,  temperature: 0.7, max_tokens: 2000, num_ctx: 8192,  think: false, timeout_s: 240, retries: 2, mode: sync, status: trial}   # Writer
   L8:  {model: local_text, fallback: [], prompt: prompts/L8/v1.md,  temperature: 0,   max_tokens: 1500, num_ctx: 16384, think: false, timeout_s: 300, retries: 2, mode: sync, status: trial}   # Critic

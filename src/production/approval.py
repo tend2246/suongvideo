@@ -103,6 +103,16 @@ def _check_reviewer(by: str, team_cfg: dict[str, Any]) -> str:
 
 
 def approve_blueprint(conn: sqlite3.Connection, blueprint_id: str, by: str, team_cfg: dict[str, Any]) -> None:
+    _review_blueprint(conn, blueprint_id, by, team_cfg, "approved")
+
+
+def reject_blueprint(conn: sqlite3.Connection, blueprint_id: str, by: str, team_cfg: dict[str, Any]) -> None:
+    _review_blueprint(conn, blueprint_id, by, team_cfg, "rejected")
+
+
+def _review_blueprint(
+    conn: sqlite3.Connection, blueprint_id: str, by: str, team_cfg: dict[str, Any], status: str
+) -> None:
     who = _check_reviewer(by, team_cfg)
     row = conn.execute(
         "SELECT blueprint_json FROM creative_blueprints WHERE blueprint_id = ?", (blueprint_id,)
@@ -110,8 +120,8 @@ def approve_blueprint(conn: sqlite3.Connection, blueprint_id: str, by: str, team
     if row is None:
         raise ApprovalError(f"không có blueprint {blueprint_id}")
     data = json.loads(row["blueprint_json"])
-    data["review_status"] = "approved"
-    data["approved_by"] = who
+    data["review_status"] = status
+    data["approved_by"] = who if status == "approved" else None
     conn.execute(
         "UPDATE creative_blueprints SET blueprint_json = ? WHERE blueprint_id = ?",
         (json.dumps(data, ensure_ascii=False), blueprint_id),

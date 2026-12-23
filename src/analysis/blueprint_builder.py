@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from src.analysis.blueprint_schema import Blueprint, L5Output, SourceEval, TargetCriterion
+from src.analysis.blueprint_steps import load_steps, step_menu
 from src.evaluation.anti_copy import allow_from_config, first_overlap, scrub_features, source_ngrams
 from src.evaluation.eval_config import load_eval_config
 from src.evaluation.feature_extractor import cached_features, storyboard_ready, transcript_texts
@@ -212,6 +213,7 @@ def _build(
     video_id: str,
     product_id: str,
     embedder: Embedder | None,
+    sequence: list[str] | None = None,
 ) -> tuple[Blueprint, bool]:
     cfg = load_eval_config()
     bp_cfg = cfg["blueprint"]
@@ -267,6 +269,9 @@ def _build(
             ensure_ascii=False,
         ),
         "target_criteria": json.dumps([t.model_dump() for t in target], ensure_ascii=False),
+        "steps": step_menu(),
+        "hooks": list(load_steps()["hooks"]),
+        "sequence": sequence or [],
         "rewrite_note": "",
     }
     embed: Embedder = embedder or (lambda texts: gateway.embed(texts))
@@ -278,6 +283,8 @@ def _build(
         if res.status not in OK_STATUSES or res.output is None:
             raise BlueprintError(f"{video_id}: L5 {res.status}")
         creative = L5Output.model_validate(res.output)
+        if sequence:  # trình tự đo từ video nguồn là trường tất định, không để model đổi
+            creative.body.sequence = list(sequence)
         bp = Blueprint(
             **creative.model_dump(),
             blueprint_id=f"BP1_{video_id}" + (f"_v{version}" if version > 1 else ""),
@@ -328,9 +335,11 @@ def build_blueprint(
     product_id: str,
     *,
     embedder: Embedder | None = None,
+    sequence: list[str] | None = None,
 ) -> Blueprint:
-    """Một blueprint one_to_one cho một video MAU_HOC. Đã có blueprint cùng phiên bản hồ sơ → trả lại, không gọi L5."""
-    return _build(conn, gateway, video_id, product_id, embedder)[0]
+    """Một blueprint one_to_one cho một video MAU_HOC. Đã có blueprint cùng phiên bản hồ sơ → trả lại, không gọi L5.
+    `sequence`: trình tự ý đã lấy từ lời có mốc giây của video nguồn; không có thì L5 tự đọc từ storyboard."""
+    return _build(conn, gateway, video_id, product_id, embedder, sequence)[0]
 
 
 def build_pilot_blueprints(

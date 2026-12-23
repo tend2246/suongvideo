@@ -42,8 +42,16 @@ SampleRole = Literal["top_trend", "paid_trend", "hook", "control", "product_look
 StoryboardSource = Literal["media", "operator", "mixed"]
 
 
+def _all_required(schema: dict[str, Any]) -> None:
+    """Bắt model viết đủ mọi khóa, thiếu căn cứ thì null (D-084).
+
+    Khóa không bắt buộc cho phép bộ sinh JSON theo schema đóng ngoặc ngay: 57/57 video học ra storyboard rỗng mà
+    trạng thái vẫn là ok. Chỉ đổi schema gửi model; khi đọc, khóa thiếu vẫn thành null như trước."""
+    schema["required"] = list(schema.get("properties", {}))
+
+
 class _Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra=_all_required)
 
 
 class J8aScene(_Strict):
