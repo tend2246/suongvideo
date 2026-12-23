@@ -57,7 +57,7 @@ Bảng gen hiện có rút từ 57 video, phần lớn là video quảng cáo, n
 | **A9** | Xem video | Xem hết video, bật tiếng |
 | **A10** | Duyệt video, xem video nào trùng nhau | Điền mã vào `DUYET` hoặc `BO`, rồi chạy riêng ô này |
 
-**Lần đầu, Run all dừng ở A4** để bạn đọc blueprint. Điền `DUYET_BLUEPRINT`, ví dụ `1,3` hoặc `tất cả`, bấm vào ô A4 rồi chọn **Runtime → Run cell and below**. Bản nào không hợp thì điền số vào `BO_BLUEPRINT`, máy lập bản khác. Duyệt xong thì các phiên sau không phải duyệt lại.
+**Lần đầu, Run all dừng ở A4** để bạn đọc blueprint. Điền `DUYET_BLUEPRINT`, ví dụ `1,3` hoặc `tất cả`, bấm vào ô A4 rồi chọn **Runtime → Run cell and below**. Bản nào không hợp thì điền số vào `BO_BLUEPRINT`, máy lập bản khác. Số trong hai ô này chỉ tính một lần, để sẵn cũng không duyệt hay bỏ nhầm bản khác; muốn đổi thêm thì điền mã đầy đủ `BP1_…`. Duyệt xong thì các phiên sau không phải duyệt lại.
 
 **Đã duyệt blueprint thì Run all chạy thẳng tới A10, không dừng cho bạn chọn kịch bản.** Muốn tự chọn kịch bản thì đợi chạy xong, điền mã ở A6 rồi chạy lại từ A6.
 
@@ -87,7 +87,7 @@ Bảng gen hiện có rút từ 57 video, phần lớn là video quảng cáo, n
 
 ## 4. Chọn kịch bản ở phần A6
 
-Mỗi blueprint đã duyệt cho một kịch bản, tối đa 3. Mỗi câu ghi kèm bước của nó, ví dụ **tình huống dùng**, **lợi ích**.
+Mỗi blueprint đã duyệt cho một kịch bản, tối đa 3. Mỗi câu ghi kèm bước của nó, ví dụ **tình huống dùng**, **lợi ích**. Cuối kịch bản có mục **Nên quay thêm hoặc khai thêm**: đó là các bước máy phải dùng cảnh tạm vì chưa có cảnh hợp.
 
 - **DANG**: không có lỗi lời và điểm kỹ thuật từ 7/10. Bản tốt nhất đứng đầu; ô `KICH_BAN` để trống thì notebook lấy bản đó.
 - **SUA**: có lỗi lời, hoặc điểm thấp. Không có bản DANG nào thì notebook lấy bản chỉ bị điểm thấp; bản có lỗi lời không bao giờ tự dựng. Bạn đọc thấy ổn thì điền mã, ví dụ `KB03`.
