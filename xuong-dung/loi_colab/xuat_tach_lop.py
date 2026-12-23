@@ -162,7 +162,7 @@ def _khung(ma: str, ten: str, plan: str, san_pham: str) -> dict[str, Any]:
         "khung": {"rong": RONG, "cao": CAO, "fps": FPS},
         "thoi_luong": 0.0, "can_nhan_ai": plan == "B", "chu_nhan_ai": None,
         "canh": [], "phu_de": [], "kieu_phu_de": dict(KIEU_PHU_DE), "nhac": None,
-        "ban_ghep": None, "qa": None, "diem": None, "trung": [], "mo_ta_dang": "",
+        "ban_ghep": None, "qa": None, "diem": None, "trung": [], "chung_canh": [], "mo_ta_dang": "",
     }  # fmt: skip
 
 
@@ -186,7 +186,8 @@ def soan_mo_ta(loi: list[str], the: str, ten: str) -> str:
 
 def xuat_plan_a(
     run_dir: Path, db: Path, thu_muc_ra: Path, *, ten: str = "", nhac: Path | None = None, diem: Path | None = None,
-    trung: list[str] | None = None, the: str = "", ten_san_pham: str = "",
+    trung: list[str] | None = None, chung_canh: list[dict[str, Any]] | None = None, the: str = "",
+    ten_san_pham: str = "",
 ) -> Path:  # fmt: skip
     """`run_dir` là thư mục của `run_pipeline_a`; `db` là footage.db (chỉ mở để đọc)."""
     run_dir = Path(run_dir)
@@ -247,6 +248,7 @@ def xuat_plan_a(
         du_an["qa"] = _doc_json(run_dir / "qa_report.json")
         du_an["diem"] = _doc_json(Path(diem)) if diem else None
         du_an["trung"] = list(trung or [])
+        du_an["chung_canh"] = list(chung_canh or [])
         du_an["mo_ta_dang"] = soan_mo_ta([c["loi"] for c in du_an["canh"]], the, ten_san_pham)
         return _dong_goi(tam, du_an, Path(thu_muc_ra))
 
@@ -296,7 +298,8 @@ def xuat_tat_ca_plan_a(
         diem = Path(drive) / "out" / san_pham / "plan_a" / "videos" / f"{run.name}_diem.json"
         try:
             goi = xuat_plan_a(run, work / "footage.db", ra, ten=" · ".join([ten, *kich_ban_va_gio]) if ten else "",
-                              diem=diem, trung=dong.get("trung"), the=the, ten_san_pham=ten)  # fmt: skip
+                              diem=diem, trung=dong.get("trung"), chung_canh=dong.get("chung_canh"), the=the,
+                              ten_san_pham=ten)  # fmt: skip
         except (XuatLoi, OSError) as exc:  # một video lỗi thì vẫn xuất các video còn lại
             loi.append(f"{run.name}: {exc}")
             continue

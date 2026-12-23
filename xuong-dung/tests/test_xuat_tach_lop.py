@@ -166,8 +166,10 @@ def phien_a(plan_a: tuple[Path, Path], tmp_path: Path) -> Path:
 
 def ghi_so(tmp: Path, **duyet: str | None) -> None:
     trung = {"KB02": ["PA_hop_KB01_1223-010203"]}
+    chung = {"KB02": [{"video": "PA_hop_KB01_1223-010203", "chung": 6, "tong": 9}]}
     so = [
-        {"video": f"PA_hop_{k}_1223-010203", "kich_ban": k, "duyet": v, "trung": trung.get(k, [])}
+        {"video": f"PA_hop_{k}_1223-010203", "kich_ban": k, "duyet": v, "trung": trung.get(k, []),
+         **({"chung_canh": chung[k]} if k in chung else {})}  # sổ của bản Plan A cũ không có mục này
         for k, v in duyet.items()
     ]
     (tmp / "drive/MyDrive/suongvideo/out/hop/plan_a/so_video.json").write_text(json.dumps(so), encoding="utf-8")
@@ -199,6 +201,7 @@ def test_notebook_a_xuat_goi_ca_khi_a7_bao_loi(ban: str, phien_a: Path, capsys: 
     assert [x["ten"] for x in d.values()] == ["Hộp sạc · KB01 · 1223-010203", "Hộp sạc · KB02 · 1223-010203"]
     kb1, kb2 = d.values()
     assert kb1["diem"]["cau_yeu"] == [2] and kb1["trung"] == [] and kb2["trung"] == ["PA_hop_KB01_1223-010203"]
+    assert kb1["chung_canh"] == [] and kb2["chung_canh"][0]["chung"] == 6
     # chạy lại A7: gói đã có thì không xuất lần nữa
     capsys.readouterr()
     bien["plan_a"] = lambda *_: None

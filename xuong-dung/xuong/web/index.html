@@ -248,6 +248,7 @@ function chiTiet() {
   const nhac = [...(da.can_nhan_ai ? [`${da.plan === "A" ? "Giọng đọc là giọng AI" : "Video có nhân vật AI"}: phải bật nhãn nội dung AI khi đăng.`] : []),
     ...(xem?.b?.nhac_nho ?? []),
     ...(da.trung?.length ? [`Lời và cảnh gần giống ${da.trung.map((ma) => `“${ds.du_an.find((x) => x.ma === ma)?.ten ?? ma}”`).join(", ")}. Không nên đăng cả hai trên một kênh.`] : []),
+    ...(da.chung_canh ?? []).map((r) => `Dùng chung ${r.chung}/${r.tong} cảnh với “${ds.du_an.find((x) => x.ma === r.video)?.ten ?? r.video}”. Đăng cả hai dễ bị TikTok coi là video lặp lại.`),
     ...(xem?.b ? [] : [...(da.qa?.failures ?? []), ...(da.qa?.warnings ?? [])])];
   const moTa = h("textarea", { rows: 4, maxlength: 2200, onchange: thu(async () => { da.trang_thai = await goi(api, "PATCH", { mo_ta_dang: moTa.value }); }) }, t.mo_ta_dang);
   const yeu = new Set(da.diem?.cau_yeu ?? []);
