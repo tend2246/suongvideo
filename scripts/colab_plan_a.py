@@ -1,7 +1,9 @@
 """Chạy Plan A (Pipeline A: cảnh quay thật + giọng AI) trên Google Colab, mỗi nhiệm vụ một lệnh (D-078).
 
     nap-canh   tách và dán nhãn clip tự quay trong `source/<sản phẩm>/` (D-079); không có thì dùng ZIP footage của kênh
-    kich-ban   viết lời từ thông tin đã khai và các cảnh; với ZIP thì nghe lời video của kênh (đã có thì dùng lại)
+    blueprint  lập blueprint từ các video học bán tốt, in ra để duyệt, ghi việc duyệt (mục 8.2, 16.6; D-084)
+    kich-ban   viết lời theo blueprint đã duyệt (không có thì theo bảng gen), từ thông tin đã khai và các cảnh;
+               với ZIP thì nghe lời video của kênh (đã có thì dùng lại)
     ke-hoach   đọc lời bằng VieNeu, chia lời thành slot, chọn cho mỗi slot một cảnh đủ dài
     duyet      lưu video nào người dùng duyệt hoặc bỏ
     dung       chạy `run_pipeline_a`: kiểm trước render, phụ đề, render, QA sau render
@@ -14,6 +16,7 @@ Không đưa vào hàng chờ đăng. Kết quả lưu ở `suongvideo/out/<sả
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import re
@@ -264,7 +267,7 @@ def build_plan(
         "genome_id": run_id,
         "variant_code": run_id,
         "product_id": product,
-        "blueprint_ids": [],
+        "blueprint_ids": [script["blueprint_id"]] if script.get("blueprint_id") else [],
         "title_internal": str(script.get("tieu_de") or script["script_id"]),
         "music_mood": "none",
         "slots": [
@@ -332,13 +335,208 @@ def learned_lines(drive_dir: Path) -> list[str]:
             conn.close()
 
 
-def step_write_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callable[[sqlite3.Connection], Any]) -> int:
+# ---------------------------------------------------------------- blueprint từ video học (D-084)
+
+
+def _blueprint_db(ws: Workspace) -> Path:
+    """DB blueprint của sản phẩm; phiên Colab mới thì lấy lại bản trên Drive."""
+    path: Path = ws.work / "blueprint.db"
+    saved = ws.out / "state" / path.name
+    if not path.is_file() and saved.is_file():
+        shutil.copy2(saved, path)
+    return path
+
+
+def _own_scenes(ws: Workspace, cfg: dict[str, Any]) -> list[dict[str, Any]]:
     from src.assets import own_scan
     from src.production import scene_script
 
     labels = ws.out / "nhan"
+    return scene_script.scenes_from(own_scan.read_labels(labels), own_scan.read_edits(labels), cfg)
+
+
+def _named(codes: str, ids: list[str]) -> tuple[list[str], list[str]]:
+    """(mã blueprint, mã không hiểu) từ "1, 3", "tất cả" hoặc mã đầy đủ; số thứ tự là số in ở lần xem trước."""
+    if codes.strip().lower() in ("tất cả", "tat ca", "all"):
+        return ids, []
+    found, unknown = list[str](), list[str]()
+    for code in filter(None, (c.strip() for c in codes.split(","))):
+        if code.isdigit() and 1 <= int(code) <= len(ids):
+            found.append(ids[int(code) - 1])
+        elif code.startswith("BP"):
+            found.append(code)
+        else:
+            unknown.append(code)
+    return found, unknown
+
+
+def _review_blueprints(ws: Workspace, conn: sqlite3.Connection, args: argparse.Namespace) -> None:
+    """Ghi duyệt, bỏ. Chỉ nhận blueprint đã in ra ở lần chạy trước: người duyệt phải đọc rồi mới duyệt (16.6)."""
+    from src.analysis import learned_blueprints as lb
+    from src.production.approval import ApprovalError, approve_blueprint, reject_blueprint
+    from src.production.review_cli import load_team
+
+    shown = lb.listing(conn, args.product)
+    if not shown:
+        if args.approve or args.reject:
+            print(
+                "Chưa có blueprint nào được in ra để đọc, nên chưa ghi duyệt. Đọc các blueprint dưới đây rồi điền lại."
+            )
+        return
+    ids, box = [bp.blueprint_id for bp in shown], {"approve": args.approve.strip(), "reject": args.reject.strip()}
+    done = ws.out / "state" / "duyet_blueprint.json"
+    by_number = any(c and not c.strip().startswith("BP") for v in box.values() for c in v.split(","))
+    if by_number and done.is_file() and json.loads(done.read_text(encoding="utf-8")) == box:
+        # bỏ một bản thì số thứ tự dồn lại: áp số cũ lần nữa là duyệt hoặc bỏ nhầm bản khác
+        print(
+            "Các số trong ô duyệt đã ghi ở lần chạy trước nên không áp lại. Muốn duyệt hoặc bỏ thêm thì điền mã BP1_…"
+        )
+        return
+    (yes, odd), (no, odd_too) = _named(args.approve, ids), _named(args.reject, ids)
+    if odd or odd_too:
+        raise StepFailed(f"không có blueprint {', '.join([*odd, *odd_too])}. Hiện có {len(shown)} bản, đánh số từ 1.")
+    team = load_team()
+    try:
+        for code in no:
+            reject_blueprint(conn, code, args.by, team)
+        for code in yes:
+            if code not in no:
+                approve_blueprint(conn, code, args.by, team)
+    except ApprovalError as exc:
+        raise StepFailed(f"chưa ghi được việc duyệt: {exc}") from exc
+    if any(box.values()):
+        done.parent.mkdir(parents=True, exist_ok=True)
+        done.write_text(json.dumps(box, ensure_ascii=False), encoding="utf-8")
+
+
+def step_blueprint(ws: Workspace, args: argparse.Namespace, make_gateway: Callable[[sqlite3.Connection], Any]) -> int:
+    """Video học bán tốt → blueprint → in cho người đọc → ghi duyệt. Chưa duyệt bản nào thì dừng ở đây."""
+    from src.analysis import learned_blueprints as lb
+    from src.discovery.product_store import upsert_product
+    from src.evaluation.eval_config import load_eval_config
+    from src.models.providers.base import ProviderConfigError
+    from src.production import blueprint_script
+
+    cfg, eval_cfg = load_production_config(), load_eval_config()
+    rules = eval_cfg["blueprint"]["learned"]
+    want = args.blueprints or int(cfg["own_source"]["script"]["count"])
+    product = args.product_name.strip() or args.product
+    learning = args.drive_dir / "out" / "gen" / "state" / "factory.db"
+    with (REPO_ROOT / rules["csv"]).open(encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    db = _blueprint_db(ws)
+    conn = open_db(db)
+    try:
+        upsert_product(conn, product_id=args.product, sku_code=args.product, product_name=product)
+        save_facts(conn, args.product, args.facts)
+        _review_blueprints(ws, conn, args)
+        if len(lb.listing(conn, args.product)) < want:
+            if learning.is_file():
+                lb.import_learning(conn, learning, [])
+                picks = lb.pick_sources(rows, lb.spoken_words(conn), rules)
+                lb.import_learning(conn, learning, picks)
+                print(
+                    f"Học dàn ý từ {len(picks)} video bán tốt của bộ học. Lần đầu mất vài phút mỗi video.", flush=True
+                )
+                try:
+                    lb.prepare(conn, make_gateway(conn), picks, args.product, want=want, product=product, cfg=eval_cfg)
+                except ProviderConfigError as exc:  # thiếu thư viện embedding thì không kiểm chép được, không bỏ qua
+                    raise StepFailed(str(exc)) from exc
+            elif not lb.listing(conn, args.product):
+                raise StepFailed(f"chưa có bộ video học {learning}. Bỏ tick THEO_BLUEPRINT để viết theo bảng gen.")
+        found = lb.listing(conn, args.product)
+        if not found:
+            raise StepFailed("chưa lập được blueprint nào, xem lý do từng video ở trên.")
+        sold = {r["video_id"]: f"bán {r['units_sold']} món" for r in rows}
+        links = {r["video_id"]: r["canonical_url"] for r in conn.execute("SELECT * FROM discovered_videos")}
+        scenes = _own_scenes(ws, cfg)
+        for i, bp in enumerate(found, 1):
+            vid = bp.source_video_ids[0]
+            print(blueprint_script.describe(i, bp, scenes, args.facts, url=links.get(vid, vid), sold=sold.get(vid, "")))
+        ready = sum(bp.review_status == "approved" for bp in found)
+        if not ready:
+            raise StepFailed(
+                "chưa duyệt blueprint nào. Đọc các blueprint ở trên, điền số thứ tự vào ô DUYET_BLUEPRINT "
+                "(ví dụ 1,3 hoặc tất cả) rồi chạy tiếp từ phần này."
+            )
+        print(f"\nĐã duyệt {ready}/{len(found)} blueprint. Mỗi blueprint đã duyệt cho một kịch bản.")
+    finally:
+        conn.close()
+        ws.save(db)
+    return 0
+
+
+def _keep_old_scripts(ws: Workspace) -> None:
+    """Cất kịch bản cũ cạnh bản mới thay vì ghi đè."""
+    if ws.scripts_json.is_file():
+        folder = ws.out / "scripts"
+        folder.mkdir(parents=True, exist_ok=True)
+        kept = folder / f"cu_{datetime.now():%m%d-%H%M%S}.json"
+        shutil.copy2(ws.scripts_json, kept)
+        print(f"Kịch bản cũ được cất ở {kept}")
+
+
+def step_write_blueprint(
+    ws: Workspace, args: argparse.Namespace, make_gateway: Callable[[sqlite3.Connection], Any]
+) -> int:
+    """Mỗi blueprint đã duyệt một kịch bản (8.5). Gateway dùng DB blueprint để REF-06 so prompt với lời video học."""
+    from src.analysis import learned_blueprints as lb
+    from src.production import blueprint_script, scene_script
+
     cfg = load_production_config()
-    scenes = scene_script.scenes_from(own_scan.read_labels(labels), own_scan.read_edits(labels), cfg)
+    scenes, product = _own_scenes(ws, cfg), args.product_name.strip() or args.product
+    conn = open_db(_blueprint_db(ws))
+    try:
+        found = [bp for bp in lb.listing(conn, args.product) if bp.review_status == "approved"]
+        found = found[: int(cfg["own_source"]["script"]["count"])]
+        if not found:
+            raise StepFailed("chưa duyệt blueprint nào. Chạy phần blueprint, đọc rồi điền ô DUYET_BLUEPRINT.")
+        old = json.loads(ws.scripts_json.read_text(encoding="utf-8"))["scripts"] if ws.scripts_json.is_file() else []
+        if not args.new_scripts and {s.get("blueprint_id") for s in old} == {bp.blueprint_id for bp in found}:
+            print(f"Dùng lại kịch bản đã có trong {ws.out / 'scripts'} (tick KICH_BAN_MOI để viết lại).")
+            scripts = scene_script.review_existing(
+                old, scenes, product=product, facts=args.facts, cfg=cfg, gateway=lambda: make_gateway(conn)
+            )
+            if scripts is None:
+                return 0
+        else:
+            save_facts(conn, args.product, args.facts)
+            plans = [
+                blueprint_script.recipe(f"KB{i:02d}", bp, scenes, args.facts, lb.still_excluded(conn, bp))
+                for i, bp in enumerate(found, 1)
+            ]
+            for plan in plans:
+                steps = " → ".join(s["ten"] for s in plan["outline"]["steps"])
+                print(f"  {plan['script_id']} theo {plan['outline']['blueprint_id']}: {steps}")
+            scripts = scene_script.write_scripts(
+                scenes, plans, product=product, facts=args.facts, cfg=cfg, gateway=make_gateway(conn),
+                sources=learned_lines(args.drive_dir),
+            )  # fmt: skip
+            _keep_old_scripts(ws)
+    finally:
+        conn.close()
+        ws.save(_blueprint_db(ws))
+    _save_scripts(ws, scripts)
+    return 0
+
+
+def _save_scripts(ws: Workspace, scripts: list[dict[str, Any]]) -> None:
+    from src.production import scene_script
+
+    text = json.dumps({"scripts": scripts}, ensure_ascii=False, indent=1)
+    for folder in (ws.scripts_dir, ws.out / "scripts"):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "latest.json").write_text(text, encoding="utf-8")
+        (folder / "latest.md").write_text(scene_script.to_markdown(scripts), encoding="utf-8")
+
+
+def step_write_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callable[[sqlite3.Connection], Any]) -> int:
+    from src.production import scene_script
+
+    if _blueprint_db(ws).is_file() and not args.no_blueprint:
+        return step_write_blueprint(ws, args, make_gateway)
+    cfg = load_production_config()
+    scenes = _own_scenes(ws, cfg)
     product = args.product_name.strip() or args.product
     conn = open_db(ws.footage_db)
     try:
@@ -370,11 +568,7 @@ def step_write_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callab
             )
     finally:
         conn.close()
-    text = json.dumps({"scripts": scripts}, ensure_ascii=False, indent=1)
-    for folder in (ws.scripts_dir, ws.out / "scripts"):
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / "latest.json").write_text(text, encoding="utf-8")
-        (folder / "latest.md").write_text(scene_script.to_markdown(scripts), encoding="utf-8")
+    _save_scripts(ws, scripts)
     return 0
 
 
@@ -429,7 +623,7 @@ def step_plan(ws: Workspace, args: argparse.Namespace, factory: Callable[[Path],
             except (StepFailed, DraftError) as exc:
                 print(f"\n{sid}: KHÔNG lập được kế hoạch: {exc}")
                 continue
-            log = {"script_id": sid, "genes": script.get("genes")}
+            log = {"script_id": sid, "genes": script.get("genes"), "blueprint_id": script.get("blueprint_id")}
             data = {"voice": args.voice, "include_review": args.review, "plan_input": plan, "so": log}
             text = json.dumps(data, ensure_ascii=False, indent=2)
             (plans_dir / f"{sid}.json").write_text(text, encoding="utf-8")
@@ -547,7 +741,7 @@ def step_render(
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices=["nap-canh", "kich-ban", "ke-hoach", "dung", "duyet"])
+    p.add_argument("step", choices=["nap-canh", "blueprint", "kich-ban", "ke-hoach", "dung", "duyet"])
     p.add_argument("--drive-dir", type=Path, default=Path("/content/drive/MyDrive/suongvideo"))
     p.add_argument("--work-root", type=Path, default=Path("/content/svf_work"))
     p.add_argument("--product", required=True)
@@ -560,8 +754,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--voice", default="Hải Đăng")
     p.add_argument("--review", action="store_true", help="dùng cả cảnh đang chờ duyệt chất lượng")
     p.add_argument("--new-scripts", action="store_true", help="viết lại kịch bản dù đã có")
-    p.add_argument("--approve", default="", help="mã video hoặc mã kịch bản đã xem và đồng ý dùng")
-    p.add_argument("--reject", default="", help="mã video hoặc mã kịch bản muốn bỏ")
+    p.add_argument("--blueprints", type=int, default=0, help="số blueprint cần có; 0 là bằng số kịch bản")
+    p.add_argument("--no-blueprint", action="store_true", help="viết theo bảng gen trội như trước")
+    p.add_argument("--by", default="", help="id người duyệt có vai reviewer trong configs/team.yaml")
+    p.add_argument("--approve", default="", help="mã video, mã kịch bản hoặc số thứ tự blueprint đã xem và đồng ý dùng")
+    p.add_argument("--reject", default="", help="mã video, mã kịch bản hoặc số thứ tự blueprint muốn bỏ")
     p.add_argument("--note", default="")
     p.set_defaults(scripts_json=None)
     return p
@@ -586,15 +783,18 @@ def main(
     try:
         if own_source(args).is_dir() and list_videos(own_source(args)):
             from src.assets.own_label import LabelError
+            from src.models.gateway import SourceTextLeak
             from src.production.scene_script import SceneScriptError
 
             ws = restore_workspace(args, "tu_quay")
             try:
                 if args.step == "nap-canh":
                     return step_scan_own(ws, args, gateway_factory or _gateway)
+                if args.step == "blueprint":
+                    return step_blueprint(ws, args, gateway_factory or _gateway)
                 if args.step == "kich-ban":
                     return step_write_own(ws, args, gateway_factory or _gateway)
-            except (LabelError, SceneScriptError) as exc:
+            except (LabelError, SceneScriptError, SourceTextLeak) as exc:
                 raise StepFailed(str(exc)) from exc
         elif not (args.drive_dir / "footage" / f"footage_{args.product}.zip").is_file():
             raise StepFailed(
@@ -605,6 +805,8 @@ def main(
             raise StepFailed("điền ô QUYEN: chủ kênh đồng ý cho dùng video ở đâu, ngày nào.")
         else:
             ws = open_workspace(args)
+        if args.step == "blueprint":
+            raise StepFailed("viết theo blueprint chỉ dùng được với clip tự quay. Bỏ tick THEO_BLUEPRINT.")
         if args.step == "nap-canh":
             index_footage(ws, args, runner)
         elif args.step == "kich-ban":

@@ -49,6 +49,7 @@ def record(root: Path, name: str, plan: dict[str, Any], *, qa: str, cfg: dict[st
     rows = [r for r in read(root) if r["video"] != name]
     row: dict[str, Any] = {
         "video": name, "kich_ban": plan.get("script_id"), "gen": plan.get("genes") or {}, "qa": qa,
+        "blueprint": plan.get("blueprint_id"),
         "loi": [s["voiceover_vi"] for s in plan["slots"]], "clip_ids": [s["clip_id"] for s in plan["slots"]],
         "dung_luc": f"{datetime.now():%Y-%m-%d %H:%M}", "duyet": None,
     }  # fmt: skip

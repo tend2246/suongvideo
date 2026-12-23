@@ -24,6 +24,7 @@ from src.production.critic import tech_ok, technical_score, watch_video
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
 LINES_PROMPT = PROMPTS / "L10" / "scene_lines_v1.md"
 SCORE_PROMPT = PROMPTS / "L8" / "scene_script_v1.md"
+BLUEPRINT_SCORE_PROMPT = PROMPTS / "L8" / "blueprint_script_v1.md"  # câu có `viec`: chấm theo việc của câu (D-084)
 Kind = Literal["thay_tren_hinh", "co_trong_thong_tin", "cau_dan", "khong_co_can_cu", "tu_nhan_da_dung"]
 WRONG = {
     "khong_co_can_cu": "nói điều hình không cho thấy và chưa có trong thông tin",
@@ -56,8 +57,13 @@ def _facts(facts: str) -> list[str]:
 def _lines(beats: list[dict[str, Any]], seen: dict[str, str]) -> list[dict[str, Any]]:
     return [
         {"so": i, "loi_thoai": b["loi_thoai"], "hinh": seen.get(str(b.get("clip_id")), "không rõ")}
+        | ({"viec": b["viec"]} if b.get("viec") else {})
         for i, b in enumerate(beats, 1)
     ]
+
+
+def _score_prompt(beats: list[dict[str, Any]]) -> Path:
+    return BLUEPRINT_SCORE_PROMPT if all(b.get("viec") for b in beats) else SCORE_PROMPT
 
 
 def line_errors(
@@ -114,29 +120,34 @@ def _grade(
 
 
 def score_script(
-    gateway: Any, beats: list[dict[str, Any]], seen: dict[str, str], *, product: str, cfg: dict[str, Any]
+    gateway: Any,
+    beats: list[dict[str, Any]],
+    seen: dict[str, str],
+    *,
+    product: str,
+    cfg: dict[str, Any],
+    questions: dict[str, list[str]] | None = None,
 ) -> dict[str, Any] | None:
     """Mỗi tiêu chí là hai câu hỏi có/không, số câu "có" là điểm 0–2. Hỏi thẳng mức 0/1/2 thì model 9b gần như chỉ
     trả 0 (D-081); chấm bằng danh sách câu hỏi nhị phân theo CheckEval (EMNLP 2025)."""
-    asked = {
-        f"{cid}.{i}": text for cid, texts in cfg["own_source"]["script"]["questions"].items()
-        for i, text in enumerate(texts, 1)
-    }  # fmt: skip
-    questions = [{"id": k, "text": v} for k, v in asked.items()]
-    variables = {"product": product, "questions": questions, "beats": _lines(beats, seen)}
+    questions = questions or cfg["own_source"]["script"]["questions"]
+    asked = {f"{cid}.{i}": text for cid, texts in questions.items() for i, text in enumerate(texts, 1)}
+    listed = [{"id": k, "text": v} for k, v in asked.items()]
+    variables = {"product": product, "questions": listed, "beats": _lines(beats, seen)}
     try:
-        out = ask_json(gateway, "L8", ScriptScore, SCORE_PROMPT, variables)
+        out = ask_json(gateway, "L8", ScriptScore, _score_prompt(beats), variables)
     except LabelError:
         return None
     scores = {}
-    for cid in cfg["own_source"]["script"]["questions"]:
+    for cid in questions:
         got = [out.tra_loi.get(f"{cid}.{i}") for i in (1, 2)]
         if None not in got:  # thiếu câu trả lời thì để trống tiêu chí, không coi là 0
             level = sum(map(bool, got))
             scores[cid] = CriterionScore.model_validate({"score": level, "evidence": f"{level}/2 câu có", "by": "llm"})
-    return _grade(
+    graded = _grade(
         out.visual_audio_alignment, out.naturalness_pacing, out.weak_slots, out.g7_suspect, scores, cfg, len(beats)
     )
+    return graded | {"thieu": [k for k in asked if out.tra_loi.get(k) is False]}
 
 
 def score_video(
@@ -156,7 +167,7 @@ def score_video(
 
 def fingerprint(beats: list[dict[str, Any]], seen: dict[str, str], *, product: str, facts: str) -> str:
     """Đổi lời, cảnh, mô tả cảnh, thông tin hay prompt thì phải kiểm lại."""
-    prompts = LINES_PROMPT.read_text(encoding="utf-8") + SCORE_PROMPT.read_text(encoding="utf-8")
+    prompts = LINES_PROMPT.read_text(encoding="utf-8") + _score_prompt(beats).read_text(encoding="utf-8")
     data = json.dumps([_lines(beats, seen), product.strip(), _facts(facts), prompts], ensure_ascii=False)
     return hashlib.sha256(data.encode()).hexdigest()[:16]
 

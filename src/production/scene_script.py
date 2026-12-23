@@ -2,6 +2,7 @@
 
 Bốn bước như mục 11.4: L6 chọn và xếp cảnh theo công thức; L7 viết đúng một câu cho mỗi cảnh; code và L10 tìm câu hỏng;
 L9 chỉ viết lại câu hỏng, câu đã đạt giữ nguyên. Sửa hết lượt vẫn hỏng thì bỏ câu đó, hoặc nhãn SUA.
+Công thức có `outline` (blueprint đã duyệt, D-084) thì mỗi câu có một việc riêng: xem `blueprint_script`.
 Kết quả cùng định dạng `scripts/latest.json`, thêm `clip_id` cho mỗi câu và `genes` cho mỗi kịch bản.
 """
 
@@ -20,6 +21,8 @@ from src.assets.own_label import LabelError, ask_json, scene_text
 from src.assets.own_scan import CLIP_PREFIX, merge_review
 from src.evaluation.anti_copy import verbatim_overlaps
 from src.evolution.verifier import load_evolution_config
+from src.models.gateway import SourceTextLeak
+from src.production import blueprint_script as bs
 from src.production import facts as fx
 from src.production import gene_recipe as gr
 from src.production import scene_review as sr
@@ -214,29 +217,38 @@ def _write_one(
 ) -> dict[str, Any]:  # fmt: skip
     """Chọn hình → viết lời theo hình → tìm câu hỏng → chỉ viết lại câu hỏng → chấm điểm."""
     rules, plan_cfg = cfg["own_source"]["script"], load_evolution_config()
-    genes = recipe["genes"]
-    lo, hi = (min(n, len(scenes)) for n in plan_cfg["plan_a"]["beats"][genes["do_dai"]])
-    need = math.ceil(
-        (cfg["campaign"]["duration_sec"]["min"] or 0) * rules["pace"]
-    )  # dưới mức này A7 sẽ chặn vì quá ngắn
+    genes, outline = recipe["genes"], recipe.get("outline")
+    beats_range = [rules["min_beats"], rules["max_beats"]] if outline else plan_cfg["plan_a"]["beats"][genes["do_dai"]]
+    lo, hi = (min(n, len(scenes)) for n in beats_range)
+    need = bs.seconds_to_words(cfg)  # dưới mức này phần dựng video sẽ chặn vì quá ngắn
     base = {
         "product": product, "facts": [f.strip() for f in facts.split(";") if f.strip()],
         "genes": {k: gr.label(v) for k, v in genes.items()},
     }  # fmt: skip
-    title, picks = "", list[dict[str, Any]]()
-    try:
-        got = ask_json(
-            gateway, "L6", SceneOrder, ORDER_PROMPT, base | {"scenes": scenes, "lo": lo, "hi": hi, "avoid": openings}
-        )
-        title, picks = got.tieu_de, [p.model_dump() for p in got.canh]
-    except LabelError as exc:
-        print(f"  {recipe['script_id']}: model chưa chọn được hình ({exc}), lấy thứ tự mặc định")
-    order = settle(picks, scenes, genes["kieu_demo"], lo, hi, openings, need)
-    openings.append(order[0]["canh"])
+    title, picks, missing = "", list[dict[str, Any]](), list[str]()
     by_no = {s["so"]: s for s in scenes}
-    slots = [by_no[o["canh"]] | {"so": i, "canh": o["canh"], "y": o["y"]} for i, o in enumerate(order, 1)]
+    if outline:
+        base |= {"criteria": outline["criteria"], "objections": outline["objections"]}
+        title, slots, missing = bs.choose(gateway, outline, scenes, base, hi=hi, need=need, avoid=openings)
+    else:
+        try:
+            got = ask_json(
+                gateway,
+                "L6",
+                SceneOrder,
+                ORDER_PROMPT,
+                base | {"scenes": scenes, "lo": lo, "hi": hi, "avoid": openings},
+            )
+            title, picks = got.tieu_de, [p.model_dump() for p in got.canh]
+        except LabelError as exc:
+            print(f"  {recipe['script_id']}: model chưa chọn được hình ({exc}), lấy thứ tự mặc định")
+        order = settle(picks, scenes, genes["kieu_demo"], lo, hi, openings, need)
+        slots = [by_no[o["canh"]] | {"so": i, "canh": o["canh"], "y": o["y"]} for i, o in enumerate(order, 1)]
+    openings.append(slots[0]["canh"])
+    count, opening = len(slots), slots[0]["kieu"] if outline else genes["mo_dau"]
+    lines_prompt, fix_prompt = (bs.LINES_PROMPT, bs.FIX_PROMPT) if outline else (LINES_PROMPT, FIX_PROMPT)
     got_lines = ask_json(
-        gateway, "L7", SceneLines, LINES_PROMPT, base | {"slots": slots, "each": math.ceil(need / len(slots))}
+        gateway, "L7", SceneLines, lines_prompt, base | {"slots": slots, "each": math.ceil(need / len(slots))}
     )
     text = {c.so: tidy(c.loi_thoai) for c in got_lines.cau}
     seen = {s["clip_id"]: s["hinh"] for s in scenes}
@@ -250,9 +262,8 @@ def _write_one(
             errors[s["so"]] = (
                 check_line(beat, by_no, facts, cfg, product)
                 + copied(beat["loi_thoai"], sources)
-                + shape_errors(
-                    beat["loi_thoai"], first=s["so"] == 1, last=s["so"] == len(order), opening=genes["mo_dau"], cfg=cfg
-                )
+                + shape_errors(beat["loi_thoai"], first=s["so"] == 1, last=s["so"] == count, opening=opening, cfg=cfg)
+                + (bs.barred_claims(beat["loi_thoai"], outline) if outline else [])
             )
         clean_ones = [s for s in fresh if not errors[s["so"]]]
         if clean_ones:
@@ -283,10 +294,14 @@ def _write_one(
         return out
 
     def rewrite(bad: dict[int, list[str]]) -> None:
-        full = [s | {"loi_thoai": text.get(s["so"], ""), "loi": bad.get(s["so"], [])} for s in slots]
+        full = []
+        for s in slots:
+            now = text.get(s["so"], "")  # câu chép lời video học không được quay lại prompt (REF-06)
+            shown = "(viết câu khác hẳn)" if copied(now, sources) else now
+            full.append(s | {"loi_thoai": shown, "loi": bad.get(s["so"], [])})
         try:
-            fixed = ask_json(gateway, "L9", SceneLines, FIX_PROMPT, base | {"slots": full})
-        except LabelError:
+            fixed = ask_json(gateway, "L9", SceneLines, fix_prompt, base | {"slots": full})
+        except (LabelError, SourceTextLeak):
             return
         for c in fixed.cau:
             if c.so in bad:
@@ -300,7 +315,7 @@ def _write_one(
         bad = inspect()
     for n in sorted(bad, reverse=True):  # câu giữa sửa mãi không được thì bỏ, video vẫn đủ ý
         left = sum(length(s["so"]) for s in slots) - length(n)
-        if verdict[n][1] and 1 < n < len(order) and len(slots) > min(rules["min_beats"], lo) and left >= need:
+        if verdict[n][1] and 1 < n < count and len(slots) > min(rules["min_beats"], lo) and left >= need:
             slots = [s for s in slots if s["so"] != n]
             del bad[n], verdict[n]
 
@@ -309,20 +324,28 @@ def _write_one(
         beats = [
             {"phan": "hook" if i == 0 else "cta" if i == last else "body", "loi_thoai": text.get(s["so"], ""),
              "clip_id": s["clip_id"]}
+            | ({k: s[k] for k in ("buoc", "ten_buoc", "viec")} if outline else {})
             for i, s in enumerate(slots)
         ]  # fmt: skip
         place = {s["so"]: i for i, s in enumerate(slots, 1)}
         return {
             "script_id": recipe["script_id"], "tieu_de": tidy(title) or beats[0]["loi_thoai"][:60], "genes": genes,
             "beats": beats, "loi_can_sua": [f"câu {place[n]}: {e}" for n, es in sorted(bad.items()) for e in es],
-        }  # fmt: skip
+        } | (
+            {"blueprint_id": outline["blueprint_id"], "luu_y": [*outline["notes"], *missing]} if outline else {}
+        )  # fmt: skip
 
     script = result()
     grade(script, seen, product=product, facts=facts, cfg=cfg, gateway=gateway)
     score = script["diem"]
-    if not bad and score and not score["dat"] and score["cau_yeu"]:  # 11.7: dưới mức đạt thì sửa câu yếu một lượt
-        numbers = [slots[w - 1]["so"] for w in score["cau_yeu"]]
-        rewrite({n: ["câu gượng, lặp ý hoặc chưa khớp hình"] for n in numbers})
+    fixes: dict[int, list[str]] = {}
+    if not bad and score and not score["dat"]:  # 11.7: dưới mức đạt thì sửa câu yếu một lượt
+        fixes = {slots[w - 1]["so"]: ["câu gượng, lặp ý hoặc chưa khớp hình"] for w in score["cau_yeu"]}
+    if not bad and score and outline:  # 11.4: tiêu chí đích chưa đạt thì sửa câu có việc đó
+        for n, why in bs.unmet(score, slots, outline).items():
+            fixes[n] = [*fixes.get(n, []), *why]
+    if fixes:
+        rewrite(fixes)
         bad = inspect()
         again = result()
         grade(again, seen, product=product, facts=facts, cfg=cfg, gateway=gateway)
@@ -368,7 +391,8 @@ def grade(
     script: dict[str, Any], seen: dict[str, str], *, product: str, facts: str, cfg: dict[str, Any], gateway: Any
 ) -> None:
     """Chấm điểm rồi gắn nhãn: DANG khi hết lỗi và điểm kỹ thuật đạt (11.7)."""
-    script["diem"] = d = sr.score_script(gateway, script["beats"], seen, product=product, cfg=cfg)
+    questions = bs.questions() if script.get("blueprint_id") else None
+    script["diem"] = d = sr.score_script(gateway, script["beats"], seen, product=product, cfg=cfg, questions=questions)
     script["status"] = "DANG" if not script["loi_can_sua"] and d is not None and d["dat"] else "SUA"
     script["da_kiem"] = sr.fingerprint(script["beats"], seen, product=product, facts=facts)
 
@@ -404,9 +428,13 @@ def to_markdown(scripts: Sequence[dict[str, Any]]) -> str:
         lines.append(f"\n## {s['script_id']} · {s['status']} · {s['tieu_de']}\n\n")
         if "diem" in s:
             lines.append(f"Điểm máy chấm, chỉ để tham khảo: {sr.describe(s['diem'])}\n\n")
-        if s.get("genes"):
+        if s.get("blueprint_id"):
+            lines.append(f"Theo blueprint {s['blueprint_id']}\n\n")
+        elif s.get("genes"):
             lines.append(f"Công thức: {' + '.join(gr.label(v) for v in s['genes'].values())}\n\n")
-        lines += [f"- **{b['phan']}**: {b['loi_thoai']}\n" for b in s["beats"]]
+        lines += [f"- **{b.get('ten_buoc') or b['phan']}**: {b['loi_thoai']}\n" for b in s["beats"]]
+        if s.get("luu_y"):
+            lines.append("\nNên quay thêm hoặc khai thêm:\n\n" + "".join(f"- {n}\n" for n in s["luu_y"]))
         if s.get("loi_can_sua"):
             lines.append("\nCần sửa:\n\n" + "".join(f"- {e}\n" for e in s["loi_can_sua"]))
     return "".join(lines)
