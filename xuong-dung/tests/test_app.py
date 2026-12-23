@@ -297,6 +297,20 @@ def test_luong_nhan_sua_xuat_gui_nhap(web: TestClient, tk: tuple[TikTok, TikTokG
     assert not list(Path(may_chu.KHO.goc).glob(".tai-*"))
 
 
+def test_mo_ta_va_ket_qua_duyet(web: TestClient, lop: Path) -> None:
+    assert web.get("/api/duyet").json() == {"chu": "", "tu_gui": False}
+    for ma, plan in (("a1", "A"), ("a2", "A"), ("a3", "A"), ("b1", "B")):
+        web.post("/api/du-an", files={"tep": ("a.zip", goi(lop, ma, {"plan": plan, "mo_ta_dang": "Xem nhé\n#tai"}))})
+    assert web.get("/api/du-an/a1").json()["trang_thai"]["mo_ta_dang"] == "Xem nhé\n#tai"
+    for ma, buoc in (("a1", "san_sang"), ("a2", "da_dang"), ("b1", "san_sang")):
+        web.patch(f"/api/du-an/{ma}", json={"buoc": buoc})
+    for ma in ("a2", "a3"):  # bỏ sau khi đăng chỉ là dọn kho
+        web.delete(f"/api/du-an/{ma}")
+    assert web.get("/api/duyet").json()["chu"] == "dat: a1, a2; bo: a3"
+    web.post("/api/du-an", files={"tep": ("a.zip", goi(lop, "a3", {"plan": "A"}))})  # nhập lại thì duyệt lại từ đầu
+    assert web.get("/api/duyet").json()["chu"] == "dat: a1, a2"
+
+
 def test_nhan_mp4_ghep_san(web: TestClient, lop: Path) -> None:
     ma = web.post("/api/du-an", files={"tep": ("Video của tôi.mp4", (lop / "hinh.mp4").read_bytes())}).json()["ma"]
     assert web.get(f"/api/du-an/{ma}/oreel").status_code == 200

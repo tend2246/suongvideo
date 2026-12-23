@@ -112,6 +112,12 @@ def quet() -> dict[str, Any]:
     return {"moi": KHO.quet(), "loi_nhan": KHO.loi_nhan}
 
 
+@app.get("/api/duyet")
+def duyet() -> dict[str, Any]:
+    tu_gui = any(Path(x).name == "xuong_dung" for x in KHO.cau_hinh()["thu_muc_nhan"])
+    return {"chu": KHO.ket_qua_duyet(), "tu_gui": tu_gui}
+
+
 class ThuMuc(BaseModel):
     thu_muc: list[str]
 

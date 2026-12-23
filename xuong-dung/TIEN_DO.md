@@ -10,6 +10,8 @@ KHÔNG sửa file Plan A, Plan B của `suongvideo`: chỉ đọc rồi tạo b�
 - Thêm nhạc, cắt nhạc theo hình, xuất 1080×1920, bản xuất tự về Xưởng
 - `CAI_DAT.bat` từ thư mục trống (303 giây) và `CHAY.bat`
 - Plan A xuất gói ngay trong A7 (cả video không đạt QA), Plan B ngay trong ô 8 và xuất lại không cần GPU: chạy thử các ô notebook với thư mục giả
+- Mô tả và hashtag tự soạn, duyệt trong Xưởng rồi trả kết quả về sổ video của Plan A (thử với lệnh `duyet` thật của Plan A, sổ giả)
+- Plan B: giọng cân về -14 LUFS, phụ đề Be Vietnam Pro giống Xưởng, clip dư 0,5 giây: chạy nguyên ô 3 và ô 8 với giọng giả
 - Gửi nháp TikTok với máy chủ giả lập; đăng thẳng mới có test tự động
 
 ## Chưa kiểm chứng

@@ -20,14 +20,19 @@ Mỗi lần dùng: bấm đúp `CHAY.bat`. Trình duyệt mở `http://localhost
 ## Làm một video
 
 1. **Trên Colab**: mở `notebooks/plan_a_tach_lop.ipynb` hoặc `notebooks/plan_b_tach_lop.ipynb`. Dựng xong là gói tách lớp tự vào Drive, không phải chạy thêm ô nào:
-   - **Plan A**: ô A7 xuất gói cho mọi video vừa dựng, kể cả video không đạt kiểm lỗi, để bạn sửa tay. Video bạn bỏ ở A9 thì gói được cất vào `xuong_dung/da_bo/`, Xưởng không tự nhận.
-   - **Plan B**: ô 8 xuất gói. Muốn xuất lại ở phiên khác thì chỉ cần chạy ô cuối cùng (tick `XUAT_LAI`), không cần GPU.
+   - **Plan A**: ô A7 xuất gói cho mọi video vừa dựng, kể cả video không đạt kiểm lỗi, để bạn sửa tay. Video đã bỏ thì gói được cất vào `xuong_dung/da_bo/`, Xưởng không tự nhận.
+   - **Plan B**: ô 8 xuất gói. Muốn xuất lại ở phiên khác thì chỉ cần chạy ô cuối cùng (tick `XUAT_LAI`), không cần GPU. Mỗi clip Vy làm dư 0,5 giây ở cuối để kéo dài được; đổi ở `DU_CLIP` (ô 1), để 0 thì ô 7 chạy nhanh hơn một chút.
+   - Hashtag điền ở `HASHTAG` (A1 hoặc ô 1). Mô tả đăng tự soạn từ câu mở đầu và câu mời cuối của video, sửa lại được trong Xưởng.
 2. **Đưa gói về máy**, một trong hai cách:
    - Có [Google Drive cho máy tính](https://www.google.com/drive/download/): Xưởng tự thấy gói mới trong `suongvideo/xuong_dung`. Nếu thư mục `suongvideo` là thư mục được chia sẻ, vào Drive trên web, chuột phải vào nó, chọn **Sắp xếp → Thêm lối tắt**, đặt vào Drive của tôi. Xưởng không tự thấy thì bấm **Thư mục nhận từ Colab** ở góc dưới bên trái để chỉ đường.
    - Không có: tải file ZIP từ Drive rồi kéo thả vào cửa sổ Xưởng.
 3. **Sửa**: chọn dự án, bấm **Mở trình chỉnh sửa**. Mọi thay đổi tự lưu sau 8 giây. **Bản gốc** mở lại đúng bản từ Colab.
 4. **Xuất**: bấm **Xuất** ở góc trên bên phải, rồi **Xuất video** (đừng bấm **Xuất nhanh**: nút đó xuất theo cỡ của cảnh gốc, có thể thấp hơn 1080×1920). Video tự về Xưởng, không vào thư mục Tải xuống. Mỗi lần xuất là một bản riêng, bản cũ vẫn còn.
 5. **Đăng**: bấm **Về Xưởng để đăng**, đọc các mục cần xem lại, rồi **Đăng TikTok…**
+6. **Duyệt (Plan A)**: duyệt ngay trong Xưởng, sau khi đã sửa, thay cho ô A9.
+   - Dự án ở bước **Sẵn sàng đăng** hoặc **Đã đăng** là đã duyệt. Xuất video xong thì dự án tự sang bước **Sẵn sàng đăng**.
+   - **Bỏ dự án** là bỏ video, trừ khi video đã đăng.
+   - Máy có Google Drive cho máy tính thì Plan A tự đọc kết quả ở A7 và A9. Không có thì bấm **Chép kết quả duyệt** ở góc dưới bên trái, rồi dán vào ô `TU_XUONG` ở A9.
 
 ### Các lớp trong trình sửa
 
@@ -35,7 +40,7 @@ Mỗi lần dùng: bấm đúp `CHAY.bat`. Trình duyệt mở `http://localhost
 |---|---|
 | Nhãn AI | Chữ "Nhân vật do AI tạo" (chỉ video có nhân vật AI) |
 | Phụ đề | Mỗi dòng một khối, sửa chữ được, có từ nhấn màu vàng |
-| Cảnh | Hình từng cảnh, chưa in phụ đề. Plan A có dư tối đa 1 giây mỗi đầu để kéo dài |
+| Cảnh | Hình từng cảnh, chưa in phụ đề. Plan A có dư tối đa 1 giây mỗi đầu, clip của Plan B dư khoảng 0,5 giây ở cuối để kéo dài |
 | Giọng đọc | Giọng riêng của từng cảnh |
 | Nhạc nền | Nhạc, tự nhỏ lại khi có giọng (nếu bản dựng có nhạc) |
 

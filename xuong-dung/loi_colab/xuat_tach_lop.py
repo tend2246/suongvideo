@@ -12,13 +12,16 @@ Gói là một file `<mã>.zip`:
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import re
 import shutil
 import sqlite3
 import subprocess
 import tempfile
 import unicodedata
+import urllib.request
 import zipfile
 from collections.abc import Callable
 from datetime import datetime
@@ -30,6 +33,15 @@ RONG, CAO, FPS = 1080, 1920, 30
 DU_GIAY = 1.0  # phần dư mỗi đầu cảnh, để kéo dài cảnh khi sửa
 KIEU_PHU_DE = {"font": "Be Vietnam Pro", "co": 64, "mau": "#FFFFFF", "mau_nhan": "#FFE500", "vien": "#000000",
                "day_vien": 4, "le_duoi": 420}  # fmt: skip
+
+
+# Cùng phông với Xưởng và Plan A (giấy phép OFL). Cỡ chữ trong file .ass là chiều cao dòng, nên đổi phông phải đổi cỡ.
+PHONG = "Be Vietnam Pro"
+PHONG_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro/BeVietnamPro-Bold.ttf"
+PHONG_SHA256 = "7f738fe5c43c8872807b20e2d30d42163618de8a4daf7f48a939adac32c16847"
+THU_MUC_PHONG = Path("/usr/local/share/fonts")
+CAO_DONG = {"Be Vietnam Pro": 1.526, "DejaVu Sans": 1.164}
+TEP_DUYET = "duyet_tu_xuong.txt"
 
 
 class XuatLoi(RuntimeError):
@@ -150,8 +162,23 @@ def _khung(ma: str, ten: str, plan: str, san_pham: str) -> dict[str, Any]:
         "khung": {"rong": RONG, "cao": CAO, "fps": FPS},
         "thoi_luong": 0.0, "can_nhan_ai": plan == "B", "chu_nhan_ai": None,
         "canh": [], "phu_de": [], "kieu_phu_de": dict(KIEU_PHU_DE), "nhac": None,
-        "ban_ghep": None, "qa": None, "diem": None, "trung": [],
+        "ban_ghep": None, "qa": None, "diem": None, "trung": [], "mo_ta_dang": "",
     }  # fmt: skip
+
+
+def soan_mo_ta(loi: list[str], the: str, ten: str) -> str:
+    """Mô tả đăng: câu mở đầu, câu mời cuối và hashtag. Chỉ dùng lời đã có trong video nên không nói thêm tính năng nào.
+
+    `the` để trống thì lấy tên sản phẩm làm hashtag."""
+    cau = [c.strip() for c in loi if c.strip()]
+    chon = [cau[0], cau[-1]] if len(cau) > 1 else cau
+    chu = " ".join(c if c[-1] in ".!?…" else f"{c}." for c in chon)
+    if the.strip():
+        tu = the.split("#") if "#" in the else re.split(r"[\s,;]+", the)
+        nhan = [re.sub(r"[^\w]+", "", x) for x in tu]
+    else:
+        nhan = [_ma_an_toan(ten).replace("-", "").lower()] if ten.strip() else []
+    return f"{chu}\n{' '.join(f'#{x}' for x in dict.fromkeys(nhan) if x)}".strip()
 
 
 # ---------------------------------------------------------------- Plan A
@@ -159,7 +186,7 @@ def _khung(ma: str, ten: str, plan: str, san_pham: str) -> dict[str, Any]:
 
 def xuat_plan_a(
     run_dir: Path, db: Path, thu_muc_ra: Path, *, ten: str = "", nhac: Path | None = None, diem: Path | None = None,
-    trung: list[str] | None = None,
+    trung: list[str] | None = None, the: str = "", ten_san_pham: str = "",
 ) -> Path:  # fmt: skip
     """`run_dir` là thư mục của `run_pipeline_a`; `db` là footage.db (chỉ mở để đọc)."""
     run_dir = Path(run_dir)
@@ -220,6 +247,7 @@ def xuat_plan_a(
         du_an["qa"] = _doc_json(run_dir / "qa_report.json")
         du_an["diem"] = _doc_json(Path(diem)) if diem else None
         du_an["trung"] = list(trung or [])
+        du_an["mo_ta_dang"] = soan_mo_ta([c["loi"] for c in du_an["canh"]], the, ten_san_pham)
         return _dong_goi(tam, du_an, Path(thu_muc_ra))
 
 
@@ -239,7 +267,7 @@ def _so_video(drive: Path, san_pham: str) -> dict[str, dict[str, Any]]:
 
 
 def xuat_tat_ca_plan_a(
-    work_root: Path, drive: Path, san_pham: str, *, ten: str = "", xuat_lai: bool = True
+    work_root: Path, drive: Path, san_pham: str, *, ten: str = "", the: str = "", xuat_lai: bool = True
 ) -> list[Path]:
     """Mọi video Plan A đã dựng trong phiên Colab này, kể cả bản không đạt QA (để sửa tay thay vì bỏ).
 
@@ -268,7 +296,7 @@ def xuat_tat_ca_plan_a(
         diem = Path(drive) / "out" / san_pham / "plan_a" / "videos" / f"{run.name}_diem.json"
         try:
             goi = xuat_plan_a(run, work / "footage.db", ra, ten=" · ".join([ten, *kich_ban_va_gio]) if ten else "",
-                              diem=diem, trung=dong.get("trung"))  # fmt: skip
+                              diem=diem, trung=dong.get("trung"), the=the, ten_san_pham=ten)  # fmt: skip
         except (XuatLoi, OSError) as exc:  # một video lỗi thì vẫn xuất các video còn lại
             loi.append(f"{run.name}: {exc}")
             continue
@@ -277,6 +305,29 @@ def xuat_tat_ca_plan_a(
     if loi:
         raise XuatLoi("; ".join(loi))
     return xong
+
+
+def nhan_duyet(drive: Path, san_pham: str, plan_a: Callable[..., None], phan: str, dan: str = "") -> None:
+    """Ghi kết quả duyệt trong Xưởng vào sổ video, bằng đúng lệnh `duyet` của Plan A.
+
+    `dan` là dòng chép từ Xưởng (`dat: a, b; bo: c`); để trống thì đọc file Xưởng ghi vào thư mục Drive."""
+    tep = Path(drive) / "xuong_dung" / TEP_DUYET
+    chu = dan.strip() or (tep.read_text(encoding="utf-8") if tep.is_file() else "")
+    so = {_ma_an_toan(video): dong for video, dong in _so_video(drive, san_pham).items()}
+    moi: dict[str, list[str]] = {"dat": [], "bo": []}
+    for m in re.finditer(r"\b(dat|bo):([^;]*)", chu):
+        for ma in (x.strip() for x in m[2].split(",")):
+            if ma in so and so[ma].get("duyet") != m[1]:  # video không đạt QA không có trong sổ
+                moi[m[1]].append(so[ma]["video"])
+    if not any(moi.values()):
+        print("Xưởng Dựng: không có kết quả duyệt mới.")
+        return
+    try:
+        plan_a("duyet", phan, "--approve", ",".join(moi["dat"]), "--reject", ",".join(moi["bo"]),
+               "--note", "Duyệt trong Xưởng Dựng")  # fmt: skip
+    except RuntimeError as exc:
+        print(f"Chưa ghi được kết quả duyệt của Xưởng Dựng: {exc}")
+    dong_bo_duyet(drive, san_pham)
 
 
 def dong_bo_duyet(drive: Path, san_pham: str) -> None:
@@ -295,9 +346,87 @@ def dong_bo_duyet(drive: Path, san_pham: str) -> None:
 # ---------------------------------------------------------------- Plan B
 
 
+def cai_phong() -> None:
+    """Cài phông phụ đề của Xưởng lên máy Colab. Không tải được thì ô 8 giữ phông cũ."""
+    dich = THU_MUC_PHONG / "BeVietnamPro-Bold.ttf"
+    try:
+        with urllib.request.urlopen(PHONG_URL, timeout=60) as r:
+            data = r.read()
+        if hashlib.sha256(data).hexdigest() != PHONG_SHA256:
+            raise XuatLoi("file tải về không đúng bản đã kiểm")
+        dich.parent.mkdir(parents=True, exist_ok=True)
+        dich.write_bytes(data)
+        _chay(["fc-cache", "-f", str(dich.parent)])
+    except (OSError, XuatLoi) as exc:
+        dich.unlink(missing_ok=True)
+        print(f"Chưa cài được phông {PHONG}, phụ đề dùng phông cũ: {exc}")
+
+
+def doi_phong(ass: list[str]) -> list[str]:
+    """Đổi các dòng `Style:` sang phông, cỡ và chỗ đặt nhãn giống Xưởng. Chưa cài được phông thì giữ nguyên."""
+    if not (THU_MUC_PHONG / "BeVietnamPro-Bold.ttf").is_file():
+        return ass
+    cot: list[str] = []
+    ra = []
+    for dong in ass:
+        if dong.startswith("Format:") and "Fontname" in dong:
+            cot = [c.strip() for c in dong.removeprefix("Format:").split(",")]
+        elif dong.startswith("Style:"):
+            st = dict(zip(cot, [v.strip() for v in dong.removeprefix("Style:").split(",")], strict=True))
+            st["Fontsize"] = str(round(float(st["Fontsize"]) * CAO_DONG[PHONG] / CAO_DONG.get(st["Fontname"], 1.2)))
+            st |= {"Fontname": PHONG, "Bold": "1"}
+            if st["Name"] == "Nhan":  # nhãn AI: giữa, trên cùng
+                st["Alignment"] = "8"
+            dong = f"Style: {','.join(st.values())}"
+        ra.append(dong)
+    return ra
+
+
+def so_khung(can: int, du_giay: float, toi_da: int, fps: int = 24) -> int:
+    """Số khung LTX (dạng 8k+1) cho một clip: đủ `can` khung, thêm phần dư để kéo dài cảnh, phần dư không vượt `toi_da`."""
+
+    def tron(n: int) -> int:
+        return ((n - 1 + 7) // 8) * 8 + 1
+
+    return max(tron(can), min(toi_da, tron(can + math.ceil(du_giay * fps))))
+
+
+def _do_to(wav: list[Path]) -> float:
+    """Độ to (LUFS) của các file nối liền nhau."""
+    vao = [x for f in wav for x in ("-i", str(f))]
+    loc = "".join(f"[{i}:a]" for i in range(len(wav))) + f"concat=n={len(wav)}:v=0:a=1,loudnorm=print_format=json"
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", *vao, "-filter_complex", loc, "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)  # fmt: skip
+    m = re.search(r'"input_i"\s*:\s*"(-?[\d.]+)"', p.stderr)  # im lặng hoàn toàn thì ffmpeg ghi -inf
+    if p.returncode or not m:
+        raise XuatLoi(f"không đo được độ to: {p.stderr[-300:]}")
+    return float(m[1])
+
+
+def can_do_to(wav: list[Path], dich: float = -14.0) -> None:
+    """Đưa giọng về độ to của Plan A (-14 LUFS). Mọi cảnh tăng cùng một mức nên các câu vẫn to nhỏ như lúc đọc.
+
+    Ghi đè file giọng ở đúng độ dài cũ. Lỗi thì giữ giọng cũ và báo, không dừng notebook."""
+    try:
+        truoc = _do_to(wav)
+        with tempfile.TemporaryDirectory() as t:
+            moi = [Path(t) / f.name for f in wav]
+            for f, m in zip(wav, moi, strict=True):
+                _chay(["ffmpeg", "-y", "-v", "error", "-i", str(f), "-af",
+                       f"volume={dich - truoc:.2f}dB,alimiter=limit=0.8:level=false:attack=1:release=50",
+                       "-c:a", "pcm_s16le", str(m)])  # fmt: skip
+            sau = _do_to(moi)
+            for f, m in zip(wav, moi, strict=True):
+                shutil.copyfile(m, f)
+    except (OSError, XuatLoi) as exc:
+        print(f"Chưa cân được độ to, giữ giọng như cũ: {exc}")
+    else:
+        print(f"Độ to giọng: {truoc:.1f} → {sau:.1f} LUFS")
+
+
 def xuat_plan_b(
     canh: list[dict[str, Any]], khoang_lang: float, ass: Path, ban_ghep: Path, thu_muc_ra: Path,
-    *, ten: str, san_pham: str,
+    *, ten: str, san_pham: str, the: str = "",
 ) -> Path:  # fmt: skip
     """`canh` là danh sách CANH của notebook kịch bản Vy sau khi đã ghép xong."""
     ban_ghep = Path(ban_ghep)
@@ -331,6 +460,7 @@ def xuat_plan_b(
         du_an["thoi_luong"] = round(moc, 3)
         du_an["phu_de"], du_an["kieu_phu_de"], nhan = doc_ass(Path(ass).read_text(encoding="utf-8"))
         du_an["chu_nhan_ai"] = nhan or "Nội dung do AI tạo"
+        du_an["mo_ta_dang"] = soan_mo_ta([c["text"] for c in canh], the, san_pham)
         shutil.copyfile(ban_ghep, tam / "ban_ghep.mp4")
         du_an["ban_ghep"] = "ban_ghep.mp4"
         goi = _dong_goi(tam, du_an, Path(thu_muc_ra))
@@ -339,8 +469,9 @@ def xuat_plan_b(
 
 
 def luu_canh_plan_b(
-    canh: list[dict[str, Any]], khoang_lang: float, ass: Path, ban_ghep: Path, drive: Path, *, ten: str, san_pham: str
-) -> Path:
+    canh: list[dict[str, Any]], khoang_lang: float, ass: Path, ban_ghep: Path, drive: Path,
+    *, ten: str, san_pham: str, the: str = "",
+) -> Path:  # fmt: skip
     """Ghi danh sách cảnh và phụ đề cạnh video trên Drive, để phiên sau xuất lại gói mà không cần GPU."""
     ban_ghep, goc = Path(ban_ghep), Path(drive)
     ds = []
@@ -350,7 +481,7 @@ def luu_canh_plan_b(
                   | {k: Path(c[k]).relative_to(goc).as_posix() for k in file})  # fmt: skip
     shutil.copyfile(ass, ban_ghep.with_name(f"{ban_ghep.stem}_phu_de.ass"))
     dich = ban_ghep.with_name(f"{ban_ghep.stem}_canh.json")
-    data = {"ten": ten, "san_pham": san_pham, "khoang_lang": khoang_lang, "canh": ds}
+    data = {"ten": ten, "san_pham": san_pham, "khoang_lang": khoang_lang, "the": the, "canh": ds}
     dich.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     return dich
 
@@ -370,4 +501,4 @@ def xuat_lai_plan_b(drive: Path, video: str = "") -> Path:
         if abs(do_dai(c["wav"]) - float(c["dur"])) > 0.05:
             raise XuatLoi(f"giọng cảnh {c['n']} đã được đọc lại sau khi dựng {stem}, không còn khớp. Chạy lại ô 8.")
     return xuat_plan_b(canh, float(d["khoang_lang"]), luu.with_name(f"{stem}_phu_de.ass"), luu.with_name(f"{stem}.mp4"),
-                       goc / "xuong_dung", ten=d["ten"], san_pham=d["san_pham"])  # fmt: skip
+                       goc / "xuong_dung", ten=d["ten"], san_pham=d["san_pham"], the=d.get("the", ""))  # fmt: skip

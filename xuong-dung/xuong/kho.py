@@ -22,6 +22,7 @@ MA_HOP_LE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
 TEP_HOP_LE = re.compile(r"(?:du_an\.json|ban_ghep\.mp4|lop/[A-Za-z0-9_.-]+)")
 TRANG_THAI = ("moi", "dang_sua", "san_sang", "da_dang")
 GOI_TOI_DA = 4 * 1024**3
+TEP_DUYET = "duyet_tu_xuong.txt"  # Plan A đọc file này, xem nhan_duyet trong loi_colab/xuat_tach_lop.py
 
 
 class KhoLoi(ValueError):
@@ -162,7 +163,7 @@ class Kho:
             self._anh_canh(tam, d)
             _ghi_json(tam.parent / "trang_thai.json", {
                 "ten": d["ten"], "buoc": "moi", "nhan_luc": bay_gio(), "sua_luc": None, "ban_xuat": [],
-                "mo_ta_dang": "", "dang": [], "ghi_chu": "",
+                "mo_ta_dang": str(d.get("mo_ta_dang") or "")[:2200], "dang": [], "ghi_chu": "",
             })  # fmt: skip
             tam_du_an = self.goc / f".vao-{ma}"
             shutil.rmtree(tam_du_an, ignore_errors=True)
@@ -209,7 +210,45 @@ class Kho:
                     da.add(dau)
             if da != set(c.get("da_nhan") or []):
                 _ghi_json(self.goc / "cau_hinh.json", self.cau_hinh() | {"da_nhan": sorted(da)})
+            self._gui_ket_qua_duyet(c["thu_muc_nhan"])
         return moi
+
+    # ---------------------------------------------------------------- duyệt video Plan A
+
+    def ket_qua_duyet(self) -> str:
+        """Dòng `dat: a, b; bo: c` cho sổ video của Plan A.
+
+        Từ bước Sẵn sàng đăng trở đi là đã duyệt. Bỏ dự án là bỏ video, trừ khi video đã đăng (chỉ là dọn kho)."""
+        kq: dict[str, str] = {}
+        rac = sorted((self.goc / "_thung_rac").glob("*__*"), key=lambda p: p.name.rsplit("__", 1)[1])
+        for p in [*rac, *(x for x in self.goc.iterdir() if MA_HOP_LE.fullmatch(x.name))]:
+            if not (p / "trang_thai.json").is_file():
+                continue
+            d = json.loads((p / "goc" / "du_an.json").read_text(encoding="utf-8"))
+            buoc = json.loads((p / "trang_thai.json").read_text(encoding="utf-8"))["buoc"]
+            if d["plan"] != "A":
+                continue
+            if p.parent.name == "_thung_rac":
+                kq[d["ma"]] = "dat" if buoc == "da_dang" else "bo"
+            elif buoc in ("san_sang", "da_dang"):
+                kq[d["ma"]] = "dat"
+            else:  # nhập lại sau khi bỏ, chưa duyệt
+                kq.pop(d["ma"], None)
+        nhom = [(k, sorted(ma for ma, v in kq.items() if v == k)) for k in ("dat", "bo")]
+        return "; ".join(f"{k}: {', '.join(ds)}" for k, ds in nhom if ds)
+
+    def _gui_ket_qua_duyet(self, thu_muc_nhan: list[str]) -> None:
+        """Ghi vào thư mục `xuong_dung` trên Drive để Plan A tự đọc. Thư mục khác thì không ghi gì."""
+        dich = [Path(x) / TEP_DUYET for x in thu_muc_nhan if Path(x).name == "xuong_dung"]
+        chu = self.ket_qua_duyet() if dich else ""
+        for f in dich:
+            try:
+                if chu and (not f.is_file() or f.read_text(encoding="utf-8") != chu):
+                    f.write_text(chu, encoding="utf-8")
+            except OSError as exc:
+                self.loi_nhan[f.name] = str(exc)
+            else:
+                self.loi_nhan.pop(f.name, None)
 
     # ---------------------------------------------------------------- sửa, xuất
 

@@ -99,6 +99,7 @@ code{background:var(--lui);padding:2px 6px;border-radius:5px;overflow-wrap:anywh
   <ul id="ds" aria-label="Danh sách dự án"></ul>
   <div class="day">
     <button class="chu" id="nut-tm">Thư mục nhận từ Colab</button>
+    <button class="chu" id="nut-duyet" title="Dán vào ô TU_XUONG ở phần A9 của Plan A">Chép kết quả duyệt</button>
     <button class="chu" id="nut-tk">Kết nối TikTok</button>
   </div>
 </aside>
@@ -247,12 +248,13 @@ function chiTiet() {
   const nhac = [...(xem?.b?.nhac_nho ?? (da.can_nhan_ai ? ["Video có nhân vật AI: phải bật nhãn nội dung AI khi đăng."] : [])),
     ...(da.trung?.length ? [`Lời và cảnh gần giống ${da.trung.map((ma) => `“${ds.du_an.find((x) => x.ma === ma)?.ten ?? ma}”`).join(", ")}. Không nên đăng cả hai trên một kênh.`] : []),
     ...(xem?.b ? [] : [...(da.qa?.failures ?? []), ...(da.qa?.warnings ?? [])])];
+  const moTa = h("textarea", { rows: 4, maxlength: 2200, onchange: thu(async () => { da.trang_thai = await goi(api, "PATCH", { mo_ta_dang: moTa.value }); }) }, t.mo_ta_dang);
   const yeu = new Set(da.diem?.cau_yeu ?? []);
   return [
     h("div", { class: "dau" }, h("input", { value: t.ten, "aria-label": "Tên dự án", onchange: thu(async (e) => { await goi(api, "PATCH", { ten: e.target.value.trim() || da.ten }); await lai(); }) }),
-      h("button", { class: "chu", onclick: thu(async () => { if (!confirm(`Bỏ “${t.ten}” vào thùng rác của Xưởng?`)) return; await goi(api, "DELETE"); location.hash = ""; await taiDs(); }) }, "Bỏ dự án")),
+      h("button", { class: "chu", onclick: thu(async () => { if (!confirm(`Bỏ “${t.ten}” vào thùng rác của Xưởng?${da.plan === "A" && t.buoc !== "da_dang" ? "\n\nVideo này sẽ được tính là đã bỏ trong kết quả duyệt gửi về Plan A." : ""}`)) return; await goi(api, "DELETE"); location.hash = ""; await taiDs(); }) }, "Bỏ dự án")),
     h("p", { class: "dong" }, [plan(da.plan), da.san_pham && `sản phẩm ${da.san_pham}`, giay(da.thoi_luong), `${da.canh.length} cảnh`, `nhận ${ngay(t.nhan_luc)}`, t.sua_luc && `sửa ${ngay(t.sua_luc)}`].filter(Boolean).join(", ")),
-    h("ul", { class: "buoc", "aria-label": "Bước hiện tại" }, Object.entries(BUOC).map(([k, ten]) => h("li", {}, h("button", { "aria-pressed": t.buoc === k, onclick: thu(async () => { await goi(api, "PATCH", { buoc: k }); await lai(); }) }, ten)))),
+    h("ul", { class: "buoc", "aria-label": "Bước hiện tại" }, Object.entries(BUOC).map(([k, ten]) => h("li", {}, h("button", { "aria-pressed": t.buoc === k, title: k === "san_sang" && da.plan === "A" ? "Bước này được tính là bạn đã duyệt video" : "", onclick: thu(async () => { await goi(api, "PATCH", { buoc: k }); await lai(); }) }, ten)))),
     h("div", { class: "than" },
       h("div", {}, xem ? v : h("p", {}, "Chưa có video."),
         h("div", { class: "ban" }, ban.map((b) => h("button", { "aria-pressed": b === xem, onclick: () => { banXem = { ma: da.ma, khoa: b.khoa }; veChinh(); } }, b.ten))),
@@ -265,6 +267,8 @@ function chiTiet() {
         da.diem ? h("p", { class: "dong" }, `Máy chấm bản từ Colab, chỉ để tham khảo: kỹ thuật ${Number(da.diem.ky_thuat).toLocaleString("vi-VN")}/10${da.diem.dat ? "" : ", dưới mức đạt"}${yeu.size ? `. Nên xem lại cảnh ${[...yeu].join(", ")}` : ""}.`) : null,
         t.dang.length ? h("div", { class: "nhac" }, h("h3", {}, "Các lần gửi TikTok"), h("ul", {}, t.dang.map((x) => h("li", { class: x.trang_thai === "FAILED" ? "loi" : x.trang_thai === "PUBLISH_COMPLETE" ? "tot" : "" }, `${ngay(x.luc)}, ${x.file}: ${TK[x.trang_thai] ?? x.trang_thai}${x.ly_do ? ` (${x.ly_do})` : ""}`))),
           h("button", { class: "chu", onclick: thu(async () => { await goi(`${api}/dang/kiem`, "POST"); await lai(); }) }, "Hỏi lại trạng thái")) : null,
+        h("label", { class: "o" }, "Mô tả và hashtag", moTa),
+        h("button", { class: "chu", onclick: thu(async () => { await navigator.clipboard.writeText(moTa.value); bao("Đã chép mô tả"); }) }, "Chép mô tả"),
         h("h2", { class: "muc" }, "Các cảnh"), phim,
         h("ol", { class: "loi-doc" }, da.canh.map((c) => h("li", {}, h("span", { class: "so" }, c.so), h("span", {}, c.loi || "(không lời)", h("br"), h("small", {}, VAI[c.vai_tro] ?? c.vai_tro, yeu.has(c.so) ? h("b", {}, " · máy chấm cho là câu yếu, nên xem lại") : null)), h("span", { class: "so" }, giay(c.dai)))))))];
 }
@@ -284,6 +288,12 @@ document.addEventListener("dragover", (e) => { e.preventDefault(); $("chinh").cl
 document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) $("chinh").classList.remove("keo"); });
 document.addEventListener("drop", thu(async (e) => { e.preventDefault(); $("chinh").classList.remove("keo"); await nhap([...e.dataTransfer.files]); }));
 
+$("nut-duyet").onclick = thu(async () => {
+  const r = await goi("/api/duyet");
+  if (!r.chu) return bao("Chưa có video Plan A nào được duyệt hay bỏ. Đưa dự án sang bước Sẵn sàng đăng là duyệt.");
+  await navigator.clipboard.writeText(r.chu);
+  bao(r.tu_gui ? "Đã chép. Plan A cũng tự đọc được từ Google Drive." : "Đã chép. Dán vào ô TU_XUONG ở phần A9 của Plan A.");
+});
 $("nut-tm").onclick = () => { $("tm").value = (ds.thu_muc_nhan ?? []).join("\n"); $("tm-loi").textContent = Object.entries(ds.loi_nhan ?? {}).map(([k, v]) => `${k}: ${v}`).join("\n"); $("hop-tm").showModal(); };
 $("tm-luu").onclick = async () => {
   try {

@@ -16,8 +16,14 @@ from pathlib import Path
 GOC = Path(__file__).resolve().parent
 RA = GOC.parent / "notebooks"
 
-_A = 'Path("/content/svf_work"), Path("/content/drive/MyDrive/suongvideo"), SAN_PHAM, ten=TEN_SAN_PHAM'
+_A = 'Path("/content/svf_work"), Path("/content/drive/MyDrive/suongvideo"), SAN_PHAM, ten=TEN_SAN_PHAM, the=HASHTAG'
 _DUYET = 'plan_a("duyet", "A9", "--approve", DUYET, "--reject", BO, "--note", GHI_CHU)'
+_DRIVE = 'Path("/content/drive/MyDrive/suongvideo")'
+_KB_MOI = 'KICH_BAN_MOI = False  #@param {type:"boolean"}'
+_LANG = "KHOANG_LANG = 0.3   # giây lặng giữa các cảnh"
+_KHUNG = 'c["frames"] = ((need - 1 + 7) // 8) * 8 + 1'
+_TOI_DA = "MAX_KHUNG = 121  # 5 giây ở 24 fps, giới hạn một clip"
+_GHI_ASS = 'Path("/content/phu_de.ass").write_text("\\n".join(ass), encoding="utf-8")'
 _XEM_B = "\nimport base64\nfrom IPython.display import HTML, display\n"
 
 O_CUOI_A = f"""
@@ -42,13 +48,22 @@ KE_HOACH = {
         "ra": "plan_a_tach_lop.ipynb",
         "nap_vao": 'chay(["bash", "scripts/setup_colab.sh"], "A2")',
         "sua": [
+            (_KB_MOI,
+             ('HASHTAG = ""  #@param {type:"string"}\n'
+             "#@markdown ↑ Hashtag cho mô tả đăng, ví dụ `#tainghe #hopsac`. Để trống thì lấy tên sản phẩm\n" + _KB_MOI)),
             ('plan_a("dung", "A7")',
-             ('try:\n    plan_a("dung", "A7")\n'
+             (f'xuong_dung.nhan_duyet({_DRIVE}, SAN_PHAM, plan_a, "A7")  # video đã bỏ thì không tính là trùng\n'
+             'try:\n    plan_a("dung", "A7")\n'
              "finally:  # video không đạt QA cũng xuất, để còn sửa tay trong Xưởng Dựng\n"
              f"    xuong_dung.thu_xuat(xuong_dung.xuat_tat_ca_plan_a, {_A}, xuat_lai=False)")),
             (_DUYET,
-             (f"try:\n    {_DUYET}\nfinally:  # gói của video đã bỏ thì cất đi, Xưởng Dựng không nhận\n"
-             '    xuong_dung.dong_bo_duyet(Path("/content/drive/MyDrive/suongvideo"), SAN_PHAM)')),
+             ('TU_XUONG = ""  #@param {type:"string"}\n'
+             "#@markdown ↑ **Nên duyệt trong Xưởng Dựng**, sau khi đã sửa: ở đó bấm **Chép kết quả duyệt** rồi dán vào đây. "
+             "Máy có Google Drive cho máy tính thì để trống, ô này tự đọc. Video duyệt ở cả hai nơi thì theo Xưởng\n"
+             f"try:\n    {_DUYET}\n"
+             f'    xuong_dung.nhan_duyet({_DRIVE}, SAN_PHAM, plan_a, "A9", TU_XUONG)\n'
+             "finally:  # gói của video đã bỏ thì cất đi, Xưởng Dựng không nhận\n"
+             f"    xuong_dung.dong_bo_duyet({_DRIVE}, SAN_PHAM)")),
         ],
         "o_cuoi": O_CUOI_A,
         "nap_o_cuoi": False,
@@ -57,13 +72,24 @@ KE_HOACH = {
         "ra": "plan_b_tach_lop.ipynb",
         "nap_vao": 'print("Cài xong, chạy ô 3.")',
         "sua": [
+            (_LANG,
+             (f"{_LANG}\n"
+             "DU_CLIP = 0.5       # giây dư cuối mỗi clip Vy để kéo dài cảnh trong Xưởng Dựng; ô 7 lâu hơn một chút, 0 = không dư\n"
+             'HASHTAG = "#tainghe #1571am"   # hashtag cho mô tả đăng; để trống thì lấy SAN_PHAM')),
+            (_TOI_DA,
+             ("# Giọng to bằng Plan A (-14 LUFS), để video của hai Plan nghe như nhau\n"
+             "xuong_dung.can_do_to([GIONG_DIR / f\"canh{c['n']:02d}.wav\" for c in CANH])\n\n" + _TOI_DA)),
+            (_KHUNG, 'c["frames"] = xuong_dung.so_khung(need, DU_CLIP, MAX_KHUNG)'),
+            (_GHI_ASS, f"ass = xuong_dung.doi_phong(ass)   # cùng phông, cỡ và chỗ đặt nhãn với Xưởng Dựng\n{_GHI_ASS}"),
             (_XEM_B,
              "\n\ndef xuat_goi():\n"
              '    phu_de = Path("/content/phu_de.ass")\n'
-             "    xuong_dung.luu_canh_plan_b(CANH, KHOANG_LANG, phu_de, final, DRIVE, ten=TEN_VIDEO, san_pham=SAN_PHAM)\n"
-             '    xuong_dung.xuat_plan_b(CANH, KHOANG_LANG, phu_de, final, DRIVE / "xuong_dung", ten=TEN_VIDEO, san_pham=SAN_PHAM)\n'
+             "    chung = {'ten': TEN_VIDEO, 'san_pham': SAN_PHAM, 'the': HASHTAG}\n"
+             "    xuong_dung.luu_canh_plan_b(CANH, KHOANG_LANG, phu_de, final, DRIVE, **chung)\n"
+             '    xuong_dung.xuat_plan_b(CANH, KHOANG_LANG, phu_de, final, DRIVE / "xuong_dung", **chung)\n'
              "\n\nxuong_dung.thu_xuat(xuat_goi)\n" + _XEM_B),
         ],
+        "sau_nap": "xuong_dung.cai_phong()\n",
         "o_cuoi": O_CUOI_B,
         "nap_o_cuoi": True,
     },
@@ -95,7 +121,7 @@ def tao(goc: dict, kh: dict) -> dict:
     o_code = [c for c in nb["cells"] if c["cell_type"] == "code"]
     for c in o_code:
         c["outputs"], c["execution_count"] = [], None
-    for cu, moi in [(kh["nap_vao"], f"{nap()}\n{kh['nap_vao']}"), *kh["sua"]]:
+    for cu, moi in [(kh["nap_vao"], f"{nap()}{kh.get('sau_nap', '')}\n{kh['nap_vao']}"), *kh["sua"]]:
         co = [c for c in o_code if cu in "".join(c["source"])]
         if len(co) != 1 or "".join(co[0]["source"]).count(cu) != 1:
             raise SystemExit(f"Notebook gốc đã đổi, không còn đúng một chỗ có: {cu.strip()!r}. Cần sửa lại chỗ nối.")
