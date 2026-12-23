@@ -165,10 +165,13 @@ def score_video(
     )
 
 
+RULES = "2"  # tăng khi thêm luật kiểm lời bằng code, để kịch bản đã kiểm theo luật cũ được kiểm lại
+
+
 def fingerprint(beats: list[dict[str, Any]], seen: dict[str, str], *, product: str, facts: str) -> str:
     """Đổi lời, cảnh, mô tả cảnh, thông tin hay prompt thì phải kiểm lại."""
     prompts = LINES_PROMPT.read_text(encoding="utf-8") + _score_prompt(beats).read_text(encoding="utf-8")
-    data = json.dumps([_lines(beats, seen), product.strip(), _facts(facts), prompts], ensure_ascii=False)
+    data = json.dumps([_lines(beats, seen), product.strip(), _facts(facts), prompts, RULES], ensure_ascii=False)
     return hashlib.sha256(data.encode()).hexdigest()[:16]
 
 

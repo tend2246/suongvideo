@@ -44,6 +44,22 @@ def twins(row: dict[str, Any], others: list[dict[str, Any]], cfg: dict[str, Any]
     return out
 
 
+def shared(mine: list[str], others: list[tuple[str, list[str]]], cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    """Video hoặc kịch bản dùng chung nhiều cảnh, dù lời khác nhau. TikTok Shop coi loạt video gần giống nhau là nội
+    dung rác, kể cả khi chỉ đổi lời (D-085). Tính trên bản ít cảnh hơn."""
+    out = []
+    for name, clips in others:
+        total = min(len(set(mine)), len(set(clips)))
+        common = len(set(mine) & set(clips))
+        if total and common / total >= float(cfg["own_source"]["shared_scenes"]):
+            out.append({"video": name, "chung": common, "tong": total})
+    return out
+
+
+def describe_shared(rows: list[dict[str, Any]]) -> str:
+    return ", ".join(f"chung {r['chung']}/{r['tong']} cảnh với {r['video']}" for r in rows)
+
+
 def record(root: Path, name: str, plan: dict[str, Any], *, qa: str, cfg: dict[str, Any]) -> list[str]:
     """Ghi video vừa dựng vào sổ, trả về các video bị trùng."""
     rows = [r for r in read(root) if r["video"] != name]
@@ -54,6 +70,8 @@ def record(root: Path, name: str, plan: dict[str, Any], *, qa: str, cfg: dict[st
         "dung_luc": f"{datetime.now():%Y-%m-%d %H:%M}", "duyet": None,
     }  # fmt: skip
     row["trung"] = twins(row, rows, cfg)
+    kept = [(str(r["video"]), r["clip_ids"]) for r in rows if r.get("duyet") != "bo" and r["video"] not in row["trung"]]
+    row["chung_canh"] = shared(row["clip_ids"], kept, cfg)
     _write(root, [*rows, row])
     return list(row["trung"])
 
@@ -76,8 +94,9 @@ def summary(root: Path) -> str:
     lines = []
     for r in read(root):
         extra = f" · trùng {', '.join(r['trung'])}" if r.get("trung") else ""
+        extra += f" · {describe_shared(r['chung_canh'])}" if r.get("chung_canh") else ""
         lines.append(f"  {r['video']}: {STATES[r['duyet']]} · QA {r['qa']}{extra}")
     return "\n".join(lines) or "  (chưa có video nào)"
 
 
-__all__ = ["decide", "read", "record", "summary", "twins"]
+__all__ = ["decide", "describe_shared", "read", "record", "shared", "summary", "twins"]

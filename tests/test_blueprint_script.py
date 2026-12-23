@@ -126,7 +126,7 @@ def write(answers: dict[str, Any], bp: lb.Blueprint, facts: str = FACTS) -> tupl
     )
     gw = FakeGateway({"StepOrder": None, "SceneLines": lines, "LineVerdicts": judge, "ScriptScore": grades()} | answers)
     recipe = bs.recipe("KB01", bp, SCENES, facts)
-    return ss.write_scripts(SCENES, [recipe], product="hộp", facts=facts, cfg=cfg, gateway=gw)[0], gw
+    return ss.write_scripts(SCENES, [recipe], product="tai nghe", facts=facts, cfg=cfg, gateway=gw)[0], gw
 
 
 def test_writer_gets_the_job_of_each_step_and_the_target_criteria() -> None:
@@ -190,6 +190,7 @@ def test_declared_numbers_written_as_words_become_digits() -> None:
         "Sinh viên năm ba hay dùng.": "Sinh viên năm ba hay dùng.",
     }.items():
         assert fx.digits(said_, facts) == want
+    assert fx.digits("Pin sáu đến bảy giờ, hoặc Sáu tới 7 giờ.", "pin 6-7 giờ") == "Pin 6 đến 7 giờ, hoặc 6 tới 7 giờ."
 
 
 def test_word_range_never_asks_for_more_than_the_scene_holds() -> None:
@@ -262,6 +263,7 @@ def test_hidden_discount_and_prompt_wording_are_sent_back() -> None:
 
     assert any("chỉ còn" in e for e in wrong("Giá chỉ còn 1.709.000đ thôi bạn."))
     assert wrong("Giá chỉ còn 1.709.000đ thôi bạn.", "giá chỉ còn 1.709.000đ") == []
+    assert wrong("Cắm vào là pin đầy ngay lập tức.") and wrong("Kết nối siêu nhanh nha.")
     assert wrong("Thông tin xác nhận là pin 6 giờ.") and wrong("Giá 1.709.000đ nhé bạn.") == []
 
 
@@ -296,7 +298,7 @@ def shop(clips: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[
         _store(conn, bp.model_copy(update={"source_video_ids": [n], "source_eval": [source]}), 1)
     conn.commit()
     conn.close()
-    lines = said("Hay quên sạc hả bạn?", "Có chữ in ở đây.", "Cắm dây vào là sạc.", "Bạn xem giỏ hàng nhé.")
+    lines = said("Hay quên sạc hả bạn?", "Hộp có chữ in ở đây.", "Cắm dây vào là sạc.", "Bạn xem giỏ hàng nhé.")
     gw = FakeGateway({"OwnTag": TAG, "EmptyFrame": None, "OwnView": VIEW, "StepOrder": None, "SceneLines": lines,
                       "LineVerdicts": judge, "ScriptScore": grades()})  # fmt: skip
     cfg = prod_cfg()

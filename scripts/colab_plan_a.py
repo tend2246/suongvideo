@@ -300,6 +300,7 @@ def step_scan_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callabl
         raise StepFailed("không đọc được clip nào. Kiểm tra lại các file trên Drive.")
     labels = ws.out / "nhan"
     cfg = load_production_config()
+    cfg["own_source"]["allow_faces"] = bool(args.faces)
     product = args.product_name.strip() or args.product
     conn = open_db(ws.footage_db)
     try:
@@ -314,6 +315,10 @@ def step_scan_own(ws: Workspace, args: argparse.Namespace, make_gateway: Callabl
         ws.save(ws.footage_db)
     ready = count.get("usable", 0) + count.get("approved", 0)
     print(f"Kho cảnh: {ready} dùng được, {count.get('review', 0)} cần xem, {count.get('reject', 0)} loại")
+    ok = ("usable", "approved")
+    faces = [s["id"] for _, _, s in own_scan.merge_review(data, edits) if s.get("face_ok") and s["status"] in ok]
+    if faces:
+        print(f"{len(faces)} cảnh có mặt người được dùng. Người trong hình phải là bạn hoặc đã đồng ý lên video.")
     print(
         f"Sửa nhãn: tải {labels / 'duyet.html'} về, mở bằng trình duyệt, để duyet.json vào cùng thư mục rồi chạy lại."
     )
@@ -734,6 +739,8 @@ def step_render(
                 twins = plan_a_log.record(dest_root, run_dir.name, slots | data.get("so", {}), qa=note, cfg=cfg)
                 if twins:
                     print(f"  TRÙNG: lời và cảnh gần giống {', '.join(twins)}. Không nên đăng cả hai trên một kênh.")
+                if near := plan_a_log.read(dest_root)[-1]["chung_canh"]:
+                    print(f"  GẦN GIỐNG: {plan_a_log.describe_shared(near)}. Đăng cả hai dễ bị coi là video lặp lại.")
             if passed and gateway is not None:
                 show_score(gateway, run_dir / "final.mp4", data["plan_input"], cfg, dest / f"{run_dir.name}_diem.json")
     finally:
@@ -757,6 +764,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--kb", default="", help="mã kịch bản muốn dựng, cách nhau bằng dấu phẩy")
     p.add_argument("--voice", default="Hải Đăng")
     p.add_argument("--review", action="store_true", help="dùng cả cảnh đang chờ duyệt chất lượng")
+    p.add_argument("--faces", action="store_true", help="dùng cả cảnh có mặt người (chính chủ hoặc đã đồng ý)")
     p.add_argument("--new-scripts", action="store_true", help="viết lại kịch bản dù đã có")
     p.add_argument("--blueprints", type=int, default=0, help="số blueprint cần có; 0 là bằng số kịch bản")
     p.add_argument("--no-blueprint", action="store_true", help="viết theo bảng gen trội như trước")

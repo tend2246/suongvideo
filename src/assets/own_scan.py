@@ -26,6 +26,7 @@ Label = Callable[[Path, dict[str, Any], str], dict[str, Any]]
 EmptyFor = Callable[[Path], Callable[[float], bool]]
 STATUS_VI = {"usable": "Dùng được", "review": "Cần bạn xem", "reject": "Loại"}
 CLIP_PREFIX = "N-"
+FACE = "có mặt người"
 PAGE = Path(__file__).with_name("own_review.html")
 
 
@@ -39,8 +40,8 @@ def judge(seg: dict[str, Any], tag: dict[str, Any] | None, cfg: dict[str, Any]) 
         bad.append("quá tối hoặc quá sáng")
     if seg["end"] - seg["start"] < cfg["clips"]["min_keep_sec"]:
         bad.append("quá ngắn")
-    if tag and tag["has_human_face"]:
-        bad.append("có mặt người")
+    if tag and tag["has_human_face"] and not own["allow_faces"]:
+        bad.append(FACE)
     if bad:
         return "reject", bad
     ask = []
@@ -97,6 +98,18 @@ def read_labels(out: Path) -> dict[str, Any]:
     return data
 
 
+def _switch_faces(video: dict[str, Any], cfg: dict[str, Any]) -> None:
+    """Xếp loại lại đoạn có mặt người theo ô bật tắt lần này, không hỏi lại model. Đoạn khác giữ nguyên, vì nhãn có thể
+    đã được sửa tay."""
+    allowed = bool(cfg["own_source"]["allow_faces"])
+    for s in video["segments"]:
+        if not (s["tag"] and s["tag"]["has_human_face"]):
+            continue
+        if not allowed or FACE in s["why"]:
+            s["status"], s["why"] = judge(s, s["tag"], cfg)
+        s["face_ok"] = allowed
+
+
 def _done(video: dict[str, Any] | None) -> bool:
     return video is not None and all(s["tag"] for s in video["segments"] if s["status"] != "reject")
 
@@ -108,10 +121,12 @@ def scan(
     out.mkdir(parents=True, exist_ok=True)
     known = read_labels(out)["videos"]
     data: dict[str, Any] = {"videos": {c.video_id: known[c.video_id] for c in clips if c.video_id in known}}
+    for video in data["videos"].values():
+        _switch_faces(video, cfg)
     for n, clip in enumerate(clips, start=1):
         head = f"[{n}/{len(clips)}] {clip.rel.as_posix()}"
         old = data["videos"].get(clip.video_id)
-        if _done(old):
+        if old is not None and _done(old):
             old["file"] = clip.rel.as_posix()
             print(f"{head}: đã xử lý, dùng lại nhãn cũ")
             continue
@@ -121,6 +136,7 @@ def scan(
             print(f"{head}: không đọc được ({exc})")
             continue
         data["videos"][clip.video_id] = video
+        _switch_faces(video, cfg)
         _write(out / "nhan.json", data)  # lưu sau mỗi video: Colab ngắt giữa chừng vẫn giữ phần đã làm
         count = {t: sum(s["status"] == k for s in video["segments"]) for k, t in STATUS_VI.items()}
         print(f"{head}: {len(video['segments'])} đoạn {count}", flush=True)
@@ -178,6 +194,8 @@ def merge_review(data: dict[str, Any], edits: dict[str, Any]) -> list[tuple[str,
     for vid, v in data["videos"].items():
         for raw in v["segments"]:
             s = dict(raw)
+            if s.get("face_ok"):  # người quay đã xác nhận được dùng (D-085)
+                s["tag"] = s["tag"] | {"has_human_face": False}
             e = edits.get(s["id"])
             if e:
                 tag = s["tag"] or {"shot_type": None, "objects": [], "has_human_face": False, "has_text_overlay": False}

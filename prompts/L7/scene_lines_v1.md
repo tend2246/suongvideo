@@ -9,7 +9,8 @@ Thông tin người bán đã xác nhận, chỉ được khẳng định nhữn
 Công thức: mở đầu {{ genes.mo_dau }}; ý chính là {{ genes.van_de }}; cấu trúc {{ genes.cau_truc }}.
 
 Quy tắc:
-- Câu 1 làm người xem muốn xem tiếp. Câu cuối mời bấm giỏ hàng.
+{% if ten_goi %}- Trong {{ ten_trong }} câu đầu, có một câu gọi tên “{{ ten_goi }}” để người xem biết ngay đang nói về món gì.
+{% endif %}- Câu 1 làm người xem muốn xem tiếp. Câu cuối mời bấm giỏ hàng.
 - Không tả video: đừng nói "như hình", "trong hình", "xoay lại để thấy". Nói với người mua về sản phẩm.
 - Mỗi câu nói về đúng thứ đang thấy ở cảnh đó, dài ít nhất {{ each }} từ và không vượt số từ tối đa.
 - Con số viết bằng chữ số, đúng như trong thông tin.

@@ -11,7 +11,8 @@ Lời hay là lời đạt các tiêu chí sau:
 {% endfor %}{% if objections %}Người mua loại hàng này hay ngại: {{ objections | join("; ") }}.
 {% endif %}
 Quy tắc:
-- Mỗi câu làm đúng việc ghi ở "Việc của câu". Hình là thứ người xem đang thấy lúc nghe câu đó: lời không được nói ngược với hình, nhưng không cần kể lại hình. Chỉ câu có việc nói về chi tiết, cách dùng hoặc bằng chứng mới nói về thứ trong hình.
+{% if ten_goi %}- Trong {{ ten_trong }} câu đầu, có một câu gọi tên “{{ ten_goi }}” để người xem biết ngay đang nói về món gì.
+{% endif %}- Mỗi câu làm đúng việc ghi ở "Việc của câu". Hình là thứ người xem đang thấy lúc nghe câu đó: lời không được nói ngược với hình, nhưng không cần kể lại hình. Chỉ câu có việc nói về chi tiết, cách dùng hoặc bằng chứng mới nói về thứ trong hình.
 - Nói về người mua trước, về món hàng sau: họ gặp chuyện gì, cần gì, được gì.
 - Con số viết bằng chữ số, đúng như trong thông tin.
 - Không thêm tính năng, quà, giảm giá, so sánh, lời khen về âm thanh, pin, độ bền chưa có ở trên. Muốn nhắc điều chưa chắc thì đặt thành câu hỏi về nhu cầu của người xem, không khẳng định sản phẩm làm được.

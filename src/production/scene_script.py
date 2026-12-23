@@ -25,6 +25,7 @@ from src.models.gateway import SourceTextLeak
 from src.production import blueprint_script as bs
 from src.production import facts as fx
 from src.production import gene_recipe as gr
+from src.production import plan_a_log
 from src.production import scene_review as sr
 
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
@@ -33,6 +34,7 @@ LINES_PROMPT = PROMPTS / "L7" / "scene_lines_v1.md"
 FIX_PROMPT = PROMPTS / "L9" / "scene_lines_fix_v1.md"
 BUDGET = 0.8  # báo cho model 80% số từ thật vì nó hay viết quá tay
 _JUNK = re.compile(r"^\s*(?:\[[^\]]*\]|cảnh \d+\s*:)\s*|[\"“”]+", re.IGNORECASE)
+_SHARED_ADVICE = "đăng cả hai dễ bị coi là video lặp lại, nên quay thêm cảnh hoặc chỉ dựng một bản"
 _TOO_LONG = re.compile(r"\d+ từ, cảnh ")  # đầu câu báo lỗi của check_line khi lời dài hơn cảnh
 _WORD_NUMBER = re.compile(
     r"\b(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|trăm|nghìn|ngàn|triệu|vài|nửa)\s+"
@@ -101,6 +103,21 @@ def shape_errors(text: str, *, first: bool, last: bool, opening: str, cfg: dict[
     return out
 
 
+def spoken_name(product: str, cfg: dict[str, Any]) -> str:
+    """Cách gọi ngắn của sản phẩm để tìm trong lời: “tai nghe hổ vằn” → “tai nghe”. Chỉ có mã thư mục thì trả rỗng."""
+    if re.fullmatch(r"[a-z0-9_-]+", product.strip()):
+        return ""
+    return " ".join(product.lower().split()[: int(cfg["own_source"]["script"]["name"]["words"])])
+
+
+def unnamed(texts: Sequence[str], product: str, cfg: dict[str, Any]) -> str | None:
+    """Mấy câu đầu phải cho biết đang bán gì: TikTok Shop hạn chế video không quảng bá sản phẩm rõ ràng (D-085)."""
+    name, within = spoken_name(product, cfg), int(cfg["own_source"]["script"]["name"]["within"])
+    if not name or any(re.search(rf"\b{re.escape(name)}\b", t.lower()) for t in texts[:within]):
+        return None
+    return f"{within} câu đầu chưa gọi tên “{name}”"
+
+
 def copied(text: str, sources: Sequence[str]) -> list[str]:
     """Chống chép: cụm từ dài trùng lời video học (D-014, 8.2)."""
     limit = int(load_evolution_config()["verifier"]["max_verbatim_words"])
@@ -150,6 +167,8 @@ def check(
     least = min(cfg["own_source"]["script"]["min_beats"], len(scenes))
     if len(beats) < least:
         out.append(f"chỉ có {len(beats)} câu, cần ít nhất {least}")
+    if why := unnamed([str(b["loi_thoai"]) for b in beats], product, cfg):
+        out.append(why)
     return out
 
 
@@ -224,7 +243,8 @@ def _write_one(
     need = bs.seconds_to_words(cfg)  # dưới mức này phần dựng video sẽ chặn vì quá ngắn
     base = {
         "product": product, "facts": [f.strip() for f in facts.split(";") if f.strip()],
-        "genes": {k: gr.label(v) for k, v in genes.items()},
+        "genes": {k: gr.label(v) for k, v in genes.items()}, "ten_goi": spoken_name(product, cfg),
+        "ten_trong": rules["name"]["within"],
     }  # fmt: skip
     title, picks, missing = "", list[dict[str, Any]](), list[str]()
     by_no = {s["so"]: s for s in scenes}
@@ -283,7 +303,7 @@ def _write_one(
         for n, found in errors.items():
             verdict[n] = (text.get(n, ""), found)
         wrong_lines = {n: list(e) for n, (_, e) in verdict.items() if e}
-        for n, why in too_short().items():
+        for n, why in [*too_short().items(), *no_name().items()]:
             wrong_lines.setdefault(n, []).append(why)
         return wrong_lines
 
@@ -303,6 +323,14 @@ def _write_one(
         if missing > 0:  # các cảnh đã chọn không đủ dài
             out.setdefault(slots[0]["so"], f"cả kịch bản thiếu {missing} từ, video sẽ quá ngắn")
         return out
+
+    def no_name() -> dict[int, str]:
+        """Giao việc gọi tên cho câu giới thiệu, không có thì câu còn nhiều chỗ nhất trong mấy câu đầu."""
+        why = unnamed([text.get(s["so"], "") for s in slots], product, cfg)
+        early = slots[: int(rules["name"]["within"])]
+        last = slots[-1]["so"]  # câu mời mua đã có việc riêng, chỉ nhận khi không còn câu nào khác
+        best = min(early, key=lambda s: (s.get("buoc") != "gioi_thieu", s["so"] == last, length(s["so"]) - s["budget"]))
+        return {best["so"]: f"{why}, hãy gọi tên trong câu này"} if why else {}
 
     def rewrite(bad: dict[int, list[str]]) -> None:
         full = []
@@ -330,6 +358,9 @@ def _write_one(
         if verdict[n][1] and 1 < n < count and len(slots) > min(rules["min_beats"], lo) and left >= need:
             slots = [s for s in slots if s["so"] != n]
             del bad[n], verdict[n]
+            for m, unsaid in no_name().items():  # câu vừa bỏ là câu có tên sản phẩm
+                if not any(unsaid in es for es in bad.values()):
+                    bad.setdefault(m, []).append(unsaid)
 
     def result() -> dict[str, Any]:
         last = len(slots) - 1
@@ -365,6 +396,15 @@ def _write_one(
     return script
 
 
+def note_shared(scripts: Sequence[dict[str, Any]], cfg: dict[str, Any]) -> None:
+    """Báo các kịch bản dùng chung nhiều cảnh trước khi tốn công dựng (D-085). Chỉ báo, không chặn."""
+    clips = [(str(s["script_id"]), [str(b.get("clip_id")) for b in s["beats"]]) for s in scripts]
+    for i, s in enumerate(scripts):
+        s["chung_canh"] = plan_a_log.shared(clips[i][1], clips[:i], cfg)
+        if s["chung_canh"]:
+            print(f"  {s['script_id']} {plan_a_log.describe_shared(s['chung_canh'])}: {_SHARED_ADVICE}")
+
+
 def write_scripts(
     scenes: list[dict[str, Any]], recipes: list[dict[str, Any]], *, product: str, facts: str, cfg: dict[str, Any],
     gateway: Any, sources: Sequence[str] = (),
@@ -396,7 +436,9 @@ def write_scripts(
             f"  {script['script_id']} [{script['status']}] {script['tieu_de']}: {sr.describe(script['diem'])}",
             flush=True,
         )
-    return sorted(out, key=sr.rank)
+    ranked = sorted(out, key=sr.rank)
+    note_shared(ranked, cfg)
+    return ranked
 
 
 def grade(
@@ -431,7 +473,9 @@ def review_existing(
         s["loi_can_sua"] = wrong + sr.check_meaning(gw, s["beats"], seen, product=product, facts=facts)
         grade(s, seen, product=product, facts=facts, cfg=cfg, gateway=gw)
         print(f"  {s['script_id']} [{s['status']}] {s['tieu_de']}: {sr.describe(s['diem'])}", flush=True)
-    return sorted(scripts, key=sr.rank)
+    ranked = sorted(scripts, key=sr.rank)
+    note_shared(ranked, cfg)
+    return ranked
 
 
 def to_markdown(scripts: Sequence[dict[str, Any]]) -> str:
@@ -445,6 +489,8 @@ def to_markdown(scripts: Sequence[dict[str, Any]]) -> str:
         elif s.get("genes"):
             lines.append(f"Công thức: {' + '.join(gr.label(v) for v in s['genes'].values())}\n\n")
         lines += [f"- **{b.get('ten_buoc') or b['phan']}**: {b['loi_thoai']}\n" for b in s["beats"]]
+        if s.get("chung_canh"):
+            lines.append(f"\nLưu ý: {plan_a_log.describe_shared(s['chung_canh'])}, {_SHARED_ADVICE}.\n")
         if s.get("luu_y"):
             lines.append("\nNên quay thêm hoặc khai thêm:\n\n" + "".join(f"- {n}\n" for n in s["luu_y"]))
         if s.get("loi_can_sua"):
@@ -460,11 +506,14 @@ __all__ = [
     "check_line",
     "copied",
     "grade",
+    "note_shared",
     "review_existing",
     "scenes_from",
     "settle",
     "shape_errors",
+    "spoken_name",
     "tidy",
     "to_markdown",
+    "unnamed",
     "write_scripts",
 ]

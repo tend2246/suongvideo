@@ -38,6 +38,8 @@ from tests.test_gene_recipe import TABLE  # noqa: E402
 CFG = load_production_config()
 SHORT = load_production_config()
 SHORT["campaign"]["duration_sec"]["min"] = 2  # lời mẫu trong test chỉ vài câu
+FACES = load_production_config()
+FACES["own_source"]["allow_faces"] = True
 SEG = seg.Config.load(CFG)
 TAG: dict[str, Any] = {
     "action_vi": "tay cầm hộp", "role_tags": ["closeup_detail"], "shot_type": "can", "objects": ["hộp"],
@@ -182,6 +184,30 @@ def test_two_looks_decide_the_status(pan: Path) -> None:
     assert "ghi chú: mo hop" in gw.prompts[0]
     face = own_label.label(pan, a_segment(), gw, product="hộp")  # type: ignore[arg-type]
     assert own_scan.judge(a_segment(), face, CFG)[0] == "reject"
+    assert own_scan.judge(a_segment(), face, FACES)[0] == "usable"
+
+
+def test_scenes_with_the_owner_on_screen_follow_the_switch(tmp_path: Path, pan: Path) -> None:
+    """D-085: bật thì cảnh có mặt người vào kho, tắt thì ra; không phải dán nhãn lại, việc người duyệt loại vẫn giữ."""
+    clip = own_normalize.SourceClip("v", Path("a.mp4"), pan)
+    gw = FakeGateway({"OwnTag": TAG | {"has_human_face": True}, "EmptyFrame": None, "OwnView": VIEW})
+    out, conn = tmp_path / "nhan", open_db(tmp_path / "t.db")
+    kw = {"product_id": "SP1", "product_name": "Hộp", "permission": "tự quay"}
+
+    def run(cfg: dict[str, Any], edits: dict[str, Any]) -> tuple[int, int]:
+        data = own_scan.scan_with_gateway([clip], out, cfg, gw, product="hộp")  # type: ignore[arg-type]
+        own_scan.load_pool(conn, [clip], data, edits, **kw)
+        pool = pa.load_role_pool(conn, "SP1", include_review=False)
+        return len(ss.scenes_from(data, edits, cfg)), len(pool)
+
+    assert run(CFG, {}) == (0, 0)
+    asked = sum("has_human_face" in p for p in gw.prompts)
+    scenes, pool = run(FACES, {})
+    assert scenes > 0 and pool > 0 and sum("has_human_face" in p for p in gw.prompts) == asked
+    ids = [s["id"] for s in own_scan.read_labels(out)["videos"]["v"]["segments"]]
+    no = {i: {"status": "reject", "action_vi": "bỏ", "role_tags": []} for i in ids}
+    assert run(FACES, no) == (0, 0) and run(CFG, {}) == (0, 0)
+    conn.close()
 
 
 def test_model_failure_is_retried_next_run_and_done_videos_are_not(tmp_path: Path, pan: Path) -> None:
@@ -470,6 +496,34 @@ def test_existing_scripts_are_checked_once_until_something_changes() -> None:
     assert any("số 6 giờ" in str(e) for e in old["loi_can_sua"])
 
 
+def test_script_must_name_the_product_early() -> None:
+    """KB02 dựng thật 23/12/2026: chín câu không câu nào nói “tai nghe”, người xem không biết đang bán gì (D-085)."""
+    said_ = ["Bạn đoán xem đây là gì?", "Mình xoay cho bạn nhìn.", "Mặt trước chữ trắng.", "Tai nghe này gọn."]
+    why = ss.unnamed(said_, "tai nghe hổ vằn", CFG)
+    assert why is not None and "tai nghe" in why
+    assert ss.unnamed([*said_[:2], "Tai Nghe này gọn."], "tai nghe hổ vằn", CFG) is None
+    assert ss.unnamed(said_, "hopsac", CFG) is None  # chưa điền tên, chỉ có mã thư mục: không bắt đọc mã
+
+
+def test_missing_name_is_repaired_or_never_ready() -> None:
+    first = said("Trong này có gì nhỉ?", "Pin 6 giờ nhé bạn.", "Xem giỏ hàng nhé.")
+    fixed = said("Trong hộp này có gì nhỉ?", "Hộp có pin 6 giờ nhé.", "KHÔNG ĐƯỢC ĐỔI")
+    out, gw = write_with({"SceneLines": lambda p: fixed if "phải viết lại" in p else first})
+    assert out[0]["status"] == "DANG" and "hộp" in " ".join(b["loi_thoai"].lower() for b in out[0]["beats"][:3])
+    assert "“hộp”" in next(p for p in gw.prompts if "Viết lời đọc" in p)
+    out, _ = write_with({"SceneLines": first})
+    assert out[0]["status"] == "SUA" and any("chưa gọi tên" in e for e in out[0]["loi_can_sua"])
+
+
+def test_old_scripts_are_rechecked_for_the_name() -> None:
+    lines = zip(("N-1", "N-2", "N-3"), ("Trong này có gì?", "Pin 6 giờ nhé.", "Xem giỏ hàng nhé."), strict=True)
+    old = {"script_id": "KB01", "status": "DANG", "tieu_de": "cũ", "loi_can_sua": [], "da_kiem": "128a2c050910537b",
+           "beats": [{"phan": "body", "clip_id": c, "loi_thoai": t} for c, t in lines]}  # fmt: skip
+    gw = FakeGateway({"LineVerdicts": FINE, "ScriptScore": grades()})
+    ss.review_existing([old], SCENES, product="hộp", facts=FACTS, cfg=SHORT, gateway=lambda: gw)
+    assert old["status"] == "SUA" and any("chưa gọi tên" in str(e) for e in old["loi_can_sua"])
+
+
 def test_scoring_failure_keeps_the_video(tmp_path: Path, capsys: pytest.CaptureFixture[str], pan: Path) -> None:
     slots = [{"slot_id": 1, "role": "closeup_detail", "voiceover_vi": "Cầm gọn trong tay."}]
     plan = {"genome_id": "g", "slots": slots}
@@ -587,3 +641,49 @@ def test_twin_videos_need_same_words_and_same_scenes(tmp_path: Path) -> None:
     assert plan_a_log.decide(tmp_path, "", "A.mp4", "mờ") == []
     assert plan_a_log.record(tmp_path, "C", plan(line, "1", "2", "3"), qa="đạt", cfg=CFG) == []  # A đã bỏ
     assert "đã bỏ" in plan_a_log.summary(tmp_path) and len(plan_a_log.read(tmp_path)) == 3
+
+
+def test_labels_fixed_by_hand_survive_the_face_switch(tmp_path: Path, pan: Path) -> None:
+    """Nhãn thật trên Drive có hai cảnh (mở nắp, cắm sạc) độ tin 0,55–0,6 được sửa tay thành dùng được."""
+    by_hand = a_segment(tag=TAG | {"confidence": 0.55}, status="usable", why=[], view=VIEW)
+    out = tmp_path / "nhan"
+    out.mkdir()
+    video = {"file": "a.mp4", "duration": 3.0, "width": 360, "height": 640, "segments": [by_hand]}
+    (out / "nhan.json").write_text(json.dumps({"videos": {"v": video}}), encoding="utf-8")
+    clip = own_normalize.SourceClip("v", Path("a.mp4"), pan)
+    for cfg in (CFG, FACES):
+        data = own_scan.scan([clip], out, cfg, label=lambda *_a: pytest.fail("không được dán nhãn lại"))
+        assert data["videos"]["v"]["segments"][0]["status"] == "usable"
+
+
+def test_videos_sharing_most_scenes_are_reported_even_when_the_words_differ(tmp_path: Path) -> None:
+    """KB01 và KB02 chung 6/9 cảnh mà không bị báo vì lời khác nhau; TikTok coi video gần giống là nội dung rác."""
+
+    def plan(words: str, clips: str) -> dict[str, Any]:
+        return {"script_id": "KB", "slots": [{"voiceover_vi": words, "clip_id": c} for c in clips]}
+
+    assert (
+        plan_a_log.record(tmp_path, "A", plan("Hộp này lạ mắt thật sự nha bạn", "abcdefghi"), qa="đạt", cfg=CFG) == []
+    )
+    assert (
+        plan_a_log.record(tmp_path, "B", plan("Pin dùng được cả ngày dài luôn đó", "abcdefxyz"), qa="đạt", cfg=CFG)
+        == []
+    )
+    assert (
+        plan_a_log.record(tmp_path, "C", plan("Giá mềm mà nghe gọi rõ ràng lắm", "abuvwxstq"), qa="đạt", cfg=CFG) == []
+    )
+    rows = {r["video"]: r for r in plan_a_log.read(tmp_path)}
+    assert rows["A"]["chung_canh"] == [] and rows["C"]["chung_canh"] == []
+    assert rows["B"]["chung_canh"] == [{"video": "A", "chung": 6, "tong": 9}]
+    assert "chung 6/9 cảnh với A" in plan_a_log.summary(tmp_path)
+    plan_a_log.decide(tmp_path, "", "A", "")
+    plan_a_log.record(tmp_path, "B", plan("Pin dùng được cả ngày dài luôn đó", "abcdefxyz"), qa="đạt", cfg=CFG)
+    assert plan_a_log.read(tmp_path)[-1]["chung_canh"] == []  # A đã bỏ
+
+
+def test_scripts_sharing_most_scenes_are_reported_before_building(capsys: pytest.CaptureFixture[str]) -> None:
+    texts = iter([GOOD, said("Bạn tìm hộp gọn à?", "Đây là mặt sau.", "Bấm giỏ hàng nhé.")])
+    out, _ = write_with({"SceneLines": lambda _p: next(texts)}, count=2)
+    assert out[0].get("chung_canh") == [] and out[1]["chung_canh"][0]["video"] == "KB01"
+    assert out[1]["status"] == "DANG"  # chỉ báo, không chặn
+    assert "chung 3/3 cảnh với KB01" in capsys.readouterr().out and "chung 3/3 cảnh" in ss.to_markdown(out)

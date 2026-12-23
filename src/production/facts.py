@@ -63,6 +63,8 @@ def digits(text: str, facts: str) -> str:
             elif unit in _UNITS:
                 names = "|".join(re.escape(w) for w in [unit, *(k for k, v in _SAME.items() if v == unit)])
                 text = re.sub(rf"\b{_spoken(value)}(\s+(?:{names}))\b", rf"{num}\1", text, flags=re.I)
+            elif re.match(r"\s*[-–]\s*\d", facts[m.end(1) :]):  # “pin 6-7 giờ” hay được đọc là “sáu đến 7 giờ”
+                text = re.sub(rf"\b{_spoken(value)}(\s*(?:-|–|đến|tới)\s)", rf"{num}\1", text, flags=re.I)
         elif len(parts := re.split(r"[.,]", num)) == 2 and all(0 < int(p) < 1000 for p in parts):
             whole, rest = (_spoken(int(p)) for p in parts)
             text = re.sub(rf"\b{whole} (?:chấm|phẩy) {rest}\b", num, text, flags=re.I)
