@@ -14,6 +14,7 @@ from src.analysis.blueprint_builder import _store
 from src.core.db import open_db
 from src.discovery.product_store import upsert_product
 from src.production import blueprint_script as bs
+from src.production import facts as fx
 from src.production import scene_script as ss
 from tests.t7_helpers import prod_cfg
 from tests.test_blueprint_builder import L5_OK
@@ -174,6 +175,96 @@ def test_markdown_shows_the_outline_and_missing_footage() -> None:
     assert "BP1_11" in text and "**tình huống dùng**" in text and "Nên quay thêm" in text
 
 
+def test_declared_numbers_written_as_words_become_digits() -> None:
+    """Model hay viết giá bằng chữ. Số đã khai thì đổi về chữ số, khỏi trả câu hay lại chỉ vì cách viết."""
+    facts = "giá 199.000đ; pin 6 giờ; Bluetooth 5.3; kết nối hai máy cùng lúc"
+    for said_, want in {
+        "Chỉ một trăm chín mươi chín nghìn đồng thôi.": "Chỉ 199.000đ thôi.",
+        "Chỉ Một trăm chín mươi chín ngàn thôi.": "Chỉ 199.000đ thôi.",
+        "Pin dùng được sáu tiếng nhé.": "Pin dùng được 6 tiếng nhé.",
+        "Bluetooth năm chấm ba nối nhanh.": "Bluetooth 5.3 nối nhanh.",
+        "Có Bluetooth năm ba.": "Có Bluetooth 5.3.",
+        "Nối hai máy cùng lúc.": "Nối hai máy cùng lúc.",
+        "Chỉ hai trăm nghìn đồng thôi.": "Chỉ hai trăm nghìn đồng thôi.",  # không phải số đã khai: để bước kiểm bắt
+        "Sáu bạn cùng nghe.": "Sáu bạn cùng nghe.",
+        "Sinh viên năm ba hay dùng.": "Sinh viên năm ba hay dùng.",
+    }.items():
+        assert fx.digits(said_, facts) == want
+
+
+def test_word_range_never_asks_for_more_than_the_scene_holds() -> None:
+    """Cảnh 2,6 giây chỉ vừa 8 từ mà bị đòi ít nhất 9 từ thì câu nào cũng sai."""
+    slots = [{"budget": 8}, {"budget": 21}, {"budget": 12}]
+    for need in (0, 20, 41, 90):
+        ranges = bs.word_ranges(slots, need)
+        assert all(1 <= lo <= hi <= s["budget"] for (lo, hi), s in zip(ranges, slots, strict=True))
+    assert sum(lo for lo, _ in bs.word_ranges(slots, 30)) >= 30
+    _, gw = write({}, blueprint(["chi_tiet", "cach_dung"]))
+    asked = next(p for p in gw.prompts if "Viết lời đọc" in p)
+    assert "1. (" in asked and "ít nhất" not in asked
+
+
+def test_only_too_long_lines_are_told_to_keep_their_idea() -> None:
+    long = "Hay quên sạc tai nghe nên lúc cần gọi điện thì nó lại hết pin mất rồi đúng không bạn ơi?"
+    first = said(long, "Mặt này có in chữ nè.", "Cắm dây vào đây là sạc.", "Xem giỏ hàng nhé.")
+    fixed = said("Hay quên sạc tai nghe hả bạn?", "KHÔNG ĐỔI", "KHÔNG ĐỔI", "KHÔNG ĐỔI")
+    script, gw = write(
+        {"SceneLines": lambda p: fixed if "phải viết lại" in p else first}, blueprint(["chi_tiet", "cach_dung"])
+    )
+    asked = next(p for p in gw.prompts if "phải viết lại" in p)
+    assert "giữ nguyên ý" in asked and "- Câu 1," in asked and "- Câu 2," not in asked
+    assert script["beats"][0]["loi_thoai"] == "Hay quên sạc tai nghe hả bạn?"
+
+
+def test_outline_ideas_needing_an_undeclared_fact_are_left_out() -> None:
+    """“So với giá cũ”, “thấy độ chắc chắn” là chuyện của video nguồn, sản phẩm này chưa khai (8.2, G-3)."""
+    bp = blueprint(["bang_chung"], "phan_ung")
+    bp.hook.purpose = "gây bất ngờ khi so giá bây giờ với giá cũ"
+    bp.body.proof_requirements = ["gõ vào vỏ để thấy độ chắc chắn", "cắm dây cho đèn sáng"]
+    steps, _ = bs.steps_of(bp, SCENES, FACTS)
+    assert steps[0]["y_goc"] == "" and steps[1]["y_goc"] == "cắm dây cho đèn sáng"
+
+
+def test_proof_idea_goes_to_the_writer_only_with_a_scene_that_can_show_it() -> None:
+    bp = blueprint(["bang_chung"])
+    bp.body.proof_requirements = ["cắm dây cho đèn sáng"]
+    turning = [SCENES[0], SCENES[1], SCENES[3], SCENES[4]]
+    outline = bs.recipe("KB01", bp, turning, FACTS)["outline"]
+    gw = FakeGateway({"StepOrder": None})
+    _, slots, missing = bs.choose(gw, outline, turning, {"product": "hộp", "facts": []}, hi=9, need=0, avoid=[])
+    assert slots[1]["y_goc"] == "" and any("cắm dây cho đèn sáng" in m for m in missing)
+    outline = bs.recipe("KB01", bp, SCENES, FACTS)["outline"]
+    _, slots, missing = bs.choose(gw, outline, SCENES, {"product": "hộp", "facts": []}, hi=9, need=0, avoid=[])
+    assert slots[1]["canh"] == 3 and slots[1]["y_goc"] == "cắm dây cho đèn sáng" and missing == []
+
+
+def test_line_naming_an_action_the_scene_does_not_show_is_sent_back() -> None:
+    """Hình đang cắm sạc mà lời mời đeo vào tai: chỉ bắt ở bước có việc nói về thao tác."""
+    slot = {"buoc": "cach_dung", "hinh": "tay cắm dây sạc vào cổng sạc ở đáy hộp"}
+    assert "đeo" in bs.off_screen("Mở nắp ra và đeo ngay vào tai nhé.", slot)[0]
+    assert bs.off_screen("Tối về cắm dây là xong.", slot) == []
+    assert bs.off_screen("Đeo đi làm cả ngày.", slot | {"buoc": "tinh_huong"}) == []
+
+
+def test_repeated_line_inside_one_script_is_sent_back() -> None:
+    lines = ["Cổng sạc ở đáy hộp giúp nạp pin tiện hơn.", "Tối về cắm dây là xong.",
+             "Cổng sạc ở đáy hộp giúp nạp pin rất tiện."]  # fmt: skip
+    assert bs.repeats(lines[2], lines[:2]) and not bs.repeats(lines[1], lines[:1])
+
+
+def test_hidden_discount_and_prompt_wording_are_sent_back() -> None:
+    """Chạy thật ra “Giá chỉ còn 199.000đ” (chưa khai giảm giá, G-6) và “Thông tin xác nhận là …” (chữ của câu lệnh)."""
+    by_no = {s["so"]: s for s in SCENES}
+
+    def wrong(text: str, facts: str = FACTS) -> list[str]:
+        shape = ss.shape_errors(text, first=False, last=False, opening="", cfg=CFG)
+        return ss.check_line({"canh": 1, "loi_thoai": text}, by_no, facts, CFG) + shape
+
+    assert any("chỉ còn" in e for e in wrong("Giá chỉ còn 1.709.000đ thôi bạn."))
+    assert wrong("Giá chỉ còn 1.709.000đ thôi bạn.", "giá chỉ còn 1.709.000đ") == []
+    assert wrong("Thông tin xác nhận là pin 6 giờ.") and wrong("Giá 1.709.000đ nhé bạn.") == []
+
+
 # ---------------------------------------------------------------- cả luồng trên Drive giả
 
 
@@ -323,3 +414,20 @@ def test_APPR_01_a_number_left_in_the_box_is_not_applied_twice(
     out = capsys.readouterr().out
     assert "video/12" in out and "đã ghi ở lần chạy trước" in out
     assert run(shop, "blueprint", *more, "--reject", "BP1_11", "--approve", "BP1_12") == 0  # mã đầy đủ thì luôn rõ
+
+
+def test_approving_goes_on_without_studying_more_videos(
+    shop: tuple[Path, list[str], FakeGateway], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Có hai bản, muốn ba: duyệt xong thì đi tiếp ngay; bỏ một bản thì mới học thêm video."""
+    drive, tried = shop[0], list[int]()
+    (drive / "out" / "gen" / "state").mkdir(parents=True)
+    (drive / "out" / "gen" / "state" / "factory.db").touch()
+    for name, answer in {"import_learning": None, "spoken_words": {}, "pick_sources": []}.items():
+        monkeypatch.setattr(lb, name, lambda *_a, answer=answer: answer)
+    monkeypatch.setattr(lb, "prepare", lambda *_a, want, **_k: tried.append(want))
+    assert run(shop, "nap-canh") == 0
+    more = ["--blueprints", "3", "--by", "dung"]
+    assert run(shop, "blueprint", *more, "--approve", "1") == 0 and tried == []
+    assert run(shop, "blueprint", *more) == 0 and tried == []
+    assert run(shop, "blueprint", *more, "--reject", "2") == 0 and tried == [3]

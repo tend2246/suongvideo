@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from src.analysis.blueprint_schema import Blueprint
 from src.analysis.blueprint_steps import known_step, load_steps, plain
+from src.analysis.trend_report import script_similarity
 from src.assets.own_label import LabelError, ask_json
 from src.evaluation.profile import load_core, load_preset
 from src.models.gateway import SourceTextLeak
@@ -62,8 +63,12 @@ def _allowed(need: str | None, facts: str) -> bool:
 
 
 def _declared(idea: str, facts: str) -> bool:
-    """Ý của L5 có con số thì con số phải có trong thông tin đã khai: số lạ là số của video nguồn (8.2, 17.6)."""
-    return all(any(fx.supports(f, n, u) for f in facts.split(";")) for n, u in fx.pairs(idea))
+    """Ý của L5 có con số hay lời hứa thì phải có trong thông tin đã khai: thứ lạ là của video nguồn (8.2, 17.6)."""
+    low, known = idea.lower(), facts.lower()
+    needs = [*_rules()["needs_fact"], *load_steps()["y_can_khai"]]
+    return all(any(fx.supports(f, n, u) for f in facts.split(";")) for n, u in fx.pairs(idea)) and not any(
+        re.search(rf"\b{re.escape(w)}\b", low) and w not in known for w in needs
+    )
 
 
 def _step(code: str, bp: Blueprint, facts: str = "") -> dict[str, Any]:
@@ -126,6 +131,11 @@ def _rank(step: dict[str, Any], scene: dict[str, Any]) -> int | None:
     return len(step["vai"]) if step.get("hinh") and re.search(step["hinh"], scene["hinh"].lower()) else None
 
 
+def _shows(step: dict[str, Any], scene: dict[str, Any]) -> bool:
+    """Cảnh có cho thấy được ý chứng minh không; xoay hộp thì không chứng minh được đèn sáng."""
+    return not step.get("can_canh") or any(role in scene["roles"] for role in step["can_canh"])
+
+
 def settle(
     picks: Sequence[dict[str, Any]],
     steps: Sequence[dict[str, Any]],
@@ -139,7 +149,8 @@ def settle(
     Trả (thứ tự cảnh với `buoc` đếm từ 0, các loại cảnh cần quay thêm)."""
     by_no = {s["so"]: s for s in scenes}
     fit = [[s["so"] for s in scenes if _rank(step, s) is not None] for step in steps]
-    order = sorted(range(len(steps)), key=lambda i: (len(fit[i]), i))  # bước ít cảnh hợp được chọn trước
+    apt = [sum(_shows(step, by_no[n]) for n in fit[i]) for i, step in enumerate(steps)]
+    order = sorted(range(len(steps)), key=lambda i: (apt[i], i))  # bước ít cảnh hợp được chọn trước
     got: dict[int, list[int]] = {}
 
     def free() -> list[dict[str, Any]]:
@@ -181,11 +192,12 @@ def settle(
             key=lambda c: (_rank(steps[c[0]], c[1]) is None, len(got[c[0]]), *cost(*c)),
         )
         got[i].append(extra["so"])
-    missing = [
-        f"Bước “{step['ten']}”: chưa có cảnh hợp, nên quay thêm {step['quay']}"
-        for i, step in enumerate(steps)
-        if step.get("quay") and not any(n in fit[i] for n in got.get(i, []))
-    ]
+    missing = []
+    for i, step in enumerate(steps):
+        if step.get("quay") and not any(n in fit[i] for n in got.get(i, [])):
+            missing.append(f"Bước “{step['ten']}”: chưa có cảnh hợp, nên quay thêm {step['quay']}")
+        elif step.get("y_goc") and not any(_shows(step, by_no[n]) for n in got.get(i, [])):
+            missing.append(f"Bước “{step['ten']}”: chưa có cảnh cho thấy được, nên quay thêm: {step['y_goc']}")
     return [{"buoc": i, "canh": n, "y": ideas.get(i, "")} for i in sorted(got) for n in got[i]], missing
 
 
@@ -253,10 +265,37 @@ def choose(
                 "so": so, "canh": o["canh"], "y": "" if again else o["y"], "thu_tu": o["buoc"], "buoc": step["ma"],
                 "ten_buoc": step["ten"],
                 "viec": f"nói tiếp bước này bằng một ý khác: {step['viec']}" if again else step["viec"],
-                "y_goc": "" if again else step["y_goc"], "tieu_chi": step["tieu_chi"], "kieu": step.get("kieu", ""),
+                "y_goc": "" if again or not _shows(step, by_no[o["canh"]]) else step["y_goc"],
+                "tieu_chi": step["tieu_chi"], "kieu": step.get("kieu", ""),
             }
         )  # fmt: skip
     return title, slots, missing
+
+
+def word_ranges(slots: Sequence[dict[str, Any]], need: int) -> list[tuple[int, int]]:
+    """Khoảng số từ của từng câu: vừa cảnh của nó, cộng lại đủ độ dài video. Câu ở cảnh ngắn được phép ngắn."""
+    total = sum(s["budget"] for s in slots) or 1
+    share = [math.ceil(need * s["budget"] / total) for s in slots]
+    return [
+        (max(1, min(s["budget"], max(n, math.ceil(s["budget"] / 2)))), s["budget"])
+        for s, n in zip(slots, share, strict=True)
+    ]
+
+
+def off_screen(text: str, slot: dict[str, Any]) -> list[str]:
+    """Câu có việc nói về thao tác thì chỉ nhắc thao tác đang thấy ở cảnh của nó."""
+    cfg = load_steps()
+    if slot["buoc"] not in cfg["theo_hinh"]:
+        return []
+    said, seen = text.lower(), slot["hinh"].lower()
+    odd = [w for w in cfg["thao_tac"] if re.search(rf"\b{w}\b", said) and not re.search(rf"\b{w}\b", seen)]
+    return [f"hình không có thao tác “{', '.join(odd)}”, chỉ nói thao tác đang thấy"] if odd else []
+
+
+def repeats(text: str, others: Sequence[str]) -> list[str]:
+    limit = float(load_steps()["lap_y"])
+    twin = next((o for o in others if o and script_similarity(text, o) >= limit), None)
+    return [f"lặp ý câu “{twin}”, nói ý khác đúng việc của câu này"] if twin else []
 
 
 def barred_claims(text: str, outline: dict[str, Any]) -> list[str]:
@@ -320,6 +359,6 @@ def seconds_to_words(cfg: dict[str, Any]) -> int:
 
 
 __all__ = [
-    "barred_claims", "choose", "describe", "least_steps", "questions", "recipe", "seconds_to_words", "settle",
-    "steps_of", "unmet",
+    "barred_claims", "choose", "describe", "least_steps", "off_screen", "questions", "recipe", "repeats",
+    "seconds_to_words", "settle", "steps_of", "unmet", "word_ranges",
 ]  # fmt: skip

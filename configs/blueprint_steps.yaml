@@ -5,6 +5,7 @@
 # viec: việc của câu   vai: vai trò cảnh hợp bước này, ưu tiên từ trái sang   hinh: chữ trong mô tả cảnh cũng tính là hợp
 # can: từ phải có trong thông tin đã khai (so_lieu = bất kỳ thông tin nào ngoài giá)   tieu_chi: tiêu chí bước này phục vụ
 # quay: cảnh nên quay thêm khi chưa có   ten_khac: mã khác mà model hay dùng cho cùng một bước
+# can_canh: ý chứng minh của blueprint chỉ giao cho người viết khi cảnh có một trong các vai này, không thì báo quay thêm
 version: "2026-12-23.1"
 
 steps:
@@ -52,7 +53,8 @@ steps:
   bang_chung:
     ten: bằng chứng
     viec: cho người xem tự thấy điều vừa nói là thật, chỉ dựa vào thứ nhìn thấy được hoặc thông tin đã xác nhận
-    vai: [proof_visual, demo_action, closeup_detail]
+    vai: [proof_visual, demo_action, how_to_use, closeup_detail]
+    can_canh: [proof_visual, demo_action, how_to_use]
     tieu_chi: [C-2, C-4]
     quay: cảnh có kết quả nhìn thấy được, ví dụ màn hình điện thoại báo đã kết nối, báo mức pin
     ten_khac: [proof, chung_minh, ket_qua, test, result]
@@ -111,6 +113,14 @@ hook_thay: neu_van_de             # dùng khi kiểu mở đầu của blueprint
 
 # Bước thay vào chỗ bước không làm được, theo thứ tự thử
 thay: [tinh_huong, cach_dung, go_ban_khoan, kich_co, gioi_thieu, chi_tiet]
+
+# Ý của blueprint có các từ này (hoặc từ trong own_source.script.needs_fact) mà chưa khai thì không giao cho người viết
+y_can_khai: ["giá cũ", "giá gốc", "giá trước", "rẻ hơn", "giảm"]
+
+# Kiểm bằng code, vì model tự kiểm hay bỏ sót: ở các bước này lời chỉ được nhắc thao tác có trong mô tả cảnh
+theo_hinh: [cach_dung, bang_chung]
+thao_tac: ["cắm", "mở nắp", "mở hộp", "đeo", "bấm", "chạm", "lắc", "gõ"]
+lap_y: 0.4                      # hai câu trong một kịch bản giống nhau từ mức này (Jaccard cụm 3 từ) là lặp ý [GĐ]
 
 # Câu hỏi có/không thêm cho tiêu chí đích mà own_source.script.questions chưa có. C-6 (trả lời bình luận thật) và
 # E-1 (có số đo) không hỏi: chưa có bình luận thật và phép đo thì không được viết như đã có.

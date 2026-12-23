@@ -33,6 +33,7 @@ LINES_PROMPT = PROMPTS / "L7" / "scene_lines_v1.md"
 FIX_PROMPT = PROMPTS / "L9" / "scene_lines_fix_v1.md"
 BUDGET = 0.8  # báo cho model 80% số từ thật vì nó hay viết quá tay
 _JUNK = re.compile(r"^\s*(?:\[[^\]]*\]|cảnh \d+\s*:)\s*|[\"“”]+", re.IGNORECASE)
+_TOO_LONG = re.compile(r"\d+ từ, cảnh ")  # đầu câu báo lỗi của check_line khi lời dài hơn cảnh
 _WORD_NUMBER = re.compile(
     r"\b(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|trăm|nghìn|ngàn|triệu|vài|nửa)\s+"
     r"(?:giờ|tiếng|phút|giây|ngày|tháng|năm|nghìn|ngàn|triệu|trăm|mét|phần trăm|đồng|lần)\b"
@@ -246,25 +247,34 @@ def _write_one(
         slots = [by_no[o["canh"]] | {"so": i, "canh": o["canh"], "y": o["y"]} for i, o in enumerate(order, 1)]
     openings.append(slots[0]["canh"])
     count, opening = len(slots), slots[0]["kieu"] if outline else genes["mo_dau"]
+    if outline:
+        slots = [s | {"it_nhat": lo} for s, (lo, _) in zip(slots, bs.word_ranges(slots, need), strict=True)]
     lines_prompt, fix_prompt = (bs.LINES_PROMPT, bs.FIX_PROMPT) if outline else (LINES_PROMPT, FIX_PROMPT)
     got_lines = ask_json(
         gateway, "L7", SceneLines, lines_prompt, base | {"slots": slots, "each": math.ceil(need / len(slots))}
     )
-    text = {c.so: tidy(c.loi_thoai) for c in got_lines.cau}
+    text = {c.so: fx.digits(tidy(c.loi_thoai), facts) for c in got_lines.cau}
     seen = {s["clip_id"]: s["hinh"] for s in scenes}
     verdict: dict[int, tuple[str, list[str]]] = {}  # câu → (lời đã kiểm, lỗi); câu không đổi thì không kiểm lại
 
     def inspect() -> dict[int, list[str]]:
         fresh = [s for s in slots if s["so"] not in verdict or verdict[s["so"]][0] != text.get(s["so"], "")]
         errors: dict[int, list[str]] = {}
+        redone = {s["so"] for s in fresh}
         for s in fresh:
             beat = {"canh": s["canh"], "loi_thoai": text.get(s["so"], "")}
             errors[s["so"]] = (
                 check_line(beat, by_no, facts, cfg, product)
                 + copied(beat["loi_thoai"], sources)
                 + shape_errors(beat["loi_thoai"], first=s["so"] == 1, last=s["so"] == count, opening=opening, cfg=cfg)
-                + (bs.barred_claims(beat["loi_thoai"], outline) if outline else [])
             )
+            if outline:
+                others = [text.get(o["so"], "") for o in slots if o["so"] < s["so"] or o["so"] not in redone]
+                errors[s["so"]] += [
+                    *bs.barred_claims(beat["loi_thoai"], outline),
+                    *bs.off_screen(beat["loi_thoai"], s),
+                    *bs.repeats(beat["loi_thoai"], others),
+                ]
         clean_ones = [s for s in fresh if not errors[s["so"]]]
         if clean_ones:
             beats = [{"loi_thoai": text[s["so"]], "clip_id": s["clip_id"]} for s in clean_ones]
@@ -287,7 +297,8 @@ def _write_one(
             room = s["budget"] - length(s["so"])
             if missing <= 0 or room <= 0:
                 break
-            out[s["so"]] = f"câu ngắn làm video quá ngắn, viết dài {s['budget']} từ bằng cách thêm chi tiết thấy được"
+            more = "nói rõ hơn đúng việc của câu" if outline else "thêm chi tiết thấy được"
+            out[s["so"]] = f"câu ngắn làm video quá ngắn, viết dài {s['budget']} từ bằng cách {more}"
             missing -= room
         if missing > 0:  # các cảnh đã chọn không đủ dài
             out.setdefault(slots[0]["so"], f"cả kịch bản thiếu {missing} từ, video sẽ quá ngắn")
@@ -298,14 +309,15 @@ def _write_one(
         for s in slots:
             now = text.get(s["so"], "")  # câu chép lời video học không được quay lại prompt (REF-06)
             shown = "(viết câu khác hẳn)" if copied(now, sources) else now
-            full.append(s | {"loi_thoai": shown, "loi": bad.get(s["so"], [])})
+            why = bad.get(s["so"], [])
+            full.append(s | {"loi_thoai": shown, "loi": why, "chi_dai": all(_TOO_LONG.match(w) for w in why)})
         try:
             fixed = ask_json(gateway, "L9", SceneLines, fix_prompt, base | {"slots": full})
         except (LabelError, SourceTextLeak):
             return
         for c in fixed.cau:
             if c.so in bad:
-                text[c.so] = tidy(c.loi_thoai)
+                text[c.so] = fx.digits(tidy(c.loi_thoai), facts)
 
     bad = inspect()
     for _ in range(int(rules["tries"]) - 1):

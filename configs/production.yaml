@@ -122,7 +122,7 @@ own_source:
     pace: 4.4                   # từ/giây khi đọc nhanh; thử giọng thật: 44 từ ra 11,1 s, 64 từ ra 15,3 s
     # Lỗi hình thức model nhỏ hay mắc mà điểm chấm không trừ (chạy thử thật 23/12/2026, D-083)
     shape:
-      meta: 'như hình|trong hình|trên hình|trống rỗng|trống trải|khoang trống|cảnh này'   # tả video, không phải nói với người xem
+      meta: 'như hình|trong hình|trên hình|trống rỗng|trống trải|khoang trống|cảnh này|thông tin (đã )?xác nhận|đã được xác nhận'   # tả video, không phải nói với người xem
       cta: 'giỏ|đặt mua|mua ngay|bấm|ghé'
       hook: {cau_hoi: '\?', neu_gia: 'giá|\d\s*(đ|k|nghìn|triệu)'}   # câu đầu phải đúng kiểu mở đầu của công thức
     # Câu hỏi có/không để chấm lời, mỗi tiêu chí 2 câu: số câu "có" là điểm 0–2 (CheckEval, EMNLP 2025; D-083)
@@ -138,5 +138,5 @@ own_source:
     banned: ["cam kết 100%", "chữa khỏi", "vĩnh viễn", "tốt nhất", "rẻ nhất", "duy nhất hôm nay"]
     needs_fact:                 # người mua sẽ tin là thật: chỉ được nói khi có trong thông tin đã khai
       ["chống ồn", "chống nước", "chống bụi", "chống sốc", "kháng nước", "bảo hành", "chính hãng", "miễn phí", "freeship",
-       "giảm giá", "khuyến mãi", "quà tặng", "tặng kèm", "đổi trả", "hoàn tiền", "sạc nhanh", "không dây", "bluetooth",
+       "giảm giá", "chỉ còn", "giá sốc", "khuyến mãi", "quà tặng", "tặng kèm", "đổi trả", "hoàn tiền", "sạc nhanh", "không dây", "bluetooth",
        "độ trễ", "cao cấp", "bền", "chắc chắn", "pin trâu", "auth", "hi-res", "bán chạy"]
