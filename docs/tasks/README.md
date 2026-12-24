@@ -30,4 +30,5 @@ Giao theo thứ tự; mỗi task một nhánh, một pull request. Task chỉ xo
 | [T14](T14.md) | Nạp hàng loạt clip theo thư mục (`ROLE_TAXONOMY`) + tìm clip ngữ nghĩa E1 | T7 | model-gateway, reference-media | LIB-CLIP-01, LIB-CLIP-02 |
 | [T15](T15.md) | Voice cloning tiếng Việt (`VieNeu-TTS` / `F5-TTS-Vietnamese`) + kho giọng `voices.yaml` | T7 | vi-tts-subtitle, model-gateway | TTS-VI-01, TTS-VI-02 |
 | [T16](T16.md) | Auto-Edit Engine: auto BGM + mix `SFXCue` + `xfade`/`zoompan` + sub động (`pycaps`/ASS) | T13, T14, T15 | ffmpeg-render, vi-tts-subtitle | EDIT-AUTO-01, EDIT-AUTO-02, EDIT-AUTO-03 |
+| [T17](T17.md) | Hiệu ứng hình ảnh bằng FFmpeg cho MP4 và Pipeline A/B, preset, biến thể và QA | MP4 độc lập, tích hợp T7/T8, phối hợp T16 | ffmpeg-render, compliance-gates | FX-01 đến FX-21 |
 

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T17 • Thư viện dựng video</title>
+<style>
+*{box-sizing:border-box}body{background:#101318;color:#edf2fc;font:15px/1.5 system-ui;margin:0}
+header,main,footer{width:min(1150px,94vw);margin:auto}header,footer{padding:22px 0}h1,h2,p{margin:0}
+h1{font-size:clamp(24px,3vw,36px);letter-spacing:-.04em}h2{font-size:24px}b,a{color:#9bead3}
+main{display:grid;grid-template-columns:minmax(290px,34%) 1fr;gap:22px;align-items:start}
+aside,article,button,input{background:#1b212a;border:1px solid #33404d;border-radius:14px;color:inherit;padding:14px}
+aside{position:sticky;top:10px}video{width:100%;height:min(59vh,555px);display:block;background:#06080d;border-radius:9px}
+.small,small,footer{font-size:13px;color:#acbac9}.flex{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}button,input{font:inherit}
+button{cursor:pointer;padding:10px 14px;text-align:left}button:hover,button.active{background:#173230;border-color:#79e3cd}
+button strong{font-size:16px}button span{display:block;font-size:13px;color:#c2cfda;margin-top:4px}
+button i{width:10px;height:10px;display:inline-block;border-radius:100%;margin-right:9px}
+hr{border:0;border-top:1px solid #34414d;margin:14px 0}input{width:100%;padding:10px}code{display:block;overflow-wrap:anywhere;background:#12171e;padding:12px;margin:10px 0;border-radius:8px;font-size:13px}section{min-width:0}a{text-underline-offset:4px}
+@media(max-width:760px){main{display:block}aside{position:static;margin-bottom:12px}video{height:44vh}.grid{grid-template-columns:1fr}}
+</style>
+<header class="flex"><div><b>T17　/　DỰNG OFFLINE</b><h1>Thư viện hiệu ứng</h1></div>
+<div class="small">{{ cards|length }} bản xem thử　•　9:16　•　30 fps</div></header>
+<main><aside>
+<video id="player" controls playsinline loop preload="metadata" src="{{ cards[0].folder }}/preview.mp4"></video>
+<div class="flex" style="margin-top:12px"><h2 id="chosen">{{ cards[0].name }}</h2><a id="file" href="{{ cards[0].folder }}/preview.mp4">Mở MP4</a></div>
+<p id="desc" class="small"></p><hr><div class="flex"><a id="plan" href="{{ cards[0].folder }}/effects_plan.json">Kế hoạch</a>
+<a id="qa" href="{{ cards[0].folder }}/qa_report.json">Kiểm tra</a><button id="copy">Chép tên mẫu</button></div>
+</aside><section>
+<article><b>Áp dụng trên máy của bạn</b>
+<p class="small">Nhập đường dẫn ZIP Xưởng Dựng hoặc MP4 có hồ sơ quyền và vùng dựng. Chạy lệnh bên dưới từ thư mục suongvideo trong PowerShell.</p>
+<input aria-label="Đường dẫn video" id="path" value="demo.mp4" style="margin-top:10px">
+<code id="command"></code>
+<div class="flex"><span class="small">Bản nháp cần duyệt trước khi dùng.</span><button id="copyCmd">Chép lệnh</button></div></article>
+<div class="flex" style="margin-top:19px"><input id="q" placeholder="Tìm mẫu, ví dụ noel, paper_tear, club…" aria-label="Lọc mẫu"></div>
+<div class="grid" id="cards">{% for card in cards %}
+<button data-src="{{ card.folder }}/preview.mp4" data-name="{{ card.name }}" data-desc="{{ card.intro }} • {{ card.join }} • {{ card.decor }}">
+<i style="background:{{ card.color }}"></i><strong>{{ loop.index }}　{{ card.name }}</strong>
+<span>{{ card.intro }}　/　{{ card.join }}</span><span>{{ card.decor }}　·　{{ card.hook }}</span></button>{% endfor %}</div>
+</section></main>
+<footer>Tất cả video phát từ máy. Ở cảnh bảo vệ, ZIP dùng chuyển động dưới phụ đề. MP4 có thể bỏ hiệu ứng. Mở kế hoạch để xem những gì đã dựng.</footer>
+<script>
+const el=id=>document.getElementById(id),buttons=[...document.querySelectorAll('#cards button')];
+function command(){
+ const input=el('path').value.replaceAll("'","''").replace(/[\r\n]/g,''),name=el('chosen').textContent;
+ el('command').textContent="python -X utf8 -m src.orchestrator effects apply --input '"+input+"' --template "+name+" --seed 42 --out-dir data/runs/"+name+"-$(Get-Date -Format yyyyMMdd-HHmmss)";
+}
+function select(b,play=true){
+ buttons.forEach(x=>x.classList.toggle('active',x===b));
+ el('chosen').textContent=b.dataset.name;el('desc').textContent=b.dataset.desc;
+ el('file').href=b.dataset.src;el('qa').href=b.dataset.src.replace('preview.mp4','qa_report.json');
+ el('plan').href=b.dataset.src.replace('preview.mp4','effects_plan.json');command();
+ if(play){el('player').src=b.dataset.src;el('player').play().catch(()=>{});if(innerWidth<760)el('player').scrollIntoView()}
+}
+async function copy(btn,text){
+ const label=btn.textContent;
+ try{await navigator.clipboard.writeText(text);btn.textContent='Đã chép';setTimeout(()=>btn.textContent=label,1300)}
+ catch{prompt('Nhấn Ctrl+C để sao chép',text)}
+}
+el('path').oninput=command;el('copy').onclick=()=>copy(el('copy'),el('chosen').textContent);
+el('copyCmd').onclick=()=>copy(el('copyCmd'),el('command').textContent);
+el('q').oninput=()=>buttons.forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(el('q').value.trim().toLowerCase()));
+buttons.forEach(b=>b.onclick=()=>select(b));select(buttons[0],false);
+</script></html>

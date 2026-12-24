@@ -1,5 +1,13 @@
 # Cấu hình sản xuất Pipeline A – đặc tả v3.6 mục 9.1, 11.5, 12.4, 14.4, 15.1, 16.4, 16.5.
 # Số nào đặc tả không cho thì để null (S-023); không tự nghĩ ra ngưỡng.
+effects:                        # T17, bật theo job khi đã xem trước
+  enabled: false
+  preset: clean_review
+  sfx: false                    # Template T17 có thể bật âm nhấn cục bộ. Tắt nếu đã dựng tiếng ở T16.
+  seed: 42
+  intensity: medium
+  reduced_motion: false
+
 render:                         # mục 15.1
   width: 1080
   height: 1920

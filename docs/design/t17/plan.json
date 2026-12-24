@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "frames": 450,
+  "fps": 30,
+  "seed": 42,
+  "preset": "gaming_rgb",
+  "events": [
+    {"anchor":"reveal","effect":"punch_zoom","start":30,"end":42,"params":{"scale":1.06}},
+    {"anchor":"join2","effect":"wipe_left","start":90,"end":96,"params":{}},
+    {"anchor":"pulse","effect":"edge_glow","start":119,"end":134,"params":{"opacity":0.18,"color":"#20D9FF","rect":[0.1,0.18,0.24,0.36]}},
+    {"anchor":"detail","effect":"rgb_split","start":321,"end":327,"params":{"shift_px":3}},
+    {"anchor":"close","effect":"corner_brackets","start":390,"end":414,"params":{"opacity":0.6,"color":"#20D9FF","rect":[0.2,0.25,0.8,0.57]}}
+  ],
+  "skipped": [
+    {"anchor":"measure","effect":"rgb_split","reason":"proof_locked"},
+    {"anchor":"join5","effect":"wipe_left","reason":"join_reserved"}
+  ]
+}

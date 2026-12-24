@@ -17,6 +17,18 @@ Colab (Plan A / Plan B)  ──►  Google Drive: suongvideo/xuong_dung/*.zip
 
 Mỗi lần dùng: bấm đúp `CHAY.bat`. Trình duyệt mở `http://localhost:8765/xuong/`. Nên dùng Chrome hoặc Edge. Đóng cửa sổ đen là tắt.
 
+## Dựng hiệu ứng T17 cho Plan A
+
+Giữ nguyên cả repo, gồm cả thư mục cha chứa `src/` và `configs/`. Nếu đã cài Xưởng từ trước, chạy lại `xuong-dung/CAI_DAT.bat` để cài thêm thư viện và khởi động lại Xưởng.
+
+1. Nhập ZIP Plan A tách lớp từ Colab. Trong dự án, mở **Dựng hiệu ứng T17**.
+2. Chọn một trong 32 mẫu, khai đúng quyền sử dụng và điền nguồn. Bấm **Dựng bản nháp T17**.
+3. Dùng **Xem video** để kiểm tra các mốc cảnh báo rồi chọn **Tải MP4**. Mỗi bản lưu riêng trong `kho/<mã dự án>/t17/`. Khi đăng nhớ bật nhãn AI cho giọng đọc.
+
+T17 dùng các lớp gốc từ Colab. Các chỉnh sửa trong OpenReel chỉ có trong bản xuất từ trình chỉnh sửa. Dựng nháp T17 giữ nguyên trạng thái duyệt. Nút đăng TikTok của Xưởng vẫn dùng bản đang chọn trong trình phát chính.
+
+Để xử lý cả thư mục ZIP, xem [hướng dẫn T17 hàng loạt](../docs/tasks/T17.md#zip).
+
 ## Làm một video
 
 1. **Trên Colab**: mở một trong ba notebook trong thư mục `notebooks`. Dựng xong là gói tách lớp tự vào Drive, không phải chạy thêm ô nào:

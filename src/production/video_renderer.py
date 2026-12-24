@@ -15,18 +15,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from src.production.filter_paths import graph_path as _esc_filter_path
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class RenderError(RuntimeError):
     pass
-
-
-def _esc_filter_path(path: Path) -> str:
-    s = str(path).replace("\\", "/")
-    for ch in ("\\", ":", "'", ",", "[", "]"):
-        s = s.replace(ch, "\\" + ch)
-    return s
 
 
 def _focus_center(clip: dict[str, Any]) -> tuple[float, float]:
@@ -71,6 +66,7 @@ def render_video(
     *,
     music_path: Path | None = None,
     font_dir: Path | None = None,
+    effects: dict[str, Any] | None = None,
 ) -> Path:
     r = cfg["render"]
     details = edit_plan.get("slot_details") or []
@@ -81,19 +77,40 @@ def render_video(
     final = out_dir / "final.mp4"
 
     cmd: list[str] = ["ffmpeg", "-y", "-v", "error"]
+    layered = bool(effects and effects.get("version") == 3)
+    if layered:
+        cmd += ["-nostdin", "-xerror", "-filter_complex_threads", "4"]
     chains: list[str] = []
     lengths: list[float] = []
     for i, d in enumerate(details):
         clip = clips[d["clip_id"]]
         length = float(d.get("slot_duration_sec") or d["audio_duration_sec"])
         lengths.append(length)
+        if layered:
+            # Each ZIP scene has its own decoder. Bound decoder threads on long timelines.
+            cmd += ["-threads", "2", "-protocol_whitelist", "file"]
         cmd += ["-i", str(clip["file_path"])]
         chains.append(_slot_filter(i, d, clip, r, length))
     n = len(details)
     total = sum(lengths)
     concat_in = "".join(f"[v{i}]" for i in range(n))
     video_label = "vcat"
-    chains.append(f"{concat_in}concat=n={n}:v=1:a=0[{video_label}]")
+    extra: list[str] = []
+    if effects and effects["events"]:
+        from decimal import Decimal
+
+        from src.production.effects.assets import asset_inputs
+        from src.production.effects.graph import compile_effects, join_slots
+        from src.production.effects.inputs import frame
+
+        edges = [frame(sum((Decimal(str(d)) for d in lengths[:i]), Decimal(0))) for i in range(n + 1)]
+        sizes = [edges[i + 1] - edges[i] for i in range(n)]
+        extra, labels = asset_inputs(effects, n + 1 + int(music_path is not None))
+        video_label = join_slots(chains, sizes, effects)
+        video_label = compile_effects(chains, video_label, effects, int(r["width"]), int(r["height"]), out_dir, labels)
+        total = edges[-1] / 30
+    else:
+        chains.append(f"{concat_in}concat=n={n}:v=1:a=0[{video_label}]")
     if ass_path is not None:
         sub = f"ass=filename={_esc_filter_path(ass_path)}"
         fonts = font_dir if font_dir is not None else REPO_ROOT / cfg.get("fonts", {}).get("dir", "assets/fonts")
@@ -115,17 +132,32 @@ def render_video(
             f"[bgm][vo2]sidechaincompress=threshold={d_cfg['threshold']}:ratio={d_cfg['ratio']}"
             f":attack={d_cfg['attack_ms']}:release={d_cfg['release_ms']}[duck]"
         )
-        chains.append(f"[vo1][duck]amix=inputs=2:duration=first:normalize=0,alimiter=limit={a['limiter']}[aout]")
+        latency = ":latency=1" if layered else ""
+        chains.append(
+            f"[vo1][duck]amix=inputs=2:duration=first:normalize=0,alimiter=limit={a['limiter']}{latency}[aout]"
+        )
     else:
         chains.append(f"[{voice_idx}:a]apad[aout]")
 
+    audio_label = "aout"
+    if effects and effects["events"]:
+        from src.production.effects.sound import soundtrack
+
+        audio_label = soundtrack(chains, "aout", effects, out_dir)
     vcodec = str(r["video_codec"])
     if r.get("encoder") == "nvenc":
         vcodec = "h264_nvenc"
         venc = ["-c:v", vcodec, "-preset", str(r["nvenc_preset"]), "-cq", str(r["crf"])]
     else:
         venc = ["-c:v", vcodec, "-preset", str(r["preset"]), "-crf", str(r["crf"])]
-    cmd += ["-filter_complex", ";".join(chains), "-map", "[vout]", "-map", "[aout]", *venc]
+    cmd += extra
+    if effects and effects["events"]:
+        script = out_dir / "effects_graph.txt"
+        script.write_text(";".join(chains), encoding="utf8")
+        cmd += ["-filter_complex_script", str(script)]
+    else:
+        cmd += ["-filter_complex", ";".join(chains)]
+    cmd += ["-map", "[vout]", "-map", f"[{audio_label}]", *venc]
     cmd += ["-pix_fmt", str(r["pix_fmt"]), "-r", str(r["fps"]), "-c:a", str(r["audio_codec"])]
     cmd += ["-b:a", str(r["audio_bitrate"]), "-ac", "2", "-t", f"{total:.3f}"]
     if r.get("faststart", True):

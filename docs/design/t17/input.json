@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "source": "pipeline_a",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "frames": 450,
+  "captions": "ass",
+  "preset": "gaming_rgb",
+  "intensity": "medium",
+  "seed": 42,
+  "reduced_motion": false,
+  "slots": [
+    {"id":1,"block":"HOOK","start":0,"end":90,"proof":false,"motion":false},
+    {"id":2,"block":"BODY","start":90,"end":180,"proof":false,"motion":false},
+    {"id":3,"block":"BODY","start":180,"end":300,"proof":true,"motion":false},
+    {"id":4,"block":"BODY","start":300,"end":375,"proof":false,"motion":false},
+    {"id":5,"block":"CTA","start":375,"end":450,"proof":false,"motion":false}
+  ],
+  "reserved_joins": [
+    375
+  ],
+  "protected": [
+    {"start":0,"end":450,"rect":[0,0.72,1,1],"kind":"captions"}
+  ],
+  "anchors": [
+    {"id":"reveal","frame":30,"kind":"manual"},
+    {"id":"join2","frame":90,"kind":"join"},
+    {"id":"pulse","frame":119,"kind":"beat"},
+    {"id":"measure","frame":216,"kind":"word"},
+    {"id":"detail","frame":321,"kind":"manual"},
+    {"id":"join5","frame":375,"kind":"join"},
+    {"id":"close","frame":390,"kind":"manual"}
+  ],
+  "selection": "explicit",
+  "requests": [
+    {"anchor":"reveal","effect":"punch_zoom","duration":12,"params":{"scale":1.06}},
+    {"anchor":"join2","effect":"wipe_left","duration":6,"params":{}},
+    {"anchor":"pulse","effect":"edge_glow","duration":15,"params":{"opacity":0.18,"color":"#20D9FF","rect":[0.1,0.18,0.24,0.36]}},
+    {"anchor":"measure","effect":"rgb_split","duration":6,"params":{"shift_px":3}},
+    {"anchor":"detail","effect":"rgb_split","duration":6,"params":{"shift_px":3}},
+    {"anchor":"join5","effect":"wipe_left","duration":6,"params":{}},
+    {"anchor":"close","effect":"corner_brackets","duration":24,"params":{"opacity":0.6,"color":"#20D9FF","rect":[0.2,0.25,0.8,0.57]}}
+  ]
+}

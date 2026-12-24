@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+import re
 import tempfile
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -15,6 +16,7 @@ from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
+from xuong import t17
 from xuong.kho import GOC_APP, Kho, KhoLoi, bay_gio
 from xuong.media import MediaLoi, thong_tin
 from xuong.tiktok import TikTok, TikTokLoi
@@ -131,6 +133,25 @@ def thu_muc_nhan(x: ThuMuc) -> dict[str, Any]:
 @app.get("/api/du-an/{ma}")
 def chi_tiet(ma: str) -> dict[str, Any]:
     return KHO.chi_tiet(ma)
+
+
+@app.get("/api/du-an/{ma}/t17")
+def mau_t17(ma: str) -> dict[str, Any]:
+    return t17.danh_sach(KHO, ma)
+
+
+@app.post("/api/du-an/{ma}/t17")
+def dung_t17(ma: str, x: t17.YeuCau) -> dict[str, Any]:
+    return t17.dung(KHO, ma, x)
+
+
+@app.get("/api/du-an/{ma}/t17/{ban}")
+def xem_t17(ma: str, ban: str) -> FileResponse:
+    folder = KHO.thu_muc(ma) / "t17"
+    path = folder / ban / "preview.mp4"
+    if not re.fullmatch(r"[0-9a-f]{32}", ban) or not path.resolve().is_relative_to(folder.resolve()) or not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="video/mp4")
 
 
 class CapNhat(BaseModel):

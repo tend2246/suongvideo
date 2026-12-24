@@ -392,7 +392,28 @@ def run_pipeline_a(
     if pre["status"] == "block":
         return blocked(pre["violations"], pre["warnings"])
 
-    final = render_video(full_plan, clips, voice.master_path, ass_path, run_dir, cfg, music_path=music_path)
+    fx = None
+    extra: dict[str, Any] = {"aigc_label_required": True} if aigc else {}
+    if cfg.get("effects", {}).get("enabled"):
+        from src.production.effects.assets import bind_assets
+        from src.production.effects.inputs import from_pipeline
+        from src.production.effects.planner import digest, plan_effects
+        from src.production.effects.qa import screen
+
+        timeline = from_pipeline(full_plan, word_rows, cfg)
+        paths = {Path(clips[d["clip_id"]]["file_path"]) for d in full_plan["slot_details"]}
+        timeline.light_risk = any(screen(path) for path in paths)
+        fx = bind_assets(plan_effects(timeline))
+        package = {"timeline": timeline.model_dump(), "plan": fx}
+        _write_json(run_dir / "effects_plan.json", package)
+        extra["effects"] = {
+            "seed": timeline.seed,
+            "preset": timeline.preset,
+            "plan_sha256": digest(package),
+            "events": len(fx["events"]),
+            "skipped": len(fx["skipped"]),
+        }
+    final = render_video(full_plan, clips, voice.master_path, ass_path, run_dir, cfg, music_path=music_path, effects=fx)
     log("đã render final.mp4")
     r = cfg["render"]
     manifest = write_manifest(
@@ -406,11 +427,15 @@ def run_pipeline_a(
             "chars": voice.chars,
         },
         render={k: r[k] for k in ("width", "height", "fps", "pix_fmt", "video_codec", "audio_codec", "crf", "preset")},
-        extra={"aigc_label_required": True} if aigc else None,  # G-4, mục 13.5
+        extra=extra or None,  # G-4, mục 13.5
     )
     qa = run_post_render(
         final, cfg, manifest=manifest, ass_text=ass_text, style=styles, out_path=run_dir / "qa_report.json"
     )
+    if fx is not None:
+        from src.production.effects.qa import merge_qa
+
+        merge_qa(final, fx, qa, run_dir / "qa_report.json")
     update_run_status(conn, str(plan_input["variant_code"]), qa)
     log(f"QA sau render: {qa['status']}")
     if qa["status"] == "pass":

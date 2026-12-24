@@ -50,6 +50,8 @@ data/library/
 
 ---
 
+**Thiết kế tiếp nối** — [T17 · Hiệu ứng hình ảnh bằng FFmpeg](tasks/T17.md) nhận MP4 hoặc dữ liệu dựng của A/B. T16 giữ âm thanh, chữ và điểm nối đã chọn. T17 bổ sung hiệu ứng hình, biến thể và kiểm tra an toàn trước khi duyệt.
+
 ## 3. Chi tiết 4 Yêu cầu tiếp theo (T13 → T16)
 
 ### T13 — Kho Nhạc Nền & SFX Có Nhãn + Auto-Matcher (`docs/tasks/T13.md`)

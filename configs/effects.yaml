@@ -1,0 +1,50 @@
+# Timings in frames at 30 fps. Pilot defaults, subject to editorial review.
+limits:
+  low: [2, 60, 1.04, 0]
+  medium: [4, 36, 1.08, 1]
+  high: [6, 24, 1.08, 2]
+presets:
+  clean_review: ['#FFD047', [punch_zoom, corner_brackets, slow_push, focus_ring], wipe_left]
+  gaming_rgb: ['#20D9FF', [punch_zoom, edge_glow, rgb_split, corner_brackets, strip_glitch, speed_lines], wipe_left]
+  ice_cooling: ['#71D9FF', [cold_ribbon, cool_shadows, light_sweep, corner_brackets, slow_pull, sparkle], circle_open]
+  viral_pop: ['#FF77BF', [bounce_zoom, speed_lines, pointer, saturation_lift, accent_bar], slide_up]
+  high_energy: ['#FFD43B', [micro_shake, strip_glitch, echo_trail, speed_lines, focus_ring], radial_wipe]
+  luxury: ['#E1C595', [slow_push, warm_midtones, light_sweep, sparkle, corner_brackets], blur_join]
+  cinematic: ['#80CBE0', [slow_pull, film_curve, soft_vignette, lut_mix, soft_border], blur_join]
+  flash_sale: ['#FFDC40', [saturation_lift, micro_pan, accent_bar, pointer, focus_ring], circle_open]
+duration:
+  saturation_lift: 27
+  cool_shadows: 28
+  warm_midtones: 28
+  film_curve: 29
+  lut_mix: 28
+  soft_vignette: 30
+  punch_zoom: 15
+  slow_push: 36
+  slow_pull: 36
+  bounce_zoom: 17
+  micro_shake: 9
+  micro_pan: 32
+  rgb_split: 7
+  strip_glitch: 6
+  echo_trail: 9
+  edge_glow: 23
+  light_sweep: 23
+  soft_border: 29
+  sparkle: 26
+  cold_ribbon: 34
+  speed_lines: 14
+  corner_brackets: 32
+  focus_ring: 27
+  pointer: 31
+  accent_bar: 27
+  wipe_left: 6
+  slide_up: 7
+  circle_open: 9
+  radial_wipe: 8
+  blur_join: 9
+scene_threshold: 10
+min_scene_frames: 12
+overlay_max_pixels: 8294400
+max_seconds: 180
+timeout: 1800

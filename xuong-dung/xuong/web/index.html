@@ -235,6 +235,51 @@ function veChinh() {
       h("li", {}, "Mở dự án, chỉnh sửa, xuất video rồi đăng TikTok.")),
     loi.length ? h("div", { class: "nhac" }, h("h3", { class: "canh" }, "Gói chưa nhận được"), h("ul", {}, loi.map(([k, v]) => h("li", {}, `${k}: ${v}`)))) : null));
 }
+function bangT17(api, ma) {
+  const khung = h("details", {class: "nhac"}, h("summary", {}, "Dựng hiệu ứng T17"));
+  const than = h("div", {class: "luoi"});
+  khung.append(than);
+  let daTai = false;
+  khung.addEventListener("toggle", thu(async () => {
+    if (!khung.open || daTai) return;
+    const url = api + "/t17";
+    const dsMau = await goi(url);
+    if (!dsMau.mau.length) return than.replaceChildren("Cần tải cả kho suongvideo để dùng T17.");
+    daTai = true;
+    const mau = h("select", {}, dsMau.mau.map(x => h("option", {value: x}, x)));
+    const quyen = h("select", {required: true}, h("option", {value: ""}, "Chọn quyền sử dụng…"),
+      h("option", {value: "owned"}, "Tôi tạo video"), h("option", {value: "shop_owned"}, "Shop của tôi"),
+      h("option", {value: "licensed"}, "Được cấp phép"));
+    const nguon = h("input", {required: true, maxlength: 256, placeholder: "Tên dự án hoặc mã hồ sơ"});
+    const nut = h("button", {class: "chinh", type: "submit"}, "Dựng bản nháp T17");
+    const trangThai = h("small", {role: "status"});
+    const dsBan = h("div", {class: "luoi"});
+    function hien(b) {
+      const video = url + "/" + b.id, c = b.coverage;
+      const nhac = b.canh_bao.length ? " Xem lại ánh sáng ở giây " + b.canh_bao.join(", ") + "." : "";
+      dsBan.prepend(h("div", {class: "the"},
+        h("strong", {}, b.mau + " · " + c.scenes + " cảnh · " + c.captions + " phụ đề"),
+        h("p", {class: "dong"}, "Cần duyệt trước khi dùng. Nhớ bật nhãn AI khi đăng." + nhac),
+        h("a", {href: video, target: "_blank", rel: "noopener"}, "Xem video"), "　",
+        h("a", {href: video, download: ma + "_" + b.mau + "_" + b.id.slice(0, 6) + ".mp4"}, "Tải MP4")));
+    }
+    dsMau.ban.reverse().forEach(hien);
+    const form = h("form", {class: "luoi", onsubmit: async (ev) => {
+      ev.preventDefault();
+      if (nut.disabled) return;
+      nut.disabled = true; trangThai.textContent = "Đang dựng và kiểm tra video…";
+      try {
+        hien(await goi(url, "POST", {mau: mau.value, quyen: quyen.value, nguon: nguon.value}));
+        trangThai.textContent = "Đã lưu bản nháp bên dưới.";
+      } catch (e) { trangThai.textContent = e.message; }
+      finally { nut.disabled = false; }
+    }}, h("label", {class: "o"}, "Mẫu hiệu ứng", mau), h("label", {class: "o"}, "Quyền sử dụng", quyen),
+        h("label", {class: "o"}, "Nguồn", nguon), nut, trangThai);
+    than.replaceChildren(h("small", {}, "Dùng các lớp gốc từ Colab. Bản sửa OpenReel và trạng thái duyệt được giữ nguyên."), form, dsBan);
+  }));
+  return khung;
+}
+
 let banXem = null;
 function chiTiet() {
   const t = da.trang_thai, api = `/api/du-an/${da.ma}`;
@@ -265,6 +310,7 @@ function chiTiet() {
         h("div", { class: "viec" },
           h("button", { class: "chinh", disabled: !ds.co_trinh_sua, title: ds.co_trinh_sua ? "" : "Chưa có trình sửa. Chạy CAI_DAT.bat.", onclick: () => (location.href = `/?xuong=${da.ma}#/editor`) }, t.sua_luc ? "Sửa tiếp" : "Mở trình chỉnh sửa"),
           h("button", { disabled: !xem, onclick: thu(() => moDang(xem)) }, "Đăng TikTok…")),
+        da.plan === "A" ? bangT17(api, da.ma) : null,
         nhac.length ? h("div", { class: "nhac" }, h("h3", {}, "Xem lại trước khi đăng"), h("ul", {}, nhac.map((x) => h("li", {}, x)))) : null,
         da.diem ? h("p", { class: "dong" }, `Máy chấm bản từ Colab, chỉ để tham khảo: kỹ thuật ${Number(da.diem.ky_thuat).toLocaleString("vi-VN")}/10${da.diem.dat ? "" : ", dưới mức đạt"}${yeu.size ? `. Nên xem lại cảnh ${[...yeu].join(", ")}` : ""}.`) : null,
         t.dang.length ? h("div", { class: "nhac" }, h("h3", {}, "Các lần gửi TikTok"), h("ul", {}, t.dang.map((x) => h("li", { class: x.trang_thai === "FAILED" ? "loi" : x.trang_thai === "PUBLISH_COMPLETE" ? "tot" : "" }, `${ngay(x.luc)}, ${x.file}: ${TK[x.trang_thai] ?? x.trang_thai}${x.ly_do ? ` (${x.ly_do})` : ""}`))),

@@ -348,3 +348,41 @@ def test_bi_mat_khong_lo_qua_api(web: TestClient) -> None:
     r = web.get("/api/tiktok")
     assert r.json()["da_noi"] and "mat" not in r.text and "tok" not in r.text.replace("tiktok", "")
     assert API.startswith("https://")
+
+
+def test_t17_giu_nguyen_du_an(web: TestClient, kho: Kho, lop: Path) -> None:
+    """T17 reads original Plan A layers. Its preview cannot change publication or editor state."""
+    goi_a = io.BytesIO()
+    giong = lop / "am_t17.wav"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(lop / "giong.wav"),
+                    "-ar", "48000", str(giong)], check=True)
+    try:
+        with zipfile.ZipFile(goi_a, "w") as z:
+            d = {"ma": "goi_a", "ten": "Video A", "dinh_dang": "xuong-dung/1", "plan": "A", "thoi_luong": 2,
+                 "khung": {"rong": 1080, "cao": 1920, "fps": 30}, "phu_de": [], "kieu_phu_de": {},
+                 "canh": [{"so": 1, "bat_dau": 0, "dai": 2, "loi": "Mở hộp", "vai_tro": "closeup_detail",
+                           "hinh": {"file": "lop/canh_01.mp4", "loai": "video"},
+                           "giong": {"file": "lop/giong_01.wav", "dai": 2}}]}
+            z.writestr("du_an.json", json.dumps(d))
+            z.write(lop / "hinh.mp4", "lop/canh_01.mp4")
+            z.write(giong, "lop/giong_01.wav")
+    finally:
+        giong.unlink()
+    goi_a.seek(0)
+    ma = kho.nhan_goi(goi_a)
+    api = f"/api/du-an/{ma}/t17"
+    truoc = kho.trang_thai(ma)
+    assert "aero_review" in web.get(api).json()["mau"]
+    assert web.post(api, json={"mau": "aero_review"}).status_code == 422
+    yeu_cau = {"mau": "aero_review", "quyen": "owned", "nguon": "testsrc2"}
+    assert web.post(api, json=yeu_cau | {"mau": "../bad"}).status_code == 400
+    kq = web.post(api, json=yeu_cau)
+    assert kq.status_code == 200, kq.text
+    ban = kq.json()
+    assert ban["coverage"]["complete"] and ban["coverage"]["captions"]
+    assert web.get(api).json()["ban"][0] == ban
+    assert web.get(f"{api}/{ban['id']}").headers["content-type"] == "video/mp4"
+    assert web.get(f"{api}/bad").status_code == 404
+    assert kho.trang_thai(ma) == truoc
+    ma_b = kho.nhan_goi(goi(lop, "goi_b"))
+    assert web.post(f"/api/du-an/{ma_b}/t17", json=yeu_cau).status_code == 400

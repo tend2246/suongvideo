@@ -14,6 +14,7 @@ from src.models import cli as models_cli
 from src.pilot import cli as pilot_cli
 from src.production import character_cli, pipeline_b_cli, review_cli
 from src.production import cli as production_cli
+from src.production.effects import cli as effects_cli
 from src.publishing import cli as publish_cli
 
 # Nhóm lệnh: (hàm thêm parser, hàm chạy). Thêm nhóm mới ở các task sau.
@@ -26,6 +27,7 @@ GROUPS: dict[str, tuple[Callable[[argparse._SubParsersAction[argparse.ArgumentPa
     "blueprint": (blueprint_cli.add_parser, blueprint_cli.run),
     "assets": (assets_cli.add_parser, assets_cli.run),
     "production": (production_cli.add_parser, production_cli.run),
+    "effects": (effects_cli.add_parser, effects_cli.run),
     "character": (character_cli.add_parser, character_cli.run),
     "pipeline-b": (pipeline_b_cli.add_parser, pipeline_b_cli.run),
     "eval": (review_cli.add_eval_parser, review_cli.run_eval),

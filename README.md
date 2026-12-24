@@ -1,5 +1,11 @@
 # Smart Video Factory v3.6
 
+**T17 · Dựng hàng loạt từ ZIP Xưởng Dựng**. Kéo một ZIP hoặc cả thư mục ZIP vào [T17.cmd](T17.cmd), chọn một mẫu rồi xác nhận nguồn cho từng gói chưa có hồ sơ. Mở `summary.json` để xem gói nào đã có bản dựng và gói nào cần sửa. [Hướng dẫn Windows, lệnh chạy tự động và kiểm tra đầu ra](docs/tasks/T17.md#zip).
+
+**T17 · 32 template video dọc chạy offline**. Kéo MP4 vào [T17.cmd](T17.cmd), nhập `1` để dựng theo mẫu AERO hoặc `1,4,10` để so sánh AERO, Noel và ánh sáng bar. Công cụ lưu kết quả vào thư mục mới dưới `data/runs/t17`. Khi chọn nhiều mẫu, mở `index.html` trong thư mục kết quả.
+
+[Hướng dẫn từng bước và danh mục 32 mẫu](docs/design/t17/templates.md) · [Cài FFmpeg và kiểm tra bản dựng](docs/tasks/T17.md#chay-thu) · [Tùy chỉnh mẫu](configs/effects_templates.yaml)
+
 ## Tải video TikTok từ CSV trên Windows
 
 Bạn cần **PowerShell, uv và kết nối Internet**. Có thể tải video tham khảo mà không cần mở Codex, Claude Code, WSL, Ollama, FastMoss hoặc đăng nhập TikTok. Không cần chạy `CAI_DAT.bat` nếu chỉ tải video.
