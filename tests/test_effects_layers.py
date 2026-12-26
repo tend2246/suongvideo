@@ -139,7 +139,7 @@ def test_all_templates_cover_even_short_and_locked_timeline():
             assert graphics(plan)
             transitions = [e for e in plan["events"] if e["role"] == "transition"]
             assert transitions[0]["end"] == INTRO
-            assert all(e["effect"] == "caption_wipe" for e in transitions[1:-1])
+            assert all(e["effect"] in {"speed_rays", "amber_edge"} for e in transitions[1:-1])
             with pytest.raises(ValueError, match="coverage"):
                 coverage({**plan, "events": [e for e in plan["events"] if e != transitions[0]]})
 
@@ -230,3 +230,94 @@ def test_layer_gallery_describes_actual_substitutions(tmp_path: Path) -> None:
     gallery(tmp_path, dict(items=[item]))
     html = (tmp_path / "index.html").read_text(encoding="utf8")
     assert "caption_wipe" in html and "Câu mở" in html and "focus" in html
+
+
+def test_review_transitions_all_templates():
+    from src.production.effects.layer_plan import compose, coverage
+    from src.production.effects.layers import INTRO
+    from src.production.effects.planner import TEMPLATES
+
+    scenes = [
+        dict(
+            id=i + 1,
+            start=INTRO + i * 48,
+            end=INTRO + (i + 1) * 48,
+            spoken=True,
+            proof=1 <= i <= 6,
+            risk=[12] if i == 3 else [],
+        )
+        for i in range(9)
+    ]
+    cues = [dict(scene=s["id"], start=s["start"] / 30, end=s["end"] / 30, text="Chi tiết") for s in scenes]
+    for name in TEMPLATES:
+        for reduced in (False, True):
+            plan = compose(scenes, cues, [], name, 42, "high", reduced, True)
+            cuts = [e for e in plan["events"] if e["role"] == "transition"][1:-1]
+            assert [e["start"] for e in cuts] == [s["end"] for s in plan["scenes"][:-1]]
+            assert [e["end"] for e in cuts] == [s["start"] for s in plan["scenes"][1:]]
+            for s, cue in zip(plan["scenes"], plan["captions"], strict=True):
+                assert s["end"] - s["start"] == 48
+                assert abs(cue["start"] * 30 - s["start"]) < 0.02
+            kinds = [e["effect"] for e in cuts]
+            if reduced:
+                assert set(kinds) == {"amber_edge"}
+            else:
+                assert kinds[:7] == [
+                    "rgb_ring",
+                    "chroma_whip",
+                    "speed_rays",
+                    "amber_edge",
+                    "chroma_whip",
+                    "rgb_ring",
+                    "paper_tear",
+                ]
+                assert kinds.count("paper_tear") == 1
+                assert any(e["effect"] == "rip" and e["start"] == cuts[6]["start"] for e in plan["events"])
+            assert "caption_wipe" not in kinds
+            cuts[0]["effect"] = "caption_wipe"
+            with pytest.raises(ValueError, match="review cut"):
+                coverage(plan)
+
+
+def test_inserted_bridges_preserve_voice_samples_and_do_not_accumulate(tmp_path: Path):
+    import wave
+
+    from src.production.effects.layer_job import insert_bridges
+    from src.production.effects.sound import RATE, SAMPLES
+
+    src, dst = tmp_path / "raw.wav", tmp_path / "padded.wav"
+    source = bytes(i % 256 for i in range(3 * SAMPLES * 2))
+    assert len(source) == 3 * SAMPLES * 2
+    with wave.open(str(src), "wb") as w:
+        w.setparams((1, 2, RATE, 0, "NONE", "NONE"))
+        w.writeframes(source)
+    a, b = SAMPLES + 9, 2 * SAMPLES - 7
+    edit = dict(
+        slot_details=[
+            {},
+            {},
+            dict(voice_sample=a, slot_duration_sec=1 / 30),
+            dict(voice_sample=b, slot_duration_sec=1 / 30),
+            {},
+        ]
+    )
+    for length in (5, 6):
+        plan = dict(
+            frames=3 + length + 4,
+            scenes=[
+                dict(start=0, end=1),
+                dict(start=1 + length, end=2 + length),
+                dict(start=6 + length, end=7 + length),
+            ],
+        )
+        updated = insert_bridges(edit, plan, src, dst)
+        assert updated["slot_details"][2]["bridge_frames"] == length
+        assert "bridge_frames" not in edit["slot_details"][2]
+        with wave.open(str(dst), "rb") as w:
+            assert w.readframes(w.getnframes()) == (
+                source[: 2 * a]
+                + bytes(2 * length * SAMPLES)
+                + source[2 * a : 2 * b]
+                + bytes(8 * SAMPLES)
+                + source[2 * b :]
+            )

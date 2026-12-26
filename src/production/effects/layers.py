@@ -235,6 +235,7 @@ def prepare_layers(p: Project, work: Path, cfg: Row) -> tuple[list[Row], Row, Ro
         details.append(
             dict(
                 clip_id=h.file,
+                voice_sample=INTRO * SAMPLES + round(s.bat_dau * RATE),
                 clip_start_sec=h.vao,
                 clip_end_sec=end,
                 fit=dict(stretch=1 / h.toc_do),

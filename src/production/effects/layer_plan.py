@@ -10,6 +10,40 @@ from .planner import TEMPLATES, Row, digest
 from .templates import DECOR, DURATIONS
 from .templates import INTRO as OPENINGS
 
+# Short cuts follow the product review rhythm. Keep the centre clear on
+# sensitive shots and reserve the longer tear for a single change of topic.
+ACCENTS = {"rgb_ring": 5, "chroma_whip": 4, "speed_rays": 6, "amber_edge": 8}
+EDGE = {"speed_rays", "amber_edge"}
+
+
+def chapter_cut(scenes: list[Row]) -> int | None:
+    candidates = [
+        i
+        for i, (left, right) in enumerate(pairwise(scenes), 1)
+        if not (left["risk"] or right["risk"] or right["proof"])
+        and right["end"] - right["start"] >= DURATIONS["paper_tear"] + 6
+    ]
+    # Prefer leaving a detail sequence. Otherwise use the middle of the story.
+    return min(candidates, key=lambda i: (not scenes[i - 1]["proof"], abs(2 * i - len(scenes))), default=None)
+
+
+def review_cut(scenes: list[Row], i: int, chapter: int | None, join: str, reduced: bool) -> tuple[str, int]:
+    left, right = scenes[i - 1], scenes[i]
+    room = right["end"] - right["start"]
+    if reduced or left["risk"] or right["risk"] or room < 10:
+        return ("amber_edge" if reduced or i % 2 == 0 else "speed_rays"), min(room, 6)
+    if i == chapter:
+        return "paper_tear", DURATIONS["paper_tear"]
+    if (
+        i == len(scenes) - 1
+        and not (left["proof"] or right["proof"])
+        and join != "paper_tear"
+        and room >= DURATIONS[join] + 3
+    ):
+        return join, DURATIONS[join]
+    effect = ("rgb_ring", "chroma_whip", "speed_rays", "amber_edge", "chroma_whip", "rgb_ring")[(i - 1) % 6]
+    return effect, ACCENTS[effect]
+
 
 def coverage(plan: Row) -> Row:
     """Refuse missing, duplicated, out-of-range or unpaired events, even on replay."""
@@ -21,13 +55,13 @@ def coverage(plan: Row) -> Row:
     scenes = plan["scenes"]
     n = plan["frames"]
     require(bool(scenes) and scenes[0]["start"] == INTRO and scenes[-1]["end"] == n - OUTRO, "body")
-    joins = [INTRO - 10] + [s["start"] for s in scenes[1:]] + [n - OUTRO]
+    joins = [INTRO - 10] + [s["end"] for s in scenes[:-1]] + [n - OUTRO]
     allowed = {
         "intro": OPENINGS,
         "hook": {"pop_title"},
         "outro": {"pop_title"},
         "decor": DECOR,
-        "transition": set(DURATIONS) | {"caption_wipe"},
+        "transition": set(DURATIONS) | set(ACCENTS) | {"caption_wipe"},
         "sfx": {"rise", "sweep", "pop", "bell", "rip"},
     }
     by_role: dict[str, list[Row]] = {key: [] for key in allowed}
@@ -71,10 +105,16 @@ def coverage(plan: Row) -> Row:
                 ),
                 "scene captions",
             )
-    for (left, right), event in zip(pairwise(scenes), by_role["transition"][1:-1], strict=True):
-        require(left["end"] == right["start"] and event["end"] <= right["end"], "transition timing")
-        if left["proof"] or right["proof"] or left["risk"] or right["risk"]:
-            require(event["effect"] == "caption_wipe", "protected cut")
+    cuts = by_role["transition"][1:-1]
+    chapter = None if plan["reduced_motion"] else chapter_cut(scenes)
+    for i, ((left, right), event) in enumerate(zip(pairwise(scenes), cuts, strict=True), 1):
+        require(left["end"] == event["start"] and event["end"] == right["start"], "transition timing")
+        effect, frames = review_cut(scenes, i, chapter, plan["join"], plan["reduced_motion"])
+        require(event["effect"] == effect and event["end"] - event["start"] == frames, "review cut")
+        if left["risk"] or right["risk"]:
+            require(effect in EDGE, "protected cut")
+        sound = next(e for e in by_role["sfx"] if e["start"] == event["start"])
+        require(sound["effect"] == cut_sound(effect), "cut sound")
     return dict(
         complete=True,
         scenes=len(scenes),
@@ -83,6 +123,10 @@ def coverage(plan: Row) -> Row:
         music=plan["music"],
         roles={k: len(v) for k, v in by_role.items()},
     )
+
+
+def cut_sound(effect: str) -> str:
+    return {"paper_tear": "rip", "rgb_ring": "pop", "burst": "pop", "gold_sweep": "bell"}.get(effect, "sweep")
 
 
 def compose(
@@ -108,7 +152,6 @@ def compose(
 
     hook_top, hook_bottom = title(scenes[0], hook)
     end_top, end_bottom = title(scenes[-1], outro) if len(scenes) > 1 else (outro, None)
-    n = scenes[-1]["end"] + OUTRO
     events: list[Row] = []
     fallback: list[Row] = []
 
@@ -139,39 +182,32 @@ def compose(
     add("hook", "pop_title", 2, INTRO, rect=[0.075, 0.20, 0.925, 0.54], top=hook_top, bottom=hook_bottom)
     add("transition", "caption_wipe" if reduced else "gold_sweep", INTRO - 10, INTRO)
     add("sfx", "sweep", INTRO - 10, INTRO)
-    used = False
+    chapter = None if reduced else chapter_cut(scenes)
+    shifted = []
+    offset = 0
+    delays = {}
     for i, s in enumerate(scenes):
-        a, b = s["start"], s["end"]
+        a = s["start"] + offset
         if i:
-            previous = scenes[i - 1]
-            reason = ""
-            if previous["proof"] or s["proof"]:
-                reason = "proof"
-            elif reduced or previous["risk"] or s["risk"]:
-                reason = "reduced_motion" if reduced else "source_light"
-            effect = join if not used else "soft_focus"
-            if not reason and b - a < DURATIONS[effect] + 3:
-                reason = "short_scene"
-            if reason:
-                k = change(effect, "caption_wipe", a, reason)
-                length = min(12, b - a)
-            else:
-                k = effect
-                length = DURATIONS[k]
-                used = True
+            k, length = review_cut(scenes, i, chapter, join, reduced)
             add("transition", k, a, a + length)
-            add(
-                "sfx",
-                {"paper_tear": "rip", "burst": "pop", "gold_sweep": "bell"}.get(k, "sweep"),
-                a,
-                a + min(length, 17),
-            )
+            add("sfx", cut_sound(k), a, a + min(length, 17))
+            offset += length
+        a, b = s["start"] + offset, s["end"] + offset
+        shifted.append(dict(s, start=a, end=b))
+        delays[s["id"]] = offset / 30
         if not s["proof"] and not s["risk"] and b - a >= 12:
             for pos in range(a, b, 150):
                 if b - pos >= 12:
                     decorate(pos, min(pos + 150, b), False)
 
-    tail = n - OUTRO
+    scenes = shifted
+    caps = [
+        dict(c, start=round(c["start"] + delays[c["scene"]], 3), end=round(c["end"] + delays[c["scene"]], 3))
+        for c in caps
+    ]
+    tail = scenes[-1]["end"]
+    n = tail + OUTRO
     add("transition", "caption_wipe" if reduced else "gold_sweep", tail, tail + 13)
     add("sfx", "sweep", tail, tail + 12)
     decorate(tail, n, True)
@@ -179,6 +215,8 @@ def compose(
     add("sfx", "bell", tail + 12, n - 6)
     plan = dict(
         version=3,
+        join=join,
+        reduced_motion=reduced,
         frames=n,
         fps=30,
         preset=preset,

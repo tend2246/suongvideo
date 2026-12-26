@@ -81,6 +81,10 @@ def verify_render(work: Path, plan: Row, subtitles: Path, music: Path) -> Row:
         raise ValueError("coverage: audio mix")
     if (work / "motion.ass").read_text(encoding="utf8") != graphics(plan):
         raise ValueError("coverage: motion layer")
+    for i, (left, right) in enumerate(zip(plan["scenes"][:-1], plan["scenes"][1:], strict=True), 2):
+        count = right["start"] - left["end"]
+        if f"tpad=start_mode=clone:start={count}," not in graph.split(f"[v{i}]", 1)[0].split(";")[-1]:
+            raise ValueError("coverage: missing bridge frames")
     lanes = {
         "slide_card": "[card]",
         "zoom_card": "[card]",
@@ -98,11 +102,36 @@ def verify_render(work: Path, plan: Row, subtitles: Path, music: Path) -> Row:
                 if not any(stream.readframes((e["end"] - e["start"]) * SAMPLES)):
                     raise ValueError("coverage: silent sound cue")
             elif e["effect"] in lanes:
-                if lanes[e["effect"]] not in graph:
+                gate = f"between(n,{e['start']},{e['end'] - 1})"
+                if lanes[e["effect"]] not in graph or gate not in graph:
                     raise ValueError("coverage: missing video filter")
             elif not graphics({**plan, "events": [e]}):
                 raise ValueError("coverage: missing graphic")
     return counts
+
+
+def insert_bridges(edit: Row, plan: Row, source: Path, target: Path) -> Row:
+    """Pad each incoming shot and its voice by the same number of frames.
+    Always read the untouched master so variants cannot accumulate delay.
+    """
+    slots = [dict(slot) for slot in edit["slot_details"]]
+    scenes = plan["scenes"]
+    with wave.open(str(source), "rb") as wav:
+        audio = bytearray(wav.readframes(wav.getnframes()))
+    # Insert backwards at the original sample positions, preserving subframe timing.
+    for i in range(len(scenes) - 1, 0, -1):
+        gap = scenes[i]["start"] - scenes[i - 1]["end"]
+        slot = slots[i + 1]
+        slot["bridge_frames"] = gap
+        slot["slot_duration_sec"] += gap / 30
+        pos = slot["voice_sample"] * 2
+        audio[pos:pos] = bytes(gap * SAMPLES * 2)
+    if len(audio) != plan["frames"] * SAMPLES * 2:
+        raise ValueError("coverage: bridge timing")
+    with wave.open(str(target), "wb") as wav:
+        wav.setparams((1, 2, RATE, 0, "NONE", "NONE"))
+        wav.writeframes(audio)
+    return {**edit, "slot_details": slots}
 
 
 def render_layers(
@@ -119,7 +148,9 @@ def render_layers(
     subtitles = work / "captions.ass"
     subtitles.write_text(ass, encoding="utf8")
     job = work / f"render-{folder.name}"
-    out = render_video(edit, clips, work / "voice.wav", subtitles, job, cfg, music_path=music, effects=plan)
+    voice = work / "voice_with_bridges.wav"
+    padded = insert_bridges(edit, plan, work / "voice.wav", voice)
+    out = render_video(padded, clips, voice, subtitles, job, cfg, music_path=music, effects=plan)
     counts = verify_render(job, plan, subtitles, music)
     manifest: Row = dict(
         source_sha256=pkg["timeline"]["source_hash"],

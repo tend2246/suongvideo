@@ -67,6 +67,54 @@ def art(e: Row, palette: list[str], mask: bool = False) -> list[str]:
                     pts = edge + [(x + side * (8 + y % 7), y) for x, y in reversed(edge)]
                 add(r"\an7\pos(0,0)\p1\bord0\shad0\1c&HFFFFFF&", poly(pts), 0, a + j, a + j + 1)
         return rows
+    if k == "rgb_ring":
+        # Concentric RGB trails expand through the cut, leaving the subject visible.
+        for i, col in enumerate(("FFEA36", "A848FF", "64F9FF")):
+            shape(
+                star(340, 48, 1),
+                r"\an5\pos(540,875)",
+                col,
+                64,
+                5,
+                rf"\1a&HFF&\bord15\3c&H{col}&\fscx{54 + i * 15}\fscy{54 + i * 15}"
+                rf"\t(0,{ms},\fscx{430 + i * 15}\fscy{430 + i * 15})",
+            )
+        return rows
+    if k == "speed_rays":
+        for side in (-1, 1):
+            for i in range(13):
+                y = 110 + 135 * i
+                x = 540 + side * 540
+                length = 105 + (i * 73) % 185
+                tip = (x - side * length, y + (945 - y) * length / 550)
+                shape(
+                    poly([(x, y - 9), tip, (x, y + 9)]),
+                    rf"\an7\move({side * 95},0,0,0)",
+                    WHITE if i % 3 else c,
+                    64,
+                    2,
+                )
+        return rows
+    if k == "amber_edge":
+        for side in (-1, 1):
+            x = 540 + 540 * side
+            for offset, width, blur, alpha in [(0, 120, 80, 117), (95, 14, 10, 70)]:
+                edge = x - offset * side
+                shape(
+                    poly(
+                        [
+                            (edge, 0),
+                            (edge - width * side, 0),
+                            (edge - side * (width + 45), 1920),
+                            (edge - side * 45, 1920),
+                        ]
+                    ),
+                    r"\an7\pos(0,0)",
+                    "429CFF",
+                    alpha,
+                    blur,
+                )
+        return rows
     if k == "caption_wipe":
         # A graphic cut on the caption track, leaving the demonstration itself untouched.
         for j, col in enumerate([c, WHITE, d]):

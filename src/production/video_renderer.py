@@ -49,6 +49,7 @@ def _slot_filter(i: int, d: dict[str, Any], clip: dict[str, Any], cfg_render: di
         crop,
         f"fps={fps}",
         "setsar=1",
+        *([f"tpad=start_mode=clone:start={int(d['bridge_frames'])}"] if d.get("bridge_frames") else []),
         f"tpad=stop_mode=clone:stop_duration={max(length, 0.0):.3f}",
         f"trim=duration={length:.3f}",
         "setpts=PTS-STARTPTS",
