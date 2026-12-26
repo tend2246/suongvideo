@@ -266,12 +266,15 @@ class Kho:
     def goi_oreel(self, ma: str, ban_goc: bool = False) -> Path:
         thu_muc = self.thu_muc(ma)
         da_sua = thu_muc / "sua" / "du_an.oreel"
-        if da_sua.is_file() and not ban_goc:
-            return da_sua
-        dich = thu_muc / "tam" / "goc.oreel"
         with self.khoa:
+            if da_sua.is_file() and not ban_goc:
+                return da_sua
             d = self.du_an(ma) | {"ten": self.trang_thai(ma)["ten"]}
-            return oreel.ghi_goi(thu_muc / "goc", d, f"xuong-{ma}", dich)
+            mau = os.environ.get("XUONG_AUTO_EDIT", "shop").strip().lower()
+            if ban_goc or d["plan"] not in ("A", "B") or mau not in ("shop", "nhe"):
+                mau = "goc"
+            dich = thu_muc / "tam" / f"{mau}.oreel"
+            return oreel.ghi_goi(thu_muc / "goc", d, f"xuong-{ma}", dich, mau=mau)
 
     def luu_ban_sua(self, ma: str, tam: Path) -> dict[str, Any]:
         oreel.doc_manifest(tam)

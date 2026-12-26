@@ -17,6 +17,64 @@ Colab (Plan A / Plan B)  ──►  Google Drive: suongvideo/xuong_dung/*.zip
 
 Mỗi lần dùng: bấm đúp `CHAY.bat`. Trình duyệt mở `http://localhost:8765/xuong/`. Nên dùng Chrome hoặc Edge. Đóng cửa sổ đen là tắt.
 
+## Tự xuất MP4 bằng OpenReel, có mẫu mưa và sấm sét
+
+**Cách nhanh nhất trên Windows** — cài Google Chrome, chạy lại `CAI_DAT.bat` một lần khi cập nhật nhánh này. Kéo **một ZIP** từ thư mục `suongvideo/xuong_dung` trên Drive vào `AUTO_EDIT.bat`. Giữ nguyên ZIP chứa `du_an.json` và thư mục `lop/`. Xưởng dùng mẫu `storm` mặc định, tự mở Chrome ẩn, xuất và kiểm tra MP4. Không cần mở `CHAY.bat`, đăng nhập TikTok hay cung cấp khóa AI.
+
+Khi thấy **Đã tạo**, vào `kho/AutoEdit/<mã dự án>-<mẫu>-<thời điểm>/`. Mỗi lần chạy có thư mục riêng.
+
+- `video.mp4` là bản xem. Chỉ dùng file này sau khi có thông báo thành công.
+- `project.oreel` chứa cả media và timeline. Muốn chỉnh lại, mở một dự án trong trình sửa rồi dùng menu **Tệp** để mở gói OpenReel. Hai lớp **Mưa và sét** và **Mưa và tiếng sấm** chỉnh được độc lập. Các bản chạy tự động tách riêng khỏi kho duyệt và không tự đăng.
+- Mẫu `storm` có chớp sáng. Mốc sét phụ thuộc thời lượng và vị trí các cảnh, cách nhau ít nhất 2,5 giây. Cảnh quá ngắn có thể chỉ có mưa.
+
+Ví dụ PowerShell trong thư mục `xuong-dung`. Thay tên ZIP theo file đã tải.
+
+```powershell
+$zip = "$HOME\Downloads\PA_hopsac_KB01_1226-170008.zip"
+.\AUTO_EDIT.bat "$zip"
+.\AUTO_EDIT.bat "$zip" --mau shop
+.\AUTO_EDIT.bat "$zip" --mau nhe
+.\AUTO_EDIT.bat "$zip" --mau storm --chi-du-an
+```
+
+Chọn một lệnh sau dòng khai báo ZIP. `shop` và `nhe` chỉ áp màu và chuyển cảnh. `--chi-du-an` dừng sau khi tạo gói chỉnh sửa. Để dựng lần lượt các ZIP Plan A trong một thư mục riêng, chạy đoạn sau.
+
+```powershell
+$env:XUONG_KHONG_DUNG = "1"
+try {
+    foreach ($file in Get-ChildItem "$HOME\Downloads" -Filter "PA_*.zip" -File) {
+        .\AUTO_EDIT.bat "$($file.FullName)" --mau storm
+        if ($LASTEXITCODE -ne 0) { throw "Lỗi khi dựng $($file.Name)" }
+    }
+} finally {
+    Remove-Item Env:XUONG_KHONG_DUNG -ErrorAction SilentlyContinue
+}
+```
+
+Nếu thiếu thư viện Python, Playwright hoặc trình sửa, chạy `CAI_DAT.bat lai` với mạng Internet. Nếu chỉ thấy `project.oreel` hoặc `video.part.mp4` khi yêu cầu xuất MP4, kiểm tra lỗi trong cửa sổ lệnh, Chrome, FFmpeg và dung lượng trống. Thời gian chờ OpenReel xuất MP4 là 25 phút. Có thể mở gói đã tạo và xuất tay.
+
+## Auto Edit trong OpenReel (Plan A và B)
+
+1. Mở Xưởng bằng `CHAY.bat`, nhập ZIP tách lớp và chọn **Mở trình chỉnh sửa** như trước.
+2. Khi chưa có bản sửa, Xưởng áp mẫu `shop` lên lớp Cảnh. Mỗi cảnh có Contrast và Saturation nhẹ. Đầu và cuối video có fade. Các điểm cắt lần lượt dùng Zoom, Whip Pan phải, Color Split, Push, Film Burn, Whip Pan trái, Cross Zoom và Crossfade. Chuỗi này lặp lại nếu có thêm cảnh.
+3. Bấm vào hiệu ứng hoặc chuyển cảnh để chỉnh trong OpenReel. Muốn xem lại timeline từ Colab, chọn **Bản gốc**. Nếu sửa tiếp từ bản gốc, cơ chế tự lưu của Xưởng sẽ lưu thay đổi đó như bình thường.
+4. Bấm **Xuất → Xuất video** để tạo MP4. Auto Edit không tự xuất hay đăng TikTok.
+
+Xưởng giữ nguyên thời lượng, giọng đọc, nhạc, phụ đề và nhãn AI. Hiệu ứng nằm trên hình có sẵn. Xưởng bỏ qua điểm cắt lệch quá 1 ms hoặc quá ngắn để có ít nhất 2 khung hình hiệu ứng trong giới hạn 1/3 cảnh. MP4 đơn và dự án đã có bản lưu riêng vẫn mở như cũ.
+
+Để đổi mẫu, đóng máy chủ đang chạy rồi mở PowerShell trong thư mục `xuong-dung` và chạy hai dòng sau.
+
+```powershell
+$env:XUONG_AUTO_EDIT = "nhe"
+.\CHAY.bat
+```
+
+- `nhe` dùng màu dịu hơn, luân phiên Crossfade, Wipe và Slide.
+- `off` tắt Auto Edit. Giá trị không nhận diện được cũng tắt hiệu ứng.
+- `shop` là mặc định. Biến trên chỉ áp dụng cho cửa sổ PowerShell hiện tại và tiến trình con.
+
+Đổi mẫu không ghi đè bản sửa đã lưu. Chức năng này chạy cục bộ, không gọi AI. Các template dựng MP4 của T17 bên dưới vẫn chạy độc lập.
+
 ## Dựng hiệu ứng T17 cho Plan A
 
 Giữ nguyên cả repo, gồm cả thư mục cha chứa `src/` và `configs/`. Nếu đã cài Xưởng từ trước, chạy lại `xuong-dung/CAI_DAT.bat` để cài thêm thư viện và khởi động lại Xưởng.

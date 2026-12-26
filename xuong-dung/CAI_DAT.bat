@@ -3,6 +3,7 @@ chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 echo === Cài Xưởng Dựng ===
+if exist "..\.venv\media-tools\ffmpeg\binaries\bin\ffprobe.exe" set "PATH=%PATH%;%~dp0..\.venv\media-tools\ffmpeg\binaries\bin"
 
 where python >nul 2>nul || (echo Máy chưa có Python. Cài từ https://www.python.org/downloads/ rồi chạy lại. & goto loi)
 where git >nul 2>nul || (echo Máy chưa có Git. Cài từ https://git-scm.com/download/win rồi chạy lại. & goto loi)
@@ -17,7 +18,7 @@ echo Cài thư viện...
 ".venv\Scripts\python.exe" -m ensurepip -q >nul 2>nul
 ".venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r requirements.txt || goto loi
 
-if exist "editor_dist\index.html" if /i not "%~1"=="lai" goto xong
+if exist "editor_dist\index.html" if exist "editor_src\apps\web\node_modules\@playwright\test" if /i not "%~1"=="lai" goto xong
 echo Tải và build trình sửa video. Lần đầu mất vài phút, cần khoảng 2 GB trống...
 ".venv\Scripts\python.exe" editor\va.py || goto loi
 

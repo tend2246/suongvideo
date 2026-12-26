@@ -13,6 +13,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from xuong.auto_edit import dung_tu_dong
 from xuong.media import thong_tin
 
 CHU_KY = b"OREELPACK01\n"
@@ -179,8 +180,14 @@ def dung_project(goc: Path, d: dict[str, Any], ma_project: str) -> tuple[dict[st
     return project, kho.tep
 
 
-def ghi_goi(goc: Path, d: dict[str, Any], ma_project: str, dich: Path) -> Path:
+def ghi_goi(goc: Path, d: dict[str, Any], ma_project: str, dich: Path, *, mau: str = "goc") -> Path:
     project, tep = dung_project(goc, d, ma_project)
+    if mau != "goc":
+        dung_tu_dong(project, mau)
+    return dong_goi(project, tep, dich)
+
+
+def dong_goi(project: dict, tep: list[tuple[str, Path, str]], dich: Path) -> Path:
     font = FONT.read_bytes()
     manifest = {
         "version": 1,

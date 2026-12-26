@@ -152,6 +152,51 @@ def test_goi_oreel_tach_lop_theo_canh(kho: Kho, lop: Path) -> None:
     assert "".join(r["text"] for r in chu[0]["runs"]) == chu[0]["text"] and chu[0]["style"]["fontSize"] == 42
 
 
+@pytest.mark.parametrize("plan", ["A", "B"])
+def test_auto_edit_giu_moc_va_ban_sua(kho: Kho, lop: Path, monkeypatch: pytest.MonkeyPatch, plan: str) -> None:
+    ma = kho.nhan_goi(goi(lop, doi={"plan": plan}))
+
+    def doc(goc=False):
+        return json.loads(oreel.doc_manifest(kho.goi_oreel(ma, goc))["projectJson"])["project"]
+
+    def hinh(p):
+        return next(t for t in p["timeline"]["tracks"] if t["type"] == "video")
+
+    def moc(p):
+        return [(c["startTime"], c["duration"]) for t in p["timeline"]["tracks"] for c in t["clips"]] + [
+            (c["startTime"], c["duration"]) for c in p["textClips"]
+        ]
+
+    monkeypatch.delenv("XUONG_AUTO_EDIT", raising=False)
+    auto, goc = doc(), doc(True)
+    assert moc(auto) == moc(goc)
+    assert not hinh(goc)["transitions"] and not any(c["effects"] for c in hinh(goc)["clips"])
+    a, b = hinh(auto)["clips"]
+    vao, giua, ra = hinh(auto)["transitions"]
+    assert vao["edge"] == "in" and ra["edge"] == "out"
+    assert (giua["clipAId"], giua["clipBId"], giua["type"]) == (a["id"], b["id"], "zoom")
+    assert [e["type"] for e in a["effects"]] == ["contrast", "saturation"]
+    monkeypatch.setenv("XUONG_AUTO_EDIT", "nhe")
+    assert hinh(doc())["transitions"][1]["type"] == "crossfade"
+    kho.luu_ban_sua(ma, kho.goi_oreel(ma))
+    monkeypatch.setenv("XUONG_AUTO_EDIT", "off")
+    assert hinh(doc())["transitions"][1]["type"] == "crossfade"
+    assert hinh(doc(True))["transitions"] == []
+
+
+def test_auto_edit_khong_noi_qua_khoang_trong_va_canh_ngan() -> None:
+    clips = [
+        {"id": str(i), "startTime": start, "duration": dai, "effects": []}
+        for i, (start, dai) in enumerate([(0, 1), (1.001, 1), (3, 1), (4, 0.04)])
+    ]
+    track = {"type": "video", "clips": clips, "transitions": []}
+    p = {"settings": {"frameRate": 30}, "timeline": {"tracks": [track]}}
+    for _ in range(2):
+        oreel.dung_tu_dong(p, "shop")
+    assert [t.get("clipBId") for t in track["transitions"]] == [None, "1"]
+    assert all(len(c["effects"]) == 2 for c in clips)
+
+
 def test_luu_ban_sua_giu_ban_truoc_va_van_mo_duoc_ban_goc(kho: Kho, lop: Path, tmp_path: Path) -> None:
     ma = kho.nhan_goi(goi(lop))
     goc = kho.goi_oreel(ma)
@@ -354,15 +399,32 @@ def test_t17_giu_nguyen_du_an(web: TestClient, kho: Kho, lop: Path) -> None:
     """T17 reads original Plan A layers. Its preview cannot change publication or editor state."""
     goi_a = io.BytesIO()
     giong = lop / "am_t17.wav"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(lop / "giong.wav"),
-                    "-ar", "48000", str(giong)], check=True)
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-i", str(lop / "giong.wav"), "-ar", "48000", str(giong)], check=True
+    )
     try:
         with zipfile.ZipFile(goi_a, "w") as z:
-            d = {"ma": "goi_a", "ten": "Video A", "dinh_dang": "xuong-dung/1", "plan": "A", "thoi_luong": 2,
-                 "khung": {"rong": 1080, "cao": 1920, "fps": 30}, "phu_de": [], "kieu_phu_de": {},
-                 "canh": [{"so": 1, "bat_dau": 0, "dai": 2, "loi": "Mở hộp", "vai_tro": "closeup_detail",
-                           "hinh": {"file": "lop/canh_01.mp4", "loai": "video"},
-                           "giong": {"file": "lop/giong_01.wav", "dai": 2}}]}
+            d = {
+                "ma": "goi_a",
+                "ten": "Video A",
+                "dinh_dang": "xuong-dung/1",
+                "plan": "A",
+                "thoi_luong": 2,
+                "khung": {"rong": 1080, "cao": 1920, "fps": 30},
+                "phu_de": [],
+                "kieu_phu_de": {},
+                "canh": [
+                    {
+                        "so": 1,
+                        "bat_dau": 0,
+                        "dai": 2,
+                        "loi": "Mở hộp",
+                        "vai_tro": "closeup_detail",
+                        "hinh": {"file": "lop/canh_01.mp4", "loai": "video"},
+                        "giong": {"file": "lop/giong_01.wav", "dai": 2},
+                    }
+                ],
+            }
             z.writestr("du_an.json", json.dumps(d))
             z.write(lop / "hinh.mp4", "lop/canh_01.mp4")
             z.write(giong, "lop/giong_01.wav")
@@ -386,3 +448,27 @@ def test_t17_giu_nguyen_du_an(web: TestClient, kho: Kho, lop: Path) -> None:
     assert kho.trang_thai(ma) == truoc
     ma_b = kho.nhan_goi(goi(lop, "goi_b"))
     assert web.post(f"/api/du-an/{ma_b}/t17", json=yeu_cau).status_code == 400
+
+
+def test_storm_goi_doc_lap(lop: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from xuong import auto_xuat
+    from xuong.weather import strikes
+
+    monkeypatch.setattr(auto_xuat, "GOC_APP", tmp_path)
+    source = tmp_path / "input.zip"
+    source.write_bytes(goi(lop).getvalue())
+    pack = auto_xuat.export(source, "storm", True)
+    manifest = oreel.doc_manifest(pack)
+    project = json.loads(manifest["projectJson"])["project"]
+    tracks = {t["name"]: t for t in project["timeline"]["tracks"]}
+    rain = tracks["Mưa và sét"]["clips"][0]
+    thunder = tracks["Mưa và tiếng sấm"]["clips"][0]
+    assert rain["blendMode"] == "screen" and rain["volume"] == 0
+    assert rain["duration"] == thunder["duration"] == project["timeline"]["duration"] == 4
+    assert 0 < thunder["volume"] < 1
+    assert len(tracks["Cảnh"]["transitions"]) == 3
+    assert len(tracks["Giọng đọc"]["clips"]) == 2
+    assert [t["name"] for t in project["timeline"]["tracks"]][:3] == ["Nhãn AI", "Phụ đề", "Mưa và sét"]
+    assert len(manifest["assets"]) == len(project["mediaLibrary"]["items"]) == 7
+    assert len(strikes(8, [0, 1, 2, 3, 4, 6, 7.9])) == 3
+    assert strikes(0.5, [0]) == []
